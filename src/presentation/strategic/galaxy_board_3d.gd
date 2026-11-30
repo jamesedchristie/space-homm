@@ -49,6 +49,8 @@ var _territory_key := ""
 
 ## System-scale map: the sun, orbits and jump gates (SolarSystem3D); null on a galaxy map.
 var solar: SolarSystem3D
+## Sector campaigns: system id -> its SolarSystem3D.
+var solars: Dictionary = {}
 var _fleet_offset := FLEET_OFFSET
 
 var _move: Array[Vector2i] = []
@@ -93,7 +95,17 @@ func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: Strin
 	fog_mat.shader = FOG_SHADER
 	_fog_mesh = BoardGeometry.mesh_node(_world, fog_mat)
 	_fog_edge_mesh = BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material())
-	if system_scale:
+	if engine.is_sector():
+		# A sun, orbits and jump gates per star system; `solar` is the player's home one.
+		var home := engine.state.home_planet(player_faction)
+		for sys: Dictionary in engine.systems():
+			var ss := SolarSystem3D.new()
+			_world.add_child(ss)
+			ss.build(self, sys.get("system", {}), sys["id"])
+			solars[sys["id"]] = ss
+			if solar == null or (home != null and home.system_id == sys["id"]):
+				solar = ss
+	elif system_scale:
 		solar = SolarSystem3D.new()
 		_world.add_child(solar)
 		solar.build(self)
@@ -104,7 +116,7 @@ func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: Strin
 		pv.position = body_position(p)
 		planet_views[p.id] = pv
 		if pv is Body3D:
-			(pv as Body3D).aim_light(solar.star_world)
+			(pv as Body3D).aim_light((solars.get(p.system_id, solar) as SolarSystem3D).star_world)
 	_fx = Fx3D.new()
 	_world.add_child(_fx)
 
@@ -122,6 +134,7 @@ func teardown() -> void:
 	fleet_views.clear()
 	planet_views.clear()
 	solar = null
+	solars.clear()
 	anomaly_views.clear()
 	discovery_views.clear()
 	_fog_key = ""
@@ -371,13 +384,18 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 			fleet_views[fleet.id] = view
 		view.refresh(fleet, data, engine.fleet_speed(fleet))
 		view.position = world(fleet.cell) + _fleet_offset
-		view.visible = engine.can_see_fleet(player_faction, fleet, visible_now)
+		view.visible = not fleet.in_transit() and engine.can_see_fleet(player_faction, fleet, visible_now)
 		view.set_selected(fleet.id == selected_fleet)
 	for p: Planet in engine.state.planets.values():
 		planet_views[p.id].refresh(p, engine.state, engine.known_owner(player_faction, p, visible_now),
 				engine.intel_level(player_faction, p, visible_now) != "charted")
+		if engine.is_sector():
+			# Systems you don't know of aren't on your charts at all.
+			planet_views[p.id].visible = engine.knows_system(player_faction, p.system_id)
 		# Planets are charted: unexplored ones rest on top of the fog.
 		planet_views[p.id].position.y = 0.0 if explored.has(p.cell) else FOG_HEIGHT
+	for sys_id: String in solars:
+		(solars[sys_id] as SolarSystem3D).visible = engine.knows_system(player_faction, sys_id)
 	for id: String in anomaly_views.keys():
 		if not engine.state.anomalies.has(id):
 			anomaly_views[id].queue_free()

@@ -67,7 +67,7 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 			fleet_views[fleet.id] = view
 		view.refresh(fleet, data, engine.fleet_speed(fleet))
 		view.position = map_view.cell_center(fleet.cell) + FLEET_OFFSET
-		view.visible = engine.can_see_fleet(player_faction, fleet, visible_now)
+		view.visible = not fleet.in_transit() and engine.can_see_fleet(player_faction, fleet, visible_now)
 		view.set_selected(fleet.id == selected_fleet)
 	for p: Planet in engine.state.planets.values():
 		planet_views[p.id].refresh(p, engine.state, engine.known_owner(player_faction, p, visible_now),

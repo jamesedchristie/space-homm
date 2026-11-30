@@ -14,6 +14,8 @@ signal settings_closed
 signal dialog_choice(choice_id: String)
 ## A button on the selection card was pressed.
 signal card_action(id: String)
+## The Galaxy button (sector campaigns).
+signal galaxy_pressed
 
 const TOP_H := 44.0
 const BOTTOM_H := 36.0
@@ -49,6 +51,8 @@ var tech_tree: TechTreeView
 var minimap: GalaxyMinimap
 ## Full-screen conversation with another faction's leader.
 var diplomacy: DiplomacyScreen
+var sector_map: SectorMapView
+var _galaxy_button: Button
 
 
 func _ready() -> void:
@@ -164,6 +168,11 @@ func set_research_chip(text: String, color: Color, tooltip: String, needs_choice
 	_research_button.add_theme_color_override("font_hover_color", Palette.ACTIVE if needs_choice else color.lightened(0.3))
 
 
+## Shows the Galaxy button (sector campaigns only).
+func set_sector(on: bool) -> void:
+	_galaxy_button.visible = on
+
+
 func set_end_turn_enabled(enabled: bool) -> void:
 	_end_turn_button.disabled = not enabled
 
@@ -267,6 +276,10 @@ func _build() -> void:
 	_research_bar.offset_bottom = -1
 	_research_bar.offset_left = 8
 	_research_bar.offset_right = -8
+	_galaxy_button = UiKit.button("Galaxy", func() -> void: galaxy_pressed.emit())
+	_galaxy_button.tooltip_text = "The star systems you know of and the fleets in transit you can see (G)"
+	_galaxy_button.visible = false
+	row.add_child(_galaxy_button)
 	var empire_button := UiKit.button("Empire", func() -> void: empire_pressed.emit())
 	empire_button.tooltip_text = "Systems, research, diplomacy and victory (E)"
 	row.add_child(empire_button)
@@ -336,6 +349,9 @@ func _build() -> void:
 	tech_tree = TechTreeView.new()
 	UiKit.anchor(tech_tree, 0, 0, 1, 1, 16, TOP_H + 8, -16, -BOTTOM_H - 8)
 	add_child(tech_tree)
+	sector_map = SectorMapView.new()
+	UiKit.anchor(sector_map, 0, 0, 1, 1, 16, TOP_H + 8, -RIGHT_W - 8, -BOTTOM_H - 8)
+	add_child(sector_map)
 
 	_dialog = DialogPanel.new()
 	_dialog.place(520, 330)

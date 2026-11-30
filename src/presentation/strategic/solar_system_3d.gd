@@ -24,10 +24,17 @@ var gates: Array[Node3D] = []
 var gate_cells: Array[Vector2i] = []
 
 
-func build(board: GalaxyBoard3D) -> void:
+## Sector campaigns: the system this one draws ("" = the whole map is one system).
+var system_id := ""
+
+
+## `p_system`: SystemLayout's presentation info (campaign "system", or a sector system's "system");
+## `p_system_id`: in a sector, only that system's bodies and jump points are drawn.
+func build(board: GalaxyBoard3D, p_system: Dictionary = {}, p_system_id: String = "") -> void:
 	var engine := board.engine
 	var grid := engine.state.grid
-	var system: Dictionary = engine.campaign.get("system", {})
+	system_id = p_system_id
+	var system: Dictionary = p_system if not p_system.is_empty() else engine.campaign.get("system", {})
 	var star_cell := Vector2i.ZERO
 	if system.has("at"):
 		star_cell = grid.cell_from_layout(Vector2i(int(system["at"][0]), int(system["at"][1])))
@@ -43,7 +50,7 @@ func build(board: GalaxyBoard3D) -> void:
 	_sun(SUN_RADIUS * clampf(size, 0.8, 1.2), hq, engine.state.seed_value)
 	_orbits(board, star_cell, system)
 	for c in grid.cells():
-		if grid.terrain_at(c) == "jump_point":
+		if grid.terrain_at(c) == "jump_point" and (system_id.is_empty() or engine.system_at(c) == system_id):
 			_gate(board.world(c))
 			gate_cells.append(c)
 
@@ -132,6 +139,8 @@ func _orbits(board: GalaxyBoard3D, star_cell: Vector2i, system: Dictionary) -> v
 	var buf := BoardGeometry.buffer()
 	for p: Planet in engine.state.planets.values():
 		if p.bodies.is_empty() or p.bodies[0]["type"] == "asteroid_belt":
+			continue
+		if not system_id.is_empty() and p.system_id != system_id:
 			continue
 		var at := board.body_position(p)
 		if moons.has(p.id):

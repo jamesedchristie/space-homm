@@ -102,7 +102,7 @@ func _draw() -> void:
 		if p.blockade != "":
 			draw_arc(at, cell_r * 2.2, 0, TAU, 12, Palette.BAD, 1.5)
 	for f: Fleet in s.fleets.values():
-		if not engine.can_see_fleet(player_faction, f, _visible):
+		if f.in_transit() or not engine.can_see_fleet(player_faction, f, _visible):
 			continue
 		var at := _to_mini(s.grid.to_pixel(f.cell, GridMapView.CELL_SIZE)) + Vector2(cell_r, cell_r) * 0.7
 		var col := Palette.team_color(s.faction(f.owner)["team"])

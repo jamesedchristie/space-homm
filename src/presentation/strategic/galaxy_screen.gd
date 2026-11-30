@@ -84,6 +84,11 @@ func _ready() -> void:
 	for e in data.errors:
 		push_error("Content: " + e)
 	hud.end_turn_pressed.connect(_on_end_turn_pressed)
+	hud.galaxy_pressed.connect(func() -> void: _open_sector_map(""))
+	hud.sector_map.system_selected.connect(_focus_system)
+	hud.sector_map.jump_requested.connect(func(fleet_id: String, system_id: String) -> void:
+		_submit(JumpCommand.new(player_faction, fleet_id, system_id)))
+	hud.sector_map.closed.connect(_refresh)
 	hud.card_action.connect(func(id: String) -> void:
 		if id == "open_planet" and not selected_planet.is_empty():
 			_open_system(selected_planet)
@@ -226,6 +231,7 @@ func _build_board() -> void:
 	# The 3D map on Forward+ draws its own sky; the 2D nebula backdrop would cover it.
 	$Background.visible = not (board is GalaxyBoard3D and BoardGeometry.high_quality())
 	hud.minimap.setup(engine, board, player_faction)
+	hud.set_sector(engine.is_sector())
 	_sync_views()
 	_fit_map()
 
@@ -1014,6 +1020,19 @@ func _refresh_attention(human: bool) -> void:
 					var send_uid: String = s["uid"]
 					items.append({"text": "%s awaits orders" % s["name"], "color": Palette.GOOD,
 							"action": func() -> void: _start_send(send_uid)})
+	# Fleets in transit towards our systems that we can see (Gate Monitoring, allies).
+	if engine.is_sector():
+		var mine_sys := {}
+		for p: Planet in engine.state.planets_of(f):
+			mine_sys[p.system_id] = true
+		for tf: Fleet in engine.state.fleets.values():
+			if not tf.in_transit() or tf.owner == f or not mine_sys.has(tf.transit["to"]) or not engine.can_see_fleet(f, tf):
+				continue
+			var hostile := engine.state.at_war(f, tf.owner)
+			var sys_name: String = engine.system_def(tf.transit["to"]).get("name", "?")
+			items.append({"text": "%s %s (%d ships) reach %s on turn %d" % ["⚠" if hostile else "→", engine.state.faction(tf.owner)["name"],
+					tf.ships.size(), sys_name, int(tf.transit["arrive"])], "color": Palette.BAD if hostile else Palette.GOOD,
+					"action": func() -> void: _open_sector_map("")})
 	var idle: Array[Planet] = []
 	for p: Planet in engine.state.planets_of(f):
 		if not p.queue.is_empty() or p.auto_build:
@@ -1364,6 +1383,13 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 		if not fleet.is_civilian_only(data):
 			card["actions"].append({"id": "auto_explore", "label": "Stop exploring" if fleet.auto == "explore" else "Auto-explore",
 					"tooltip": "Fly to the nearest uncharted space every turn, avoiding fights it can't win." if fleet.auto != "explore" else "Give it orders yourself again."})
+		if engine.is_sector():
+			if engine.at_gate(fleet):
+				card["actions"].push_front({"id": "jump", "label": "Jump to... (J)", "disabled": fleet.moves_left <= 0,
+						"tooltip": "Through the jump gate to any system you know of: the fleet is in transit for a few turns."})
+			else:
+				card["actions"].append({"id": "to_gate", "label": "Fly to the gate",
+						"tooltip": "Set course for this system's jump gate (then jump from there)."})
 		var blockaded := engine.state.planet_at(fleet.cell)
 		if blockaded != null and blockaded.blockade == player_faction:
 			var why := engine.raid_error(player_faction, fleet.id)
@@ -1403,6 +1429,41 @@ func _civilian_actions(fleet: Fleet) -> Array:
 	return out
 
 
+# --- Sector campaigns (Act 2): the galaxy view and jumps -------------------------------
+
+func _open_sector_map(fleet_id: String) -> void:
+	if engine == null or not engine.is_sector():
+		return
+	hud.sector_map.open(engine, player_faction, fleet_id)
+
+
+## Centres the camera on a star system.
+func _focus_system(system_id: String) -> void:
+	var sys := engine.system_def(system_id)
+	var at: Array = sys.get("system", {}).get("at", [])
+	if at.is_empty():
+		var r: Array = sys.get("region", [0, 0, 1, 1])
+		at = [int(r[0]) + int(r[2]) / 2, int(r[1]) + int(r[3]) / 2]
+	board.focus_cell(engine.state.grid.cell_from_layout(Vector2i(int(at[0]), int(at[1]))))
+	_refresh()
+
+
+## A free cell beside the nearest jump gate of the fleet's system (its own cell if none).
+func _gate_spot(fleet: Fleet) -> Vector2i:
+	if fleet == null:
+		return Vector2i.ZERO
+	var best := fleet.cell
+	var best_d := 1 << 30
+	for g in engine.gates_of(engine.system_at(fleet.cell)):
+		for n in engine.state.grid.neighbors(g):
+			if engine.state.grid.is_passable(n) and engine.state.fleet_at(n) == null:
+				var d := engine.travel_turns(fleet, n)
+				if d >= 0 and d < best_d:
+					best_d = d
+					best = n
+	return best
+
+
 func _on_card_action(id: String) -> void:
 	if _busy or not _is_human_turn():
 		return
@@ -1422,6 +1483,13 @@ func _on_card_action(id: String) -> void:
 			_start_split()
 		"raid":
 			_submit(RaidCommand.new(player_faction, selected_fleet))
+		"jump":
+			_open_sector_map(selected_fleet)
+		"to_gate":
+			var gf: Fleet = engine.state.fleets.get(selected_fleet)
+			var spot := _gate_spot(gf)
+			if gf != null and spot != gf.cell:
+				_submit(MoveFleetCommand.new(player_faction, gf.id, spot))
 		"cancel_course":
 			var cf: Fleet = engine.state.fleets.get(selected_fleet)
 			if cf != null:
@@ -2035,7 +2103,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if under != null:
 			_open_system(under.id)
 			return
-	if hud.roster.visible or hud.empire.visible:
+	if hud.roster.visible or hud.empire.visible or hud.sector_map.visible:
 		return
 	if board.handle_input(event):
 		_update_hover()
@@ -2061,6 +2129,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				_refresh()
 			KEY_C:
 				_cycle_colonies()
+			KEY_G:
+				if engine.is_sector():
+					_open_sector_map("")
+			KEY_J:
+				var jf: Fleet = engine.state.fleets.get(selected_fleet)
+				if engine.is_sector() and jf != null and jf.owner == player_faction and engine.at_gate(jf):
+					_open_sector_map(jf.id)
 			KEY_A:
 				_toggle_autoplay()
 			KEY_D:
