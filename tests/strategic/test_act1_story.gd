@@ -152,7 +152,7 @@ func test_exotic_matter_milestone_and_its_goals() -> void:
 	assert_true(StoryRules.goal_met(e, "patrol", goal), "so is tapping the deposit")
 	var events := e._flush()
 	assert_true(_has(events, GalaxyEvents.STORY_STEP_COMPLETED))
-	assert_eq(StoryRules.current(e, "patrol")["id"], "hyperdrive")
+	assert_eq(StoryRules.current(e, "patrol")["id"], "the_wardens")
 	var overview := StoryRules.overview(e, "patrol")
 	assert_eq(overview[0]["state"], "later", "skipped milestones are not marked done")
 	assert_eq(overview[4]["state"], "done")

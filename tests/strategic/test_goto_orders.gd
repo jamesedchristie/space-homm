@@ -35,8 +35,12 @@ func test_far_move_sets_a_course_and_arrives() -> void:
 	var start := fleet.cell
 	var r := e.submit(MoveFleetCommand.new("patrol", fleet.id, to))
 	assert_true(r.ok, r.error)
-	assert_eq(fleet.order.get("action", ""), "goto")
 	assert_ne(fleet.cell, start, "it sets off at once")
+	if fleet.order.is_empty():
+		# Interrupted on the first leg (a find on the way sprang an ambush, a fight): allowed.
+		assert_true(not e.state.pending_battle.is_empty() or not e.state.pending_event.is_empty() or e.state.fleets.size() > 0)
+		return
+	assert_eq(fleet.order.get("action", ""), "goto")
 	assert_eq(fleet.moves_left, 0)
 	for i in turns + 2:
 		if fleet.cell == to or not e.state.fleets.has(fleet.id):

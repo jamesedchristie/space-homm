@@ -59,6 +59,9 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 			"leader": f.get("leader", ""),
 			## A minor power that runs the market (TradeRules): buys and sells strategic resources.
 			"market": f.get("market", false),
+			## A barbarian faction that isn't on the map yet: never eliminated or picked for random raids
+			## until something wakes it (a story step's raid on it, EventRules.spawn_raiders).
+			"dormant": f.get("dormant", false),
 			## Ship designs: "raider" (barbarians' default: salvaged ships), "species" (the species' own).
 			"ship_variant": f.get("ship_variant", "raider" if f.get("role", "") == "barbarian" else ""),
 		})
@@ -1344,6 +1347,24 @@ func _claim_discovery(fleet: Fleet, find: Dictionary) -> void:
 	if rewards.has("damage"):
 		for ship in fleet.ships:
 			ship["hull"] = maxi(1, int(ship["hull"]) - ceili(int(ship["hull"]) * float(rewards["damage"])))
+	if rewards.has("ambush"):
+		# Uh oh: it was bait, or something was sleeping in there. Hostiles appear right beside the fleet.
+		var spec: Dictionary = rewards["ambush"] if rewards["ambush"] is Dictionary else {}
+		var said := EventRules.spawn_raiders(self, faction, int(spec.get("count", 1)), "", spec.get("faction", ""), fleet.cell)
+		if said.is_empty():
+			rewards.erase("ambush")
+	if rewards.has("event") and state.pending_event.is_empty() and data.events.has(rewards["event"]) \
+			and state.faction(faction).get("role", "major") == "major":
+		# A find that asks for a decision: its own event, about the nearest system of ours.
+		var near := ""
+		var best := 1 << 30
+		for p in state.planets_of(faction):
+			var d := state.grid.distance(p.cell, fleet.cell)
+			if d < best:
+				best = d
+				near = p.id
+		state.pending_event = {"faction": faction, "event": rewards["event"], "turn": state.turn_number, "planet": near}
+		emit({"type": GalaxyEvents.EVENT_OFFERED, "faction": faction, "event": rewards["event"], "planet": near})
 	emit({"type": GalaxyEvents.DISCOVERY_FOUND, "discovery": find["id"], "kind": find["kind"],
 			"name": def.get("name", find["kind"]), "fleet": fleet.id, "faction": faction,
 			"text": outcome.get("text", ""), "rewards": rewards})
@@ -2211,9 +2232,11 @@ func _finish_job(planet: Planet, c: Dictionary) -> void:
 	c["job"] = {}
 	if b.is_empty():
 		return
-	# A real development replaces the placeholder outpost (or whatever else it may replace).
-	for replaced: String in data.buildings.get(job["building"], {}).get("replaces", []) + ["outpost"]:
-		b["buildings"].erase(replaced)
+	# A real development replaces the placeholder outpost (or whatever else it may replace); an
+	# orbital structure goes up beside whatever is there.
+	if not EmpireRules.is_orbital(self, job["building"]):
+		for replaced: String in data.buildings.get(job["building"], {}).get("replaces", []) + ["outpost"]:
+			b["buildings"].erase(replaced)
 	planet.add_building(b["id"], job["building"])
 	var claimed := planet.owner.is_empty()
 	if claimed:
@@ -2447,6 +2470,8 @@ func _check_eliminations() -> void:
 	for f in state.factions:
 		var fid: String = f["id"]
 		if fid in state.eliminated:
+			continue
+		if f.get("dormant", false):
 			continue
 		if state.fleets_of(fid).is_empty() and state.planets_of(fid).is_empty() and not _has_deployed_civilians(fid):
 			state.eliminated.append(fid)

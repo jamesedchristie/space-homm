@@ -1656,6 +1656,10 @@ func _reward_text(r: Dictionary) -> String:
 		parts.append("+%d XP for the commander" % r["xp"])
 	if r.has("damage"):
 		parts.append(UiKit.color_tag("every ship loses %d%% hull" % roundi(float(r["damage"]) * 100.0), Palette.BAD))
+	if r.has("ambush"):
+		parts.append(UiKit.color_tag("hostiles close in!", Palette.BAD))
+	if r.has("event"):
+		parts.append(UiKit.color_tag("a decision awaits", Palette.ACTIVE))
 	return ", ".join(parts) if not parts.is_empty() else "Nothing of use."
 
 

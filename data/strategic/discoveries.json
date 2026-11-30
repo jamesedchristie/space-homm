@@ -73,5 +73,126 @@
       {"weight": 2, "text": "Its automated tender still answers to old command codes. A skeleton crew brings it home.", "rewards": {"ship": "interceptor"}},
       {"weight": 1, "text": "The station's logs say where the separatists hid their first caches.", "rewards": {"credits": 35, "intel": 4}}
     ]
+  },
+  "distress_beacon": {
+    "name": "Distress Beacon",
+    "description": "A looping mayday on an old civilian band. Fly a fleet in to answer it.",
+    "color": "#ff7a5c",
+    "outcomes": [
+      {
+        "weight": 3,
+        "text": "A crippled ore hauler. The grateful crew sign over their cargo.",
+        "rewards": {
+          "credits": 30,
+          "alloys": 30
+        }
+      },
+      {
+        "weight": 2,
+        "text": "Survivors from a lost patrol, ship and all. They join your fleet.",
+        "rewards": {
+          "ship": "corvette"
+        }
+      },
+      {
+        "weight": 3,
+        "text": "It was bait. Raider drives light up all around you.",
+        "rewards": {
+          "ambush": {
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  "egg_cluster": {
+    "name": "Pulsing Cluster",
+    "description": "Something organic clings to a tumbling rock, warm and faintly glowing. Fly a fleet in to look closer.",
+    "color": "#9be05a",
+    "outcomes": [
+      {
+        "weight": 1,
+        "text": "Your sensors map a cluster of leathery shells, each one warm. Some of them are moving.",
+        "rewards": {
+          "event": "egg_cluster"
+        }
+      }
+    ]
+  },
+  "ancient_satellite": {
+    "name": "Ancient Satellite",
+    "description": "A machine older than your species, still turning in a perfect orbit. Fly a fleet in to study it.",
+    "color": "#e0c35a",
+    "outcomes": [
+      {
+        "weight": 1,
+        "text": "Its hull is covered in the same marks as the jump points. A faint power signature hums inside.",
+        "rewards": {
+          "event": "ancient_satellite"
+        }
+      }
+    ]
+  },
+  "rogue_asteroid": {
+    "name": "Rogue Asteroid",
+    "description": "A fast, dark rock on an orbit nothing should have. Fly a fleet in to sample it.",
+    "color": "#b08a6a",
+    "outcomes": [
+      {
+        "weight": 3,
+        "text": "It's riddled with ice and rare metals. Your crews take what they can carry.",
+        "rewards": {
+          "volatiles": 10,
+          "rare_elements": 6
+        }
+      },
+      {
+        "weight": 2,
+        "text": "Pure iron, kilometres of it. A gift.",
+        "rewards": {
+          "alloys": 50
+        }
+      },
+      {
+        "weight": 1,
+        "text": "It shatters under the drills, and the debris rakes your hulls.",
+        "rewards": {
+          "damage": 0.2,
+          "rare_elements": 4
+        }
+      }
+    ]
+  },
+  "ghost_ship": {
+    "name": "Ghost Ship",
+    "description": "A ship that answers no hail and shows no lights, drifting on a slow course. Fly a fleet in to board it.",
+    "color": "#a8b8ff",
+    "outcomes": [
+      {
+        "weight": 2,
+        "text": "The crew are long gone, but the ship still flies. You take her as a prize.",
+        "rewards": {
+          "ship": "frigate"
+        }
+      },
+      {
+        "weight": 2,
+        "text": "In the captain's safe: a prototype and a set of charts.",
+        "rewards": {
+          "item": "barrier_harness",
+          "intel": 5
+        }
+      },
+      {
+        "weight": 2,
+        "text": "Something was nesting in the hold. It comes out to meet you.",
+        "rewards": {
+          "ambush": {
+            "count": 1,
+            "faction": "scavengers"
+          }
+        }
+      }
+    ]
   }
 }

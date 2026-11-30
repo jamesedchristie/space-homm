@@ -177,6 +177,8 @@ func validate() -> PackedStringArray:
 				_err("discovery '%s': unknown ship '%s'" % [id, r["ship"]])
 			if r.has("item") and not items.has(r["item"]):
 				_err("discovery '%s': unknown item '%s'" % [id, r["item"]])
+			if r.has("event") and not events.has(r["event"]):
+				_err("discovery '%s': unknown event '%s'" % [id, r["event"]])
 	for id: String in campaigns:
 		# Generated sectors (and generated home systems): check what the generator makes from a couple of seeds.
 		if campaigns[id].has("generate") or campaigns[id].has("system_generate"):

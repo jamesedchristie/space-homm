@@ -122,6 +122,28 @@
         "hoard": true
       },
       "leader": "scavenger_chief"
+    },
+    {
+      "id": "wardens",
+      "name": "The Wardens",
+      "controller": "ai",
+      "role": "barbarian",
+      "species": "veltari",
+      "dormant": true,
+      "ship_variant": "species",
+      "ai": {
+        "attack_ratio": 0.8,
+        "hunt_range": 12
+      },
+      "barbarian": {
+        "spawn_every": 999,
+        "max_fleets": 3,
+        "fleet": [
+          "frigate",
+          "destroyer"
+        ],
+        "fleet_name": "Warden Sentinels"
+      }
     }
   ],
   "system_generate": {
@@ -239,14 +261,19 @@
     ],
     "discoveries": {
       "count": [
-        3,
-        4
+        8,
+        10
       ],
       "kinds": [
         "derelict_probe",
         "comet",
         "old_station",
-        "derelict_hulk"
+        "derelict_hulk",
+        "distress_beacon",
+        "egg_cluster",
+        "ancient_satellite",
+        "rogue_asteroid",
+        "ghost_ship"
       ]
     },
     "fleets": [
@@ -521,6 +548,31 @@
           "research": 60,
           "volatiles": 10
         }
+      },
+      {
+        "id": "the_wardens",
+        "title": "The Wardens",
+        "objective": "Defeat the Warden sentinels that came through the jump points (win 2 battles against them)",
+        "briefing": "[i]Deep Space Tracking:[/i] \"The moment the containment bottle sealed, every jump point in the system lit up. Something came through. Sentinels, Commander: machines, the same make as the jump points, and they're heading for our worlds. I think the builders left a guard on the door, and we just knocked.\"",
+        "hint": "Bring warships: capital ships hit their escorts hard. They come for your colonies, so fight them near home.",
+        "done_text": "The last sentinel goes dark. Its core holds a map of the jump network and the field equations behind it: the Hyperdrive team is suddenly months ahead.",
+        "goal": {
+          "type": "flag",
+          "flag": "beat:wardens",
+          "n": 2
+        },
+        "reward": {
+          "research": 160,
+          "exotic_matter": 6
+        },
+        "on_start": [
+          {
+            "type": "raid",
+            "faction": "wardens",
+            "count": 2,
+            "at": "jump_point"
+          }
+        ]
       },
       {
         "id": "hyperdrive",

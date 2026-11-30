@@ -154,7 +154,8 @@ func test_extractors_need_their_deposit_and_exotic_containment_replaces() -> voi
 	# Built over a research station: the station goes.
 	ice["buildings"].assign(["research_station"])
 	middle.owner = "a"
-	assert_eq(ids.call(ice), ["exotic_containment"], "only a development that may replace it")
+	var developments: Array = ids.call(ice).filter(func(x: String) -> bool: return not EmpireRules.is_orbital(e, x))
+	assert_eq(developments, ["exotic_containment"], "only a development that may replace it (orbitals go beside it)")
 	var c := _constructor(middle, "a")
 	assert_true(e.submit(CivilianCommand.new("a", "middle", c["uid"], CivilianCommand.JOB, ice["id"], "exotic_containment")).ok)
 	for i in 4:

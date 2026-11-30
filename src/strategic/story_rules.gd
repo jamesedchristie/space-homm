@@ -18,7 +18,8 @@ extends RefCounted
 ##   "steps": [{"id", "title", "objective": short goal text, "briefing": shown when it starts,
 ##              "done_text": shown when it is complete, "hint"?: an advisor's nudge,
 ##              "min_turn"?: n (doesn't start before), "goal": {goal}, "reward"?: {reward},
-##              "on_start"?: [{"type": "raid", "faction", "count"?}]}],
+##              "on_start"?: [{"type": "raid", "faction", "count"?, "at"?: "jump_point"}]}],
+##              (a raid by a "dormant" faction wakes it: it appears out of a jump point)
 ##   "ending": {"title", "text"}   // shown when the act is won
 ## }
 ## Goals: {"type": "surveyed", "n"}, {"type": "developed", "n"} (bodies held besides the homeworld),
@@ -163,7 +164,25 @@ static func _start(engine: GalaxyEngine, faction_id: String, i: int) -> void:
 			"raid":
 				var raider: String = fx.get("faction", "")
 				if engine.state.faction(raider).get("role", "") == "barbarian" and not engine.state.is_eliminated(raider):
-					EventRules.spawn_raiders(engine, faction_id, int(fx.get("count", 1)), _raid_anchor(engine, faction_id, raider), raider)
+					if fx.get("at", "") == "jump_point":
+						# Out of the dormant jump point nearest the faction's home.
+						EventRules.spawn_raiders(engine, faction_id, int(fx.get("count", 1)), "", raider, _jump_point_near(engine, faction_id))
+					else:
+						EventRules.spawn_raiders(engine, faction_id, int(fx.get("count", 1)), _raid_anchor(engine, faction_id, raider), raider)
+
+
+static func _jump_point_near(engine: GalaxyEngine, faction_id: String) -> Vector2i:
+	var s := engine.state
+	var home := s.home_planet(faction_id)
+	var best := Vector2i(-1, -1)
+	var best_d := 1 << 20
+	for c in s.grid.cells():
+		if s.grid.terrain_at(c) == "jump_point":
+			var d := s.grid.distance(c, home.cell) if home != null else 0
+			if d < best_d:
+				best_d = d
+				best = c
+	return best
 
 
 static func _revealed(engine: GalaxyEngine, anomaly_id: String) -> bool:

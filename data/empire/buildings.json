@@ -293,5 +293,83 @@
     },
     "turns": 6,
     "requires_tech": "gate_engineering"
+  },
+  "solar_array": {
+    "name": "Solar Array",
+    "description": "Kilometres of collector film in orbit beam power down to the base below: +2 credits. An orbital structure: goes up around a developed body, beside its development. Built by a Constructor.",
+    "on": [
+      "rock",
+      "belt",
+      "ice",
+      "gas",
+      "habitable"
+    ],
+    "orbital": true,
+    "cost": {
+      "credits": 25,
+      "alloys": 20
+    },
+    "turns": 2,
+    "yields": {
+      "credits": 2
+    }
+  },
+  "orbital_lab": {
+    "name": "Orbital Lab",
+    "description": "A zero-g research module: +2 research. An orbital structure: goes up around a developed body, beside its development. Built by a Constructor.",
+    "on": [
+      "rock",
+      "belt",
+      "ice",
+      "gas",
+      "habitable"
+    ],
+    "orbital": true,
+    "cost": {
+      "credits": 35,
+      "alloys": 20
+    },
+    "turns": 3,
+    "requires_tech": "deep_space_sensors",
+    "yields": {
+      "research": 2
+    }
+  },
+  "defense_satellite": {
+    "name": "Defense Satellite",
+    "description": "An armed satellite guards the body: one more gun against anyone attacking the system, and raiders think twice. An orbital structure, built by a Constructor.",
+    "on": [
+      "rock",
+      "belt",
+      "ice",
+      "gas",
+      "habitable"
+    ],
+    "orbital": true,
+    "cost": {
+      "credits": 30,
+      "alloys": 35
+    },
+    "turns": 3,
+    "defense_unit": "defense_platform"
+  },
+  "ore_processor": {
+    "name": "Ore Processor",
+    "description": "An orbital smelter refines the ore coming up from below: +2 alloys. Needs a Mining Base on the body. Built by a Constructor.",
+    "on": [
+      "rock",
+      "belt"
+    ],
+    "orbital": true,
+    "needs_building": "mining_base",
+    "cost": {
+      "credits": 35,
+      "alloys": 15
+    },
+    "turns": 3,
+    "requires_tech": "asteroid_refining",
+    "yields": {
+      "alloys": 2
+    }
   }
 }

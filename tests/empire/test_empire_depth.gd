@@ -358,7 +358,7 @@ func test_ai_saves_up_for_a_megaproject() -> void:
 	var poor := _two({"techs": {"a": ["stellar_engineering"]}, "planets": _wonder_planets(),
 			"resources": {"a": {"credits": 100, "alloys": 100}}})
 	var choice := GalaxyAI.new().choose_build(poor, poor.state.planets["home_a"])
-	assert_ne(choice.get("kind", ""), "unit", "no ships while saving")
+	assert_false(choice.get("kind", "") == "unit" and not Fleet.is_civilian_unit(poor.data, choice["id"]), "no warships while saving")
 	assert_ne(choice.get("kind", ""), "megaproject", "can't pay for it yet")
 
 

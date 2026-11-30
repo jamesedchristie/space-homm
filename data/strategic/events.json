@@ -452,5 +452,95 @@
       {"label": "Hand her to the courts", "hint": "The rule of law (+10% credits for 8 turns).",
         "effects": [{"type": "modifier", "id": "rule_of_law", "name": "Rule of law", "turns": 8, "effects": [{"type": "yield", "resource": "credits", "mul": 1.1}]}], "result": "A public trial. The inner worlds approve; the outer ones remember."}
     ]
+  },
+  "egg_cluster": {
+    "name": "The Cluster",
+    "weight": 0,
+    "discovery_only": true,
+    "text": "The shells are Vrask: a brood, laid in the dark where nobody would look. Your science officer wants a sample. Your gunnery officer wants them gone.",
+    "choices": [
+      {
+        "label": "Bring a sample aboard",
+        "hint": "Risky, but the research value is huge.",
+        "chance": 0.55,
+        "effects": [
+          {
+            "type": "research",
+            "amount": 60
+          }
+        ],
+        "result": "Sealed in a stasis cell, the sample rewrites half of what your biologists thought they knew.",
+        "fail_effects": [
+          {
+            "type": "raiders",
+            "count": 1,
+            "faction": "scavengers"
+          }
+        ],
+        "fail_result": "The shells crack open the moment you touch them. The brood is awake, and hungry."
+      },
+      {
+        "label": "Burn the brood",
+        "hint": "Safe. The Vrask will be fewer.",
+        "effects": [
+          {
+            "type": "research",
+            "amount": 10
+          }
+        ],
+        "result": "The drives sweep the rock clean. Whatever they would have become, they won't."
+      },
+      {
+        "label": "Leave a beacon and move on",
+        "hint": "Nothing ventured.",
+        "effects": [],
+        "result": "You log the rock and go. Someone else's problem, for now."
+      }
+    ]
+  },
+  "ancient_satellite": {
+    "name": "The Satellite",
+    "weight": 0,
+    "discovery_only": true,
+    "text": "The satellite's power core is dormant but intact. Your engineers think they can wake it. They also think they can take it apart.",
+    "choices": [
+      {
+        "label": "Wake it up",
+        "hint": "It might teach you something. It might not like being woken.",
+        "chance": 0.5,
+        "effects": [
+          {
+            "type": "research",
+            "amount": 90
+          }
+        ],
+        "result": "It wakes, and streams star charts and equations into your computers for an hour before falling silent again.",
+        "fail_effects": [
+          {
+            "type": "damage_fleets",
+            "amount": 0.25
+          }
+        ],
+        "fail_result": "It wakes, decides you are a threat, and fires. Then it falls silent again."
+      },
+      {
+        "label": "Strip it for parts",
+        "hint": "Rare materials, guaranteed.",
+        "effects": [
+          {
+            "type": "resources",
+            "alloys": 40,
+            "rare_elements": 8
+          }
+        ],
+        "result": "Its alloys are unlike anything in your foundries. Every gram is accounted for."
+      },
+      {
+        "label": "Leave it be",
+        "hint": "Some things are old for a reason.",
+        "effects": [],
+        "result": "You leave it turning in its perfect orbit."
+      }
+    ]
   }
 }

@@ -173,8 +173,15 @@ map is one star system, generated from the seed.
   the **Vrask Scavengers** (alien salvagers) a lair on the far side. Both send small raider packs that
   plunder your outposts (credits stolen, a development wrecked) for as long as their bases stand. Storm a
   base to take it and its loot. They never negotiate.
-- **Finds.** Derelict probes, comets, an old station and a dead hulk drift between the orbits; a derelict
+- **Finds.** Eight to ten things to fly out to: derelict probes, comets, rogue asteroids, an old station, a
+  dead hulk, a ghost ship, a distress beacon (sometimes bait for an ambush), a pulsing egg cluster and an
+  ancient satellite (both ask you what to do: study it, destroy it, strip it for parts...); a derelict
   station on an outer moon (and sometimes a wreck field) are squad missions for a commanded fleet.
+- **The Wardens.** Containing exotic matter wakes the jump points' guardians: sentinel fleets come through
+  and head for your worlds. Beat them twice and their cores put the Hyperdrive team far ahead.
+- **Orbital structures.** Around any body you hold, a Constructor can add one orbital structure beside its
+  development: a **Solar Array** (+2 credits), an **Orbital Lab** (+2 research), a **Defense Satellite**
+  (another gun) or, over a Mining Base, an **Ore Processor** (+2 alloys).
 - **Goal.** Research **Hyperdrive** (the final era of the tech tree: era gates still apply; it needs Exotic
   Physics) to wake the dormant **jump points** at the edge of the map. It completes only with its exotic matter
   and volatiles in store (until then the research waits at 100%, and the research chip says what's missing).

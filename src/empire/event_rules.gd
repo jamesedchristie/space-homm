@@ -216,7 +216,7 @@ static func _minors_at_peace(engine: GalaxyEngine, faction_id: String) -> Array[
 static func _barbarians(engine: GalaxyEngine) -> Array[String]:
 	var out: Array[String] = []
 	for f in engine.state.factions:
-		if f.get("role", "") == "barbarian" and not engine.state.is_eliminated(f["id"]):
+		if f.get("role", "") == "barbarian" and not engine.state.is_eliminated(f["id"]) and not f.get("dormant", false):
 			out.append(f["id"])
 	return out
 
@@ -233,8 +233,9 @@ static func eligible(engine: GalaxyEngine, faction_id: String) -> Array[String]:
 	ids.sort()
 	for id: String in ids:
 		var def: Dictionary = engine.data.events[id]
-		if s.turn_number < int(def.get("min_turn", 0)) or s.turn_number > int(def.get("max_turn", 9999)):
-			continue
+		if s.turn_number < int(def.get("min_turn", 0)) or s.turn_number > int(def.get("max_turn", 9999)) \
+				or def.get("discovery_only", false):
+			continue  # discovery_only events are offered by a find (discovery reward "event"), never rolled
 		if seen.has(id) and s.turn_number - int(seen[id]) < cooldown:
 			continue
 		if conditions_met(engine, faction_id, def.get("conditions", [])):
@@ -501,23 +502,28 @@ static func _offline(engine: GalaxyEngine, faction_id: String, planet_id: String
 ## Spawns `count` raider fleets of `raider_id` (default: the first barbarian faction still in the game)
 ## a couple of cells from the faction's system `planet_id` (or its first system). Used by events and
 ## story milestones.
-static func spawn_raiders(engine: GalaxyEngine, faction_id: String, count: int, planet_id: String, raider_id: String = "") -> String:
+static func spawn_raiders(engine: GalaxyEngine, faction_id: String, count: int, planet_id: String, raider_id: String = "",
+		at_cell: Vector2i = Vector2i(-1, -1)) -> String:
 	var s := engine.state
 	var barbarians := _barbarians(engine)
-	if barbarians.is_empty():
+	var named := s.faction(raider_id)
+	if not raider_id.is_empty() and named.get("role", "") == "barbarian" and not s.is_eliminated(raider_id):
+		named["dormant"] = false  # asked for by name: a dormant faction wakes up
+	elif barbarians.is_empty():
 		return ""
-	if raider_id.is_empty() or raider_id not in barbarians:
+	elif raider_id.is_empty() or raider_id not in barbarians:
 		raider_id = barbarians[0]
 	var spec: Dictionary = s.faction(raider_id).get("barbarian", {})
 	var anchor: Planet = s.planets.get(planet_id)
-	if anchor == null:
+	if anchor == null and at_cell == Vector2i(-1, -1):
 		var owned := s.planets_of(faction_id)
 		if owned.is_empty():
 			return ""
 		anchor = owned[0]
+	var near_cell: Vector2i = at_cell if at_cell != Vector2i(-1, -1) else anchor.cell
 	var spawned := 0
 	for i in count:
-		var cell := _free_cell_near(engine, anchor.cell)
+		var cell := _free_cell_near(engine, near_cell)
 		if cell == Vector2i(-1, -1):
 			break
 		var fleet := Fleet.new()
@@ -532,7 +538,7 @@ static func spawn_raiders(engine: GalaxyEngine, faction_id: String, count: int, 
 		s.fleets[fleet.id] = fleet
 		engine.emit({"type": GalaxyEvents.FLEET_CREATED, "fleet": fleet.id, "planet": ""})
 		spawned += 1
-	return "A %s fleet appears near %s" % [s.faction(raider_id).get("name", "raider"), anchor.name] if spawned > 0 else ""
+	return "A %s fleet appears near %s" % [s.faction(raider_id).get("name", "raider"), anchor.name if anchor != null else "your ships"] if spawned > 0 else ""
 
 
 ## A free, passable cell 2-3 systems from `from`, or (-1, -1).

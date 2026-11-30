@@ -276,6 +276,20 @@ static func world_slots(engine: GalaxyEngine, b: Dictionary, faction_id: String 
 ## Body developments ("on") are built by Constructors; colony buildings ("needs") are queued.
 static func body_build_error(engine: GalaxyEngine, b: Dictionary, building_id: String, faction_id: String = "") -> String:
 	var def: Dictionary = engine.data.buildings.get(building_id, {})
+	if def.get("orbital", false):
+		# An orbital structure goes up around a body that is already developed (a colony or a
+		# development); each body has room for one, on top of its main development.
+		if body_category(engine, b) not in def.get("on", []):
+			return "Can't be built around a %s" % engine.data.body_types.get(b["type"], {}).get("name", b["type"]).to_lower()
+		if main_buildings(engine, b).is_empty():
+			return "Develop this world first (a colony, mine, station or outpost)"
+		var needs: String = def.get("needs_building", "")
+		if not needs.is_empty() and needs not in b["buildings"]:
+			return "Needs a %s here" % engine.data.buildings.get(needs, {}).get("name", needs)
+		for existing: String in b["buildings"]:
+			if is_orbital(engine, existing):
+				return "Already has an orbital structure" if existing != building_id else "Already built here"
+		return ""
 	if def.has("on"):
 		if def.get("founded", false):
 			return "Founded by a Colony Ship"
@@ -287,9 +301,10 @@ static func body_build_error(engine: GalaxyEngine, b: Dictionary, building_id: S
 		if building_id != "outpost" and not replaceable.has("outpost"):
 			replaceable = replaceable + ["outpost"]
 		var replaces_all := true
-		for existing: String in b["buildings"]:
+		var main := main_buildings(engine, b)
+		for existing: String in main:
 			replaces_all = replaces_all and existing in replaceable and existing != building_id
-		if not b["buildings"].is_empty() and not replaces_all:
+		if not main.is_empty() and not replaces_all:
 			return "This world is already developed"
 		var deposit: String = def.get("needs_deposit", "")
 		if not deposit.is_empty() and not DepositRules.of(b).has(deposit):
@@ -300,10 +315,19 @@ static func body_build_error(engine: GalaxyEngine, b: Dictionary, building_id: S
 			return "Needs a colony on this world"
 		if building_id in b["buildings"]:
 			return "Already built here"
-		if b["buildings"].size() - 1 >= colony_slots(engine, b, faction_id):
+		if main_buildings(engine, b).size() - 1 >= colony_slots(engine, b, faction_id):
 			return "No free colony slots"
 		return ""
 	return "Can't be built here"
+
+
+static func is_orbital(engine: GalaxyEngine, building_id: String) -> bool:
+	return bool(engine.data.buildings.get(building_id, {}).get("orbital", false))
+
+
+## A body's buildings without its orbital structure (the development / colony and colony buildings).
+static func main_buildings(engine: GalaxyEngine, b: Dictionary) -> Array:
+	return (b.get("buildings", []) as Array).filter(func(x: String) -> bool: return not is_orbital(engine, x))
 
 
 ## What a Constructor could start on body `b`: [{"id", "name", "cost", "turns", "ok", "reason"}].
