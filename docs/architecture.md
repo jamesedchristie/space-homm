@@ -270,13 +270,25 @@ player knows: `Planet3D.refresh(planet, state, known_owner, scanned)` (owner rin
 structures), territory, the minimap and the system card. The engine and AI still play on the true
 state.
 
-**Act 1 -> Act 2** (`ActTransition`, pure): after a Solar Age win (`can_continue`), `act2_campaign`
-builds a campaign definition from the Random Sector template with the player's empire carried over:
-the home system named after the old one with its bodies (owned ones with buildings and pop first, up
-to `MAX_BODIES`), deployed civilians, warfleets, heroes (level, xp, gear), items, galaxy-scale techs and
-the treasury capped by `CARRY_CAP`. Every major power is `"founded"` (starts with its capital instead of a
-colony ship) and knows the same techs. The galaxy screen offers "Continue to Act 2" in the game-over
-dialog and starts the definition through `campaign_override`.
+**Sector campaigns (Act 2)** (`SectorLayout`, `src/strategic/sector_layout.gd`): a `"sector_generate"`
+template lays several system maps (SystemLayout, or a `"prebuilt"` one) side by side on one hex grid, offset into
+blocks with `void` between, so movement, fog, battles, the AI and saves work per system unchanged. The output's
+`"systems"` ([{id, name, star, region, galaxy, home?, system}]) and each planet's `"system"` (`Planet.system_id`)
+describe the level above. `GalaxyEngine.is_sector()`, `system_at(cell)`, `gates_of`, `at_gate`, `jump_turns`
+(galaxy distance / (`JUMP_RANGE` + "jump_range" modifier)). `JumpCommand(faction, fleet, system)` from beside a
+jump point to a known system (`GalaxyState.known_systems`, learned within `KNOW_RADIUS` of systems held or
+arrived in) puts the fleet in transit (`Fleet.transit` {from, to, depart, arrive}, cell `TRANSIT_CELL`, no moves,
+no vision); `_arrive_fleets` lands it beside a gate at its owner's turn start. `sees_transit`: own, trade partners'
+and aid fleets for you, transit_intel 1 (Gate Monitoring) for fleets heading to your systems, 2 (Subspace
+Tracking) for all. Aid: DiplomacyCommand "request_aid" (`DiplomacyRules.aid_refusal`): the helper declares war on
+your strongest enemy and its strongest fleet gets `GalaxyState.aid` {for, against, until}; the AI sends it to
+your home system. The AI routes goals in other known systems through its gate (`_jump_wish`). Presentation:
+`SectorMapView` (G: known systems, owners by intel, visible transits; jump mode), a SolarSystem3D per system.
+**Act 1 -> Act 2** (`ActTransition`, pure): after a Solar Age win (`can_continue`), `act2_campaign` builds a
+sector from The Reach template whose home system is the Act 1 system as it stands (`_home_system`: bodies with
+deposits, traits, the player's buildings and pop, deployed civilians, fleets where they are; hostile bases
+freed), plus heroes, items, techs and the treasury capped by `CARRY_CAP`; the rival empires get the same techs.
+The galaxy screen offers "Continue to Act 2" in the game-over dialog and starts it through `campaign_override`.
 
 Missions get their own randomness: `"caches": {"count", "loot": [...]}` places that many
 supply lockers (one-cell reward triggers, marker `"loot"`) on random free cells away from the

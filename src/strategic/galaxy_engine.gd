@@ -120,6 +120,8 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 				"name": ship_def.get("name", unit_def.get("name", ship_def["unit"])),
 				"hull": int(ship_def.get("hull", unit_def["stats"]["max_hull"])),
 			})
+			if ship_def.get("auto", false):
+				fleet.ships[fleet.ships.size() - 1]["auto"] = true  # automation carried over (Act 2)
 		s.fleets[fleet.id] = fleet
 		fleet_by_name[fleet.name] = fleet.id
 

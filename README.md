@@ -89,6 +89,17 @@ can decide whether to fight it yourself.
 
 Three campaigns:
 - **Solar Age (Act 1 prototype)**: your home system, one body at a time (below).
+- **The Reach (Act 2 prototype)**, and what Solar Age continues into: a sector of star systems, each a full
+  system map like Solar Age's. There are no lanes: ships travel between systems through the **jump gates**.
+  Fly a fleet to its system's gate (**Fly to the gate** on its card), then **Jump to...** (**J**) any system you
+  know of: it is in transit for a few turns (more the farther it goes) and comes out beside the target's gate.
+  **G** opens the galaxy view: the systems you know of, who you believe holds them, and the fleets in transit
+  you can see. Fleets in transit are invisible: research **Gate Monitoring** to be warned of fleets heading for
+  your systems (who, how many, when they arrive: also in the attention list), and **Subspace Tracking** to see
+  every one. You always see your trade partners' fleets. In trouble, **ask for help** (diplomacy): a friend
+  joins your war and sends its strongest fleet to your home system for 15 turns, and you can watch it come.
+  Battles only ever happen inside systems. Continuing from Solar Age, your home system is the Act 1 system as
+  you left it.
 - **Random Sector** (the main game): a new generated sector every game. You and two AI empires
   (the Vel'tari Concord and the Kesh Dominion) compete for the stars; raiders prey on everyone;
   the Free Traders deal with whoever treats them well. Enter a seed to replay a sector. Every major
