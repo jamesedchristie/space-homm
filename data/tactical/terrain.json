@@ -66,5 +66,40 @@
     "blocks_sight": true,
     "color": "#a0501a",
     "decoration": "glare"
+  },
+  "fuel_drum": {
+    "name": "Fuel Drums",
+    "description": "Volatile fuel: half cover, but shoot it (or catch it in a blast) and it explodes, 30 damage to everyone within 1 hex, cover doesn't help. Chain reactions happen. Impassable.",
+    "passable": false,
+    "blocks_sight": false,
+    "cover": "half",
+    "color": "#7a2a1a",
+    "decoration": "fuel",
+    "explosive": {
+      "damage": 30,
+      "radius": 1,
+      "becomes": "scorch"
+    }
+  },
+  "scorch": {
+    "name": "Scorched Deck",
+    "description": "Blackened deck where something blew up.",
+    "passable": true,
+    "color": "#1d1714",
+    "decoration": "scorch"
+  },
+  "fuel_tank": {
+    "name": "Fuel Tank",
+    "description": "A pressurised fuel tank: full cover, but shoot it and it goes up in a huge blast, 40 damage to everyone within 2 hexes. Impassable.",
+    "passable": false,
+    "blocks_sight": true,
+    "cover": "full",
+    "color": "#8a3a12",
+    "decoration": "fuel",
+    "explosive": {
+      "damage": 40,
+      "radius": 2,
+      "becomes": "scorch"
+    }
   }
 }

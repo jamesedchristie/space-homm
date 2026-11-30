@@ -21,6 +21,8 @@ static func create(d: Dictionary) -> BattleObjective:
 			o = SurviveRoundsObjective.new()
 		"reach_cells":
 			o = ReachCellsObjective.new()
+		"destroy":
+			o = DestroyCellsObjective.new()
 		_:
 			push_error("ObjectiveFactory: unknown objective type '%s'" % d.get("type", ""))
 			return null

@@ -146,6 +146,7 @@ func _build_board() -> void:
 	var polys: Array = []
 	if _floor == "deck":
 		_deck = DeckKit.build(self, _world, _deck_hq, _mood)
+		_build_fuel()
 	for c in grid.cells():
 		var terrain := grid.terrain_def(c)
 		var deco: String = terrain.get("decoration", "")
@@ -495,6 +496,71 @@ func play_sound(key: String) -> void:
 	_fx2d.play_sound(key)
 
 
+## Explosive scenery (terrain with "explosive", decoration "fuel"): red drums with hazard bands and a
+## warning light, separate from the baked deck so they can blow up.
+var _fuel_nodes: Dictionary = {}
+
+
+func _build_fuel() -> void:
+	for n in _fuel_nodes.values():
+		n.queue_free()
+	_fuel_nodes.clear()
+	var grid := engine.state.grid
+	for c in grid.cells():
+		if grid.terrain_def(c).get("decoration", "") != "fuel":
+			continue
+		var root := Node3D.new()
+		root.position = world(c)
+		_world.add_child(root)
+		var r := RandomNumberGenerator.new()
+		r.seed = hash(c)
+		for i in 3:
+			var at := Vector3(r.randf_range(-0.32, 0.32), 0.0, r.randf_range(-0.32, 0.32))
+			var body := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.17
+			cyl.bottom_radius = 0.17
+			cyl.height = 0.5
+			body.mesh = cyl
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.72, 0.16, 0.1)
+			mat.roughness = 0.5
+			mat.metallic = 0.4
+			body.material_override = mat
+			body.position = at + Vector3(0, 0.25, 0)
+			root.add_child(body)
+			var band := MeshInstance3D.new()
+			var bc := CylinderMesh.new()
+			bc.top_radius = 0.175
+			bc.bottom_radius = 0.175
+			bc.height = 0.07
+			band.mesh = bc
+			var bm := StandardMaterial3D.new()
+			bm.albedo_color = Color(0.95, 0.78, 0.1)
+			bm.emission_enabled = true
+			bm.emission = Color(0.5, 0.35, 0.0)
+			band.material_override = bm
+			band.position = at + Vector3(0, 0.33, 0)
+			root.add_child(band)
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.35, 0.15)
+		light.light_energy = 0.6
+		light.omni_range = 1.2
+		light.position = Vector3(0, 0.7, 0)
+		root.add_child(light)
+		_fuel_nodes[c] = root
+
+
+func explode_cell(cell: Vector2i, radius: int) -> void:
+	var node: Node3D = _fuel_nodes.get(cell)
+	if node != null:
+		node.queue_free()
+		_fuel_nodes.erase(cell)
+	_fx.explode(world(cell, 0.4), 1.2 + radius * 0.6, Color(1.0, 0.55, 0.2))
+	shake(0.6)
+	play_sound("explosion")
+
+
 func shake(strength: float) -> void:
 	_rig.shake(strength)
 
@@ -514,6 +580,17 @@ func set_hover(cell: Variant) -> void:
 	_redraw_overlays()
 
 
+## Cover the active unit would have on each cell it can move to (green full, amber half).
+var _cover_marks: Dictionary = {}
+const COVER_FULL := Color(0.3, 0.95, 0.45)
+const COVER_HALF := Color(1.0, 0.75, 0.2)
+
+
+func set_cover_marks(marks: Dictionary) -> void:
+	_cover_marks = marks
+	_redraw_overlays()
+
+
 func set_active_cell(cell: Variant) -> void:
 	_active = cell
 	_redraw_overlays()
@@ -529,6 +606,16 @@ func _redraw_overlays() -> void:
 	else:
 		for c in _reach:
 			BoardGeometry.fill_poly(im, _cell_poly(c, 1.0), Color(Palette.REACHABLE, 0.07 if BoardGeometry.high_quality() else 0.15), y)
+	for c: Vector2i in _cover_marks:
+		if not _reach.has(c):
+			continue
+		var col := COVER_FULL if _cover_marks[c] == "full" else COVER_HALF
+		_fill_cell(im, c, y + 0.001, Color(col, 0.16))
+		# A small shield pip in the middle of the cell.
+		var at := world(c, y + 0.003)
+		var s := 0.13
+		BoardGeometry.fill_poly(im, PackedVector3Array([at + Vector3(-s, 0, -s), at + Vector3(s, 0, -s), at + Vector3(s, 0, s * 0.3),
+				at + Vector3(0, 0, s * 1.2), at + Vector3(-s, 0, s * 0.3)]), Color(col, 0.8), y + 0.003)
 	for c in _targets:
 		_fill_cell(im, c, y + 0.002, Color(Palette.TARGET, 0.32))
 	for c in _area:

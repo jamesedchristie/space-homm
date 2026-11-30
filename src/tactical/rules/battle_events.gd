@@ -10,6 +10,7 @@ const TURN_STARTED := "turn_started"          # {unit, ap}
 const TURN_SKIPPED := "turn_skipped"          # {unit, reason}
 const TURN_ENDED := "turn_ended"              # {unit}
 const UNIT_MOVED := "unit_moved"              # {unit, path: [Vector2i], cost, ap}
+const EXPLOSION := "explosion"                # {cell, radius, becomes}: explosive scenery went up
 const ABILITY_USED := "ability_used"          # {unit, ability, target: Vector2i, affected: [unit ids], reaction?: true}
 const DAMAGE_DEALT := "damage_dealt"          # {source, target, damage_type, shield_damage, hull_damage, shields, hull}
 const HEALED := "healed"                      # {target, stat, amount, value}

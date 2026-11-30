@@ -6,6 +6,7 @@
   "height": 12,
   "_coordinates": "Cells are [column, row] from the top-left.",
   "terrain": {
+    "fuel_drum": [[1, 2], [5, 2], [1, 9]],
     "wall": [
       [
         13,

@@ -41,6 +41,11 @@ static func target_cells(state: BattleState, unit: BattleUnit, ability: Dictiona
 		if target == "cell":
 			out.append(cell)
 			continue
+		# A damaging attack may be aimed at explosive scenery (a fuel drum) the side can see.
+		if state.grid.terrain_def(cell).has("explosive") and target == "enemy" and state.is_visible(unit.team, cell) \
+				and BattleEngine.deals_damage(ability) and not ability.get("melee", false):
+			out.append(cell)
+			continue
 		var occupant := state.unit_at(cell)
 		if occupant == null or (occupant == unit and target != "friendly"):
 			continue

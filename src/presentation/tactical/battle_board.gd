@@ -75,6 +75,16 @@ func play_sound(_key: String) -> void:
 	pass
 
 
+## Explosive scenery at `cell` went up (BattleEvents.EXPLOSION): remove it and show the blast.
+func explode_cell(_cell: Vector2i, _radius: int) -> void:
+	pass
+
+
+## Cover the active unit would have on each cell it can move to: cell -> "full" | "half".
+func set_cover_marks(_marks: Dictionary) -> void:
+	pass
+
+
 func shake(_strength: float) -> void:
 	pass
 

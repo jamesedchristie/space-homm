@@ -90,6 +90,9 @@ func _pick_choice(engine: BattleEngine, unit: BattleUnit) -> int:
 
 ## Best ability use if `unit` stood on from_cell with ap_budget AP.
 ## Returns {"score": float, "ability": String, "target": Vector2i}.
+const OBJECTIVE_TARGET_BONUS := 60.0
+
+
 func best_action(engine: BattleEngine, unit: BattleUnit, from_cell: Vector2i, ap_budget: int) -> Dictionary:
 	var best := {"score": 0.0, "ability": "", "target": from_cell}
 	var enemies := engine.state.living_enemies_of(unit)
@@ -144,6 +147,10 @@ func score_action(engine: BattleEngine, unit: BattleUnit, ability_id: String, ab
 		else:
 			score += net * (FRIENDLY_FIRE_WEIGHT if net < 0.0 else 1.0)
 
+	# Sabotage: blowing up a target the mission asks for is worth a lot.
+	for c in engine.explosives_hit(unit, ability, target):
+		if c in engine.objective_targets(unit.team):
+			score += OBJECTIVE_TARGET_BONUS
 	if score > 0.0 and ability.get("melee", false) and "rusher" in unit.tags:
 		score *= RUSHER_MELEE_BONUS
 	var radius := int(ability.get("radius", 0))
@@ -228,10 +235,12 @@ func _choose_move(engine: BattleEngine, unit: BattleUnit) -> Vector2i:
 	if best_cell != unit.cell:
 		return best_cell
 
-	# Nothing to shoot from anywhere reachable: close in on the nearest enemy.
-	var sources: Array[Vector2i] = []
-	for e in engine.state.living_enemies_of(unit):
-		sources.append(e.cell)
+	# Nothing to shoot from anywhere reachable: head for what the mission wants blown up, else close
+	# in on the nearest enemy.
+	var sources: Array[Vector2i] = engine.objective_targets(unit.team)
+	if sources.is_empty():
+		for e in engine.state.living_enemies_of(unit):
+			sources.append(e.cell)
 	if sources.is_empty():
 		return unit.cell
 	var field := Pathfinding.distance_field(engine.state.grid, sources)

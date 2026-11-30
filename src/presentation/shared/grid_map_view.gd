@@ -9,6 +9,8 @@ const CELL_SIZE := 40.0
 
 var grid: TacticalGrid
 var _reachable: Dictionary = {}
+## Battle maps: cover the active unit would have on reachable cells (cell -> "full" | "half").
+var cover_marks: Dictionary = {}
 var _targets: Dictionary = {}
 var _area: Dictionary = {}
 var _path: Array[Vector2i] = []
@@ -144,6 +146,9 @@ func _draw() -> void:
 				draw_colored_polygon(poly, Palette.FOG_DIM)
 		if _reachable.has(c):
 			draw_colored_polygon(poly, Palette.REACHABLE)
+			if cover_marks.has(c):
+				var col := Color(0.3, 0.95, 0.45, 0.28) if cover_marks[c] == "full" else Color(1.0, 0.75, 0.2, 0.24)
+				draw_colored_polygon(poly, col)
 		if _targets.has(c):
 			draw_colored_polygon(poly, Palette.TARGET)
 		if _area.has(c):

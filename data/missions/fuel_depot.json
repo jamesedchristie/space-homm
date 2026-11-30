@@ -1,0 +1,181 @@
+{
+ "id": "fuel_depot",
+ "name": "Separatist Fuel Depot",
+ "type": "ground",
+ "description": "Every Front raider that hits your outposts refuels here: a depot cut into the ice of a moon, its tank farm full to the brim. Get in, blow the three main tanks, and get the squad clear before the whole moon notices. Mind the drums: they burn for both sides.",
+ "map": "fuel_depot",
+ "squad_size": 4,
+ "marine_unit": "marine",
+ "duration": 2,
+ "max_rounds": 25,
+ "requires_hero": false,
+ "recommended_level": 1,
+ "enemy_name": "Free Colonies Front",
+ "enemies": [
+  {
+   "unit": "separatist_militia",
+   "name": "Yard Guard",
+   "at": [
+    8,
+    2
+   ],
+   "group": "yard"
+  },
+  {
+   "unit": "separatist_militia",
+   "name": "Yard Guard",
+   "at": [
+    8,
+    8
+   ],
+   "group": "yard"
+  },
+  {
+   "unit": "sentry_drone",
+   "name": "Depot Drone",
+   "at": [
+    11,
+    5
+   ],
+   "group": "farm"
+  },
+  {
+   "unit": "separatist_militia",
+   "name": "Pump Tech",
+   "at": [
+    12,
+    3
+   ],
+   "group": "farm"
+  },
+  {
+   "unit": "separatist_militia",
+   "name": "Pump Tech",
+   "at": [
+    12,
+    7
+   ],
+   "group": "farm"
+  },
+  {
+   "unit": "separatist_officer",
+   "name": "Depot Chief Varo",
+   "at": [
+    14,
+    4
+   ],
+   "group": "farm"
+  }
+ ],
+ "objectives": [
+  {
+   "type": "destroy",
+   "team": 0,
+   "cells": [
+    [
+     13,
+     2
+    ],
+    [
+     13,
+     8
+    ],
+    [
+     12,
+     5
+    ]
+   ],
+   "description": "Blow the three fuel tanks"
+  }
+ ],
+ "triggers": [
+  {
+   "id": "yard",
+   "cells": [
+    [
+     6,
+     4
+    ],
+    [
+     6,
+     5
+    ],
+    [
+     6,
+     6
+    ]
+   ],
+   "title": "The Cargo Yard",
+   "text": "Drums stacked everywhere, stencilled FLAMMABLE in three languages. One stray round and this yard is a furnace. The tanks hum behind the far wall."
+  }
+ ],
+ "rewards": {
+  "xp": 110,
+  "credits": 60,
+  "volatiles": 6
+ },
+ "caches": {
+  "count": 2,
+  "title": "Supply Locker",
+  "loot": [
+   {
+    "weight": 3,
+    "text": "A strongbox of colonial scrip, still good at the homeworld's banks.",
+    "rewards": {
+     "credits": 40
+    }
+   },
+   {
+    "weight": 2,
+    "text": "Spare dish parts and alloy plate.",
+    "rewards": {
+     "alloys": 30
+    }
+   },
+   {
+    "weight": 2,
+    "text": "Sealed canisters of reactor ice.",
+    "rewards": {
+     "volatiles": 4
+    }
+   },
+   {
+    "weight": 2,
+    "text": "A Front field manual with annotated maps.",
+    "rewards": {
+     "intel": 1
+    }
+   },
+   {
+    "weight": 1,
+    "text": "A case of grenades.",
+    "rewards": {
+     "items": [
+      "frag_grenade"
+     ]
+    }
+   }
+  ]
+ },
+ "loot": [
+  {
+   "weight": 3,
+   "text": "Fuel the Front won't miss any more.",
+   "rewards": {
+    "volatiles": 8
+   }
+  },
+  {
+   "weight": 2,
+   "text": "The depot's ledger: who pays for the Front's fuel.",
+   "rewards": {
+    "intel": 1,
+    "credits": 40
+   }
+  }
+ ],
+ "on_failure": {
+  "mission": "derelict_rescue",
+  "name": "Front Holding Cells"
+ }
+}

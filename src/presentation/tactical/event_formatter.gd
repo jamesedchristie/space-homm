@@ -34,6 +34,8 @@ static func describe(e: Dictionary, engine: BattleEngine) -> String:
 			return "   %s is no longer [i]%s[/i]" % [unit_name(engine, e["target"]), status_name(data, e["status"])]
 		BattleEvents.TURN_SKIPPED:
 			return "%s is disabled and loses its turn" % unit_name(engine, e["unit"])
+		BattleEvents.EXPLOSION:
+			return "[color=#%s][b]Fuel explodes![/b][/color]" % Palette.hex(Palette.ACTIVE)
 		BattleEvents.UNIT_DESTROYED:
 			var fallen := engine.state.get_unit(e["unit"])
 			var verb := "is down" if "infantry" in fallen.tags else "destroyed"

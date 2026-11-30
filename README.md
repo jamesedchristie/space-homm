@@ -408,6 +408,14 @@ Squad missions play like XCOM with story beats like a tabletop RPG:
   heroes have a signature move (Vanguard **Shield Bash** staggers, Technician **Stun Baton**,
   Marksman a knife). Melee **ignores cover**, so it is how you dig out someone behind a wall; the
   attacker visibly lunges in. Raiders and the infected like to rush you.
+- **Explosives.** Red **fuel drums** (and the depot's big **fuel tanks**) give cover, but any gun or blast
+  can set them off: everyone within 1 hex (2 for a tank) takes heavy damage that cover doesn't stop, and other
+  explosives in the blast go up too. Aim at a drum like at an enemy; the preview shows who the blast would hit.
+  The enemy knows this trick as well.
+- **Cover at a glance.** While you pick a move, every hex you can reach is tinted: **green** for full cover,
+  **amber** for half cover, against every enemy you can see (one clear shot means no cover).
+- **Sabotage.** The **Separatist Fuel Depot** mission (Solar Age, and some systems of The Reach): blow its three
+  fuel tanks, or take out the garrison.
 - **Overwatch** (1 AP, ends your turn): the first enemy that moves within range and sight
   takes a reaction shot (75% damage). Raiders use it too.
 - **Skill checks.** Some story choices test Combat, Tech or Command. The button shows the odds,

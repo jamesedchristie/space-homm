@@ -246,6 +246,21 @@ func preview_ability(unit_id: String, ability_id: String, target_cell: Vector2i,
 			effect.preview(self, unit, r, effect_def, by_unit[r.id])
 	current_ability = {}
 	preview_from_cell = null
+	# Explosives the attack would set off: their blasts land on whoever stands near them.
+	var damage_fx := EffectRegistry.get_effect("damage")
+	for blast in blast_chain(explosives_hit(unit, ability, target_cell)):
+		var hit := {"type": "damage", "amount": blast["damage"], "damage_type": "explosive"}
+		for r in state.living_units():
+			if state.grid.distance(r.cell, blast["cell"]) > int(blast["radius"]):
+				continue
+			if r == unit and from_cell != null and from_cell != unit.cell and state.grid.distance(from_cell, blast["cell"]) > int(blast["radius"]):
+				continue  # it will have moved out of the blast
+			if not by_unit.has(r.id):
+				var p := {"unit": r.id, "shields": r.shields, "shield_damage": 0, "hull_damage": 0,
+						"heal": 0, "statuses": [], "lethal": false, "role_mul": 1.0, "blast": true}
+				by_unit[r.id] = p
+				order.append(p)
+			damage_fx.preview(self, null, r, hit, by_unit[r.id])
 	var origin: Vector2i = unit.cell if from_cell == null else from_cell
 	for p in order:
 		p["lethal"] = p["hull_damage"] >= state.get_unit(p["unit"]).hull
@@ -254,6 +269,80 @@ func preview_ability(unit_id: String, ability_id: String, target_cell: Vector2i,
 				if int(ability.get("radius", 0)) == 0 and target.team != unit.team and not ability.get("melee", false) \
 				else {"cover": "", "flanked": false}
 	return order
+
+
+# --- Explosive scenery ------------------------------------------------------------
+## Terrain with "explosive": {"damage", "radius", "becomes"}: fuel drums, gas tanks. A damaging attack
+## aimed at one, or catching one in its area, blows it up: everyone within its radius takes the damage
+## (cover doesn't help), the cell turns into what it "becomes" (scorched deck), and explosives within
+## the blast go up too. Previews include the blast, so the AI weighs shooting a drum like any attack.
+
+## Cells a team must blow up (DestroyCellsObjective) that still stand.
+func objective_targets(team: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for o in state.objectives:
+		if o is DestroyCellsObjective and int(o.def.get("team", 0)) == team:
+			for c in (o as DestroyCellsObjective).marked_cells():
+				if is_explosive(c):
+					out.append(c)
+	return out
+
+
+func is_explosive(cell: Vector2i) -> bool:
+	return state.grid.has_cell(cell) and state.grid.terrain_def(cell).has("explosive")
+
+
+static func deals_damage(ability: Dictionary) -> bool:
+	for e: Dictionary in ability.get("effects", []):
+		if e.get("type", "") == "damage" and e.get("to", "target") != "self":
+			return true
+	return false
+
+
+## Explosive cells an attack aimed at target_cell sets off (before any chain reaction).
+func explosives_hit(unit: BattleUnit, ability: Dictionary, target_cell: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if not deals_damage(ability) or ability.get("target", "enemy") == "self":
+		return out
+	for c in AbilityRules.area_cells(state, unit, ability, target_cell):
+		if is_explosive(c):
+			out.append(c)
+	return out
+
+
+## Every explosive that goes up, chain reactions included: [{"cell", "damage", "radius"}].
+func blast_chain(cells: Array[Vector2i]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var seen := {}
+	var queue: Array[Vector2i] = cells.duplicate()
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		if seen.has(c) or not is_explosive(c):
+			continue
+		seen[c] = true
+		var spec: Dictionary = state.grid.terrain_def(c)["explosive"]
+		var radius := int(spec.get("radius", 1))
+		out.append({"cell": c, "damage": spec.get("damage", 25), "radius": radius})
+		for n in state.grid.cells_within(c, radius):
+			if not seen.has(n) and is_explosive(n):
+				queue.append(n)
+	return out
+
+
+func _detonate(cells: Array[Vector2i]) -> void:
+	if cells.is_empty():
+		return
+	for blast in blast_chain(cells):
+		var c: Vector2i = blast["cell"]
+		var becomes: String = state.grid.terrain_def(c)["explosive"].get("becomes", "")
+		state.grid.set_terrain(c, becomes)
+		state.version += 1
+		emit({"type": BattleEvents.EXPLOSION, "cell": c, "radius": blast["radius"], "becomes": becomes})
+		var hit := {"type": "damage", "amount": blast["damage"], "damage_type": "explosive"}
+		for u in state.living_units():
+			if state.grid.distance(u.cell, c) <= int(blast["radius"]):
+				_apply_effect(hit, null, u)
+	_check_objectives()
 
 
 ## True if the unit can still do anything this turn besides ending it.
@@ -453,6 +542,7 @@ func _do_ability(cmd: UseAbilityCommand) -> void:
 			if r.alive:
 				_apply_effect(effect_def, unit, r)
 	current_ability = {}
+	_detonate(explosives_hit(unit, ability, cmd.target))
 	if ability.get("ends_turn", false):
 		unit.ap = 0
 

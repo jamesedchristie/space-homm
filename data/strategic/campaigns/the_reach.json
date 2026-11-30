@@ -294,7 +294,30 @@
           "ghost_ship",
           "ancient_satellite"
         ]
-      }
+      },
+      "anomalies": [
+        {
+          "id": "depot",
+          "name": "Fuel Depot",
+          "mission": "fuel_depot",
+          "where": "outer_moon",
+          "chance": 0.35
+        },
+        {
+          "id": "derelict",
+          "name": "Derelict Station",
+          "mission": "derelict_station",
+          "where": "outer_moon",
+          "chance": 0.3
+        },
+        {
+          "id": "wreck",
+          "name": "Wreck Field",
+          "mission": "wreck_ambush",
+          "where": "outer_space",
+          "chance": 0.35
+        }
+      ]
     },
     "homes": {
       "patrol": {

@@ -150,6 +150,13 @@ func play_sound(key: String) -> void:
 	fx.play_sound(key)
 
 
+func explode_cell(cell: Vector2i, radius: int) -> void:
+	fx.explode(map_view.position + map_view.cell_center(cell), 1.2 + radius * 0.6)
+	map_view.queue_redraw()  # the drum is gone: the map draws the scorched deck
+	shake(0.6)
+	play_sound("explosion")
+
+
 func shake(strength: float) -> void:
 	var base := map_view.position
 	var tw := create_tween()
@@ -161,6 +168,11 @@ func shake(strength: float) -> void:
 
 func set_highlights(reach: Array[Vector2i], targets: Array[Vector2i], area: Array[Vector2i], path: Array[Vector2i]) -> void:
 	map_view.set_highlights(reach, targets, area, path)
+
+
+func set_cover_marks(marks: Dictionary) -> void:
+	map_view.cover_marks = marks
+	map_view.queue_redraw()
 
 
 func set_hover(cell: Variant) -> void:

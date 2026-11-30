@@ -289,6 +289,9 @@ func _play(events: Array[Dictionary], token: int) -> void:
 			BattleEvents.TURN_SKIPPED:
 				board.float_text(e["unit"], "Disabled", Palette.BAD)
 				await _wait(0.4)
+			BattleEvents.EXPLOSION:
+				board.explode_cell(e["cell"], int(e["radius"]))
+				await _wait(0.35)
 			BattleEvents.UNIT_DESTROYED:
 				var dead := engine.state.get_unit(e["unit"])
 				await board.destroy_unit(e["unit"], "ship" in dead.tags or "station" in dead.tags)
@@ -451,7 +454,7 @@ func _refresh() -> void:
 		for c: Vector2i in _reach:
 			if c != active.cell:
 				reach_cells.append(c)
-		var hint := "%s: click a blue hex to move, or pick an ability." % active.name
+		var hint := "%s: click a blue hex to move, or pick an ability. Green: full cover, amber: half cover (from the enemies you can see)." % active.name
 		if _hover != null and _reach.has(_hover) and _hover != active.cell:
 			path = Pathfinding.path_to(_reach, _hover)
 			hint = "Move here: %d AP (%d left)" % [_reach[_hover]["cost"], active.ap - _reach[_hover]["cost"]]
@@ -470,8 +473,36 @@ func _refresh() -> void:
 			hud.set_hint("%s: pick a red hex. Right-click to cancel.\n%s" % [ability.get("name", ""), ability.get("description", "")])
 
 	board.set_highlights(reach_cells, _targets, area, path)
+	board.set_cover_marks(_cover_marks(active, reach_cells) if selected_ability.is_empty() else {})
 	board.set_active_cell(active.cell if active != null else null)
 	board.set_hover(_hover)
+
+
+## Cover on each cell the unit can move to, against the enemies its side can see (the worst case:
+## one clear shot means no cover): cell -> "full" | "half". Empty when no enemy is in sight.
+func _cover_marks(unit: BattleUnit, cells: Array[Vector2i]) -> Dictionary:
+	var out := {}
+	if unit == null:
+		return out
+	var watchers: Array[BattleUnit] = []
+	for e in engine.state.living_enemies_of(unit):
+		if engine.state.is_visible(unit.team, e.cell):
+			watchers.append(e)
+	if watchers.is_empty():
+		return out
+	for c in cells:
+		var worst := 2
+		for w in watchers:
+			if engine.state.grid.distance(w.cell, c) > 12:
+				continue
+			var ev := CoverRules.evaluate(engine.state, w.cell, c)
+			var level := 2 if ev["cover"] == CoverRules.FULL else (1 if ev["cover"] == CoverRules.HALF else 0)
+			worst = mini(worst, level)
+		if worst == 2:
+			out[c] = "full"
+		elif worst == 1:
+			out[c] = "half"
+	return out
 
 
 func _turn_order_units() -> Array[BattleUnit]:
