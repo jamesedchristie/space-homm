@@ -335,7 +335,9 @@ func validate(cmd: GalaxyCommand) -> String:
 		if cmd.to == fleet.cell:
 			return "Already there"
 		if not reachable_for(fleet.id).has(cmd.to) and not gate_destinations(fleet.id).has(cmd.to):
-			return "Cannot reach that system this turn"
+			# Beyond this turn's reach: fine if there's a way there (a "go to" order, see _do_move).
+			if not state.grid.is_passable(cmd.to) or not travel_turns(fleet, cmd.to) > 0:
+				return "No way there"
 	elif cmd is AssignHeroCommand or cmd is UnassignHeroCommand or cmd is EquipItemCommand:
 		return _validate_hero_command(cmd)
 	elif cmd is SetResearchCommand:
@@ -1140,6 +1142,12 @@ func _do_move(cmd: MoveFleetCommand) -> void:
 	if not reach.has(cmd.to) and gate_destinations(fleet.id).has(cmd.to):
 		_do_jump(fleet, cmd.to)
 		return
+	if not reach.has(cmd.to):
+		# Too far for one turn: a standing "go to" order; the fleet flies on at each turn start.
+		fleet.order = {"action": "goto", "cell": [cmd.to.x, cmd.to.y]}
+		emit({"type": GalaxyEvents.ORDER_SET, "fleet": fleet.id, "action": "goto", "cell": cmd.to})
+		_advance_order(fleet)
+		return
 	var planned := Pathfinding.path_to(reach, cmd.to)
 	var walked: Array[Vector2i] = [fleet.cell]
 	var enemy: Fleet = null
@@ -1633,8 +1641,11 @@ func _grow_colonies(faction_id: String) -> void:
 			var cost := EmpireRules.growth_cost(self, EmpireRules.pop(b))
 			if float(b["growth"]) >= cost:
 				b["growth"] = float(b["growth"]) - cost
+				var slots_before := EmpireRules.colony_slots(self, b, faction_id)
 				b["pop"] = EmpireRules.pop(b) + 1
-				emit({"type": GalaxyEvents.POP_GREW, "planet": planet.id, "body": b["id"], "pop": b["pop"]})
+				# Growth can open a building slot: say so (the player otherwise has to keep checking).
+				var new_slot := EmpireRules.colony_slots(self, b, faction_id) > slots_before
+				emit({"type": GalaxyEvents.POP_GREW, "planet": planet.id, "body": b["id"], "pop": b["pop"], "new_slot": new_slot})
 
 
 ## Upkeep pushed the treasury below zero: colonies stop growing, fleets stop
@@ -2005,6 +2016,9 @@ func _free_neighbor(cell: Vector2i, faction_id: String) -> Variant:
 ## carries the order out if it gets there.
 func _advance_order(fleet: Fleet) -> void:
 	var order := fleet.order
+	if order.get("action", "") == "goto":
+		_advance_goto(fleet)
+		return
 	var target: Planet = state.planets.get(order.get("planet", ""))
 	if target == null:
 		_fail_order(fleet, "the target is gone")
@@ -2061,6 +2075,51 @@ func _ship_owner(order: Dictionary) -> String:
 			if c["uid"] == order["ship"]:
 				return c["owner"]
 	return ""
+
+
+## Turns a fleet needs to fly to `to` along open space (0: it is there; -1: no way there).
+func travel_turns(fleet: Fleet, to: Vector2i) -> int:
+	if fleet.cell == to:
+		return 0
+	var field := Pathfinding.distance_field(state.grid, [to] as Array[Vector2i])
+	if not field.has(fleet.cell):
+		return -1
+	return ceili(float(field[fleet.cell]) / float(maxi(fleet_speed(fleet), 1)))
+
+
+## A "go to" order: fly as far towards the cell as this turn allows; done on arrival. The last
+## step is an ordinary move, so it attacks whatever enemy stands there; a blocked way cancels it.
+func _advance_goto(fleet: Fleet) -> void:
+	var to := Vector2i(int(fleet.order["cell"][0]), int(fleet.order["cell"][1]))
+	if fleet.cell == to:
+		fleet.order = {}
+		return
+	if fleet.moves_left <= 0:
+		return
+	var reach := reachable_for(fleet.id)
+	var order := fleet.order
+	if reach.has(to):
+		fleet.order = {}
+		_do_move(MoveFleetCommand.new(fleet.owner, fleet.id, to))
+		return
+	var field := Pathfinding.distance_field(state.grid, [to] as Array[Vector2i])
+	var best := fleet.cell
+	var best_d: int = int(field.get(fleet.cell, 1 << 20))
+	for c: Vector2i in reach:
+		if state.fleet_at(c) != null:
+			continue  # don't merge or fight on the way: only at the destination
+		var d: int = int(field.get(c, 1 << 20))
+		if d < best_d:
+			best = c
+			best_d = d
+	if best == fleet.cell:
+		emit({"type": GalaxyEvents.ORDER_FAILED, "fleet": fleet.id, "ship": "", "planet": "", "reason": "the way is blocked"})
+		fleet.order = {}
+		return
+	fleet.order = {}
+	_do_move(MoveFleetCommand.new(fleet.owner, fleet.id, best))
+	if state.fleets.has(fleet.id) and state.pending_battle.is_empty():
+		fleet.order = order  # still on its way
 
 
 func _fail_order(fleet: Fleet, reason: String) -> void:

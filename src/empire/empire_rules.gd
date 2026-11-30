@@ -244,9 +244,24 @@ static func is_habitable(engine: GalaxyEngine, b: Dictionary) -> bool:
 	return body_category(engine, b) == "habitable"
 
 
-## Colony buildings a colonised body can hold (type slots + traits + the
-## owner's "body_bonus" tech effects).
+## Colony buildings a colonised body can hold now: its type's slots + traits + the owner's
+## "body_bonus" tech effects (world_slots), but no more than its population allows
+## (economy.json growth "slot_base" + one per "pop_per_slot" pop): growing colonies open slots.
 static func colony_slots(engine: GalaxyEngine, b: Dictionary, faction_id: String = "") -> int:
+	var world := world_slots(engine, b, faction_id)
+	if "colony" not in b.get("buildings", []):
+		return world
+	return mini(world, pop_slots(engine, pop(b)))
+
+
+## Slots a colony of this population may use (before the world's own limit).
+static func pop_slots(engine: GalaxyEngine, population: int) -> int:
+	var g: Dictionary = engine.data.economy.get("growth", {})
+	return int(g.get("slot_base", 1)) + population / maxi(int(g.get("pop_per_slot", 2)), 1)
+
+
+## The most colony buildings the world could ever hold (ignoring population).
+static func world_slots(engine: GalaxyEngine, b: Dictionary, faction_id: String = "") -> int:
 	var n := int(engine.data.body_types.get(b["type"], {}).get("colony_slots", 0))
 	for t: String in b["traits"]:
 		n += int(engine.data.planet_traits.get(t, {}).get("slots", 0))

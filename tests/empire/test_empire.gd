@@ -310,9 +310,9 @@ func test_terraforming_adds_colony_slots_on_desert_and_arctic_only() -> void:
 	var e := _with_tech("terraforming")
 	var terran: Dictionary = e.state.planets["home_a"].bodies[0]
 	var desert: Dictionary = e.state.planets["home_b"].bodies[0]
-	assert_eq(EmpireRules.colony_slots(e, terran, "a"), EmpireRules.colony_slots(e, terran), "terran worlds unchanged")
-	assert_eq(EmpireRules.colony_slots(e, desert, "a"), EmpireRules.colony_slots(e, desert) + 1)
-	assert_eq(EmpireRules.colony_slots(e, desert, "b"), EmpireRules.colony_slots(e, desert), "only the researcher benefits")
+	assert_eq(EmpireRules.world_slots(e, terran, "a"), EmpireRules.world_slots(e, terran), "terran worlds unchanged")
+	assert_eq(EmpireRules.world_slots(e, desert, "a"), EmpireRules.world_slots(e, desert) + 1)
+	assert_eq(EmpireRules.world_slots(e, desert, "b"), EmpireRules.world_slots(e, desert), "only the researcher benefits")
 	assert_eq(EmpireRules.slots(e, e.state.planets["home_b"]), EmpireRules.slots(_with_tech("reinforced_hulls"), _with_tech("reinforced_hulls").state.planets["home_b"]),
 			"b's own slots are unchanged")
 

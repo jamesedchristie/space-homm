@@ -274,7 +274,7 @@ func _build() -> void:
 	heroes_button.tooltip_text = "Gear, levels and fleet commanders (H)"
 	row.add_child(heroes_button)
 	_next_fleet_button = UiKit.button("Next", func() -> void: next_fleet_pressed.emit())
-	_next_fleet_button.tooltip_text = "Select your next fleet that can still move this turn (Tab)"
+	_next_fleet_button.tooltip_text = "The next thing waiting for you: a fleet with moves left or a colony building nothing (Tab). C cycles your colonies."
 	row.add_child(_next_fleet_button)
 	_end_turn_button = UiKit.button("End Turn", func() -> void: end_turn_pressed.emit())
 	_end_turn_button.tooltip_text = "End your turn (Space)"

@@ -46,7 +46,11 @@ func test_illegal_moves_rejected() -> void:
 	var theirs := _fleet_of(e, "b")
 	assert_false(e.submit(MoveFleetCommand.new("a", theirs.id, _cell(e, 7, 2))).ok, "not my fleet")
 	assert_false(e.submit(MoveFleetCommand.new("b", theirs.id, _cell(e, 7, 2))).ok, "not b's turn")
-	assert_false(e.submit(MoveFleetCommand.new("a", mine.id, _cell(e, 6, 2))).ok, "too far")
+	# Too far for one turn: accepted as a course (a standing "go to" order), not an instant jump.
+	var far := e.submit(MoveFleetCommand.new("a", mine.id, _cell(e, 6, 2)))
+	assert_true(far.ok, far.error)
+	assert_ne(mine.cell, _cell(e, 6, 2), "it doesn't get there this turn")
+	assert_eq(mine.order.get("action", ""), "goto")
 
 
 func test_nebula_costs_two() -> void:
@@ -263,13 +267,13 @@ func test_body_traits_change_yields_and_slots() -> void:
 	var colony: Dictionary = home.bodies[0]
 	var rock: Dictionary = home.bodies[1]
 	var base := EmpireRules.planet_yields(e, home)
-	var slots := EmpireRules.colony_slots(e, colony)
+	var slots := EmpireRules.world_slots(e, colony)
 	rock["traits"].append("rich_deposits")
 	assert_eq(EmpireRules.planet_yields(e, home), base, "traits only pay once the body is developed")
 	rock["buildings"].append("mining_base")
 	assert_eq(EmpireRules.planet_yields(e, home).get("alloys", 0), int(base.get("alloys", 0)) + 4 + 2)
 	colony["traits"].append("vast_continents")
-	assert_eq(EmpireRules.colony_slots(e, colony), slots + 1)
+	assert_eq(EmpireRules.world_slots(e, colony), slots + 1)
 
 
 func test_queue_without_body_accepts_any_body_that_fits() -> void:

@@ -13,6 +13,8 @@ signal command_requested(cmd: GalaxyCommand)
 ## "Send..." on an idle civilian ship: the galaxy screen lets you click a destination world.
 signal send_ship_requested(ship_uid: String)
 signal closed
+## The player switched a colony's governor (Planet.auto_build) on or off.
+signal governor_toggled(planet_id: String, on: bool)
 
 const SIDE_W := 400.0
 
@@ -478,6 +480,19 @@ func _ships_card(planet: Planet, ships: Array[Dictionary]) -> Control:
 func _production_card(planet: Planet) -> Control:
 	var data := _engine.data
 	var box := _card("Production", Palette.TEXT)
+	if planet.has_colony():
+		# The governor: let the colony pick its next build whenever it is idle (Automation).
+		var gov := CheckButton.new()
+		gov.text = "Governor: picks the next build when idle"
+		gov.button_pressed = planet.auto_build
+		gov.disabled = not _interactive
+		gov.focus_mode = Control.FOCUS_NONE
+		gov.add_theme_font_size_override("font_size", 13)
+		gov.tooltip_text = "On: whenever this colony has nothing queued, it chooses something sensible itself at the start of your turn."
+		gov.toggled.connect(func(on: bool) -> void:
+			planet.auto_build = on
+			governor_toggled.emit(planet.id, on))
+		box.add_child(gov)
 	if not planet.queue.is_empty():
 		var text := "Building %s (%d/%d turns)" % [_queue_name(data, planet), planet.queue["progress"], planet.queue["turns"]]
 		if planet.is_blockaded():

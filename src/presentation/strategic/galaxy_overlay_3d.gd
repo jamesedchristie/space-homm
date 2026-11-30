@@ -90,11 +90,17 @@ func _draw_order_lines() -> void:
 		var fleet: Fleet = e.state.fleets.get(fv.fleet_id)
 		if fleet == null or fleet.owner != board.player_faction or fleet.order.is_empty():
 			continue
-		var target: Planet = e.state.planets.get(fleet.order["planet"])
-		if target == null or not board.planet_views.has(target.id):
-			continue
 		var a: Variant = _project(fv, 0.3)
-		var b: Variant = _project(board.planet_views[target.id], 0.3)
+		var b: Variant = null
+		if fleet.order.get("action", "") == "goto":
+			var to := Vector2i(int(fleet.order["cell"][0]), int(fleet.order["cell"][1]))
+			var at := board.world(to, 0.3)
+			b = null if board.camera.is_position_behind(at) else board.camera.unproject_position(at)
+		else:
+			var target: Planet = e.state.planets.get(fleet.order["planet"])
+			if target == null or not board.planet_views.has(target.id):
+				continue
+			b = _project(board.planet_views[target.id], 0.3)
 		if a == null or b == null:
 			continue
 		var from: Vector2 = a

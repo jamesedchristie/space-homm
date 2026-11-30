@@ -42,7 +42,17 @@ func _constructor(e: GalaxyEngine) -> Dictionary:
 		for c in p.civilians:
 			if c["owner"] == "patrol" and Fleet.role_of(_data, c["unit"]) == "constructor":
 				return c
+	for f: Fleet in e.state.fleets_of("patrol"):  # Solar Age's Foreman starts on the map
+		for c in f.ships:
+			if Fleet.role_of(_data, c["unit"]) == "constructor":
+				return c
 	return {}
+
+
+## Where the ship is now (its system, or the cell its fleet is on).
+func _where(e: GalaxyEngine, uid: String) -> Vector2i:
+	var at := SystemRules.locate_ship(e, "patrol", uid)
+	return (at["planet"] as Planet).cell if at.has("planet") else (at["fleet"] as Fleet).cell
 
 
 ## The unclaimed body farthest from `from` where the constructor could build.
@@ -63,8 +73,7 @@ func test_constructor_order_travels_and_builds() -> void:
 	e.state.resources["patrol"]["credits"] = 999
 	e.state.resources["patrol"]["alloys"] = 999
 	var ship := _constructor(e)
-	var start: Planet = SystemRules.locate_ship(e, "patrol", ship["uid"])["planet"]
-	var site := _far_site(e, start.cell)
+	var site := _far_site(e, _where(e, ship["uid"]))
 	assert_true(site != null)
 	var r := e.submit(OrderShipCommand.new("patrol", ship["uid"], site.id, site.bodies[0]["id"]))
 	assert_true(r.ok, r.error)
@@ -122,8 +131,7 @@ func test_manual_move_cancels_and_orders_are_saved() -> void:
 	e.state.resources["patrol"]["credits"] = 999
 	e.state.resources["patrol"]["alloys"] = 999
 	var ship := _constructor(e)
-	var start: Planet = SystemRules.locate_ship(e, "patrol", ship["uid"])["planet"]
-	var site := _far_site(e, start.cell)
+	var site := _far_site(e, _where(e, ship["uid"]))
 	e.submit(OrderShipCommand.new("patrol", ship["uid"], site.id, site.bodies[0]["id"]))
 	var fleet: Fleet = SystemRules.locate_ship(e, "patrol", ship["uid"])["fleet"]
 	var loaded := GalaxySave.from_dict(_data, GalaxySave.to_dict(e, "solar_age"))

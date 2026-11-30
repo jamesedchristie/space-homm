@@ -65,6 +65,10 @@ var _hover: Variant = null
 var campaign_override: Dictionary = {}
 ## Player automation (automated ships, auto-explore, governors) and a per-turn safety cap.
 var _automation := Automation.new()
+## State changes seen (each played command), for caching per-refresh lookups.
+var _state_version := 0
+var _attention_key := ""
+var _attention_cache: Array = []
 var _auto_steps := 0
 var _reach: Dictionary = {}
 ## Gate jump destinations of the selected fleet (relic gates, own Jump Gates).
@@ -86,6 +90,7 @@ func _ready() -> void:
 		elif id == "governor" and engine.state.planets.has(selected_planet):
 			var gp: Planet = engine.state.planets[selected_planet]
 			gp.auto_build = not gp.auto_build
+			_state_version += 1
 			if not _busy and _is_human_turn():
 				_continue(_token)
 			else:
@@ -107,6 +112,10 @@ func _ready() -> void:
 		hud.system_view.close()
 		_start_send(uid))
 	hud.system_view.closed.connect(_refresh)
+	hud.system_view.governor_toggled.connect(func(_planet_id: String, on: bool) -> void:
+		_state_version += 1
+		if on and not _busy and _is_human_turn():
+			_continue(_token))  # an idle colony picks something right away
 	hud.research_pressed.connect(_toggle_tech_tree)
 	hud.minimap.jump_requested.connect(func(pixel: Vector2) -> void:
 		if board != null:
@@ -620,6 +629,7 @@ func _on_roster_command(cmd: GalaxyCommand) -> void:
 # --- Event playback -----------------------------------------------------------
 
 func _play(events: Array[Dictionary], token: int) -> void:
+	_state_version += 1
 	for e in events:
 		if token != _token:
 			return
@@ -683,7 +693,7 @@ func _play(events: Array[Dictionary], token: int) -> void:
 						await hud.dialog_choice
 			GalaxyEvents.POP_GREW:
 				if engine.state.planets[e["planet"]].owner == player_faction and _visible.has(engine.state.planets[e["planet"]].cell):
-					board.float_text_at_planet(e["planet"], "+1 pop", Palette.GOOD)
+					board.float_text_at_planet(e["planet"], "+1 pop" + (" · room to build" if e.get("new_slot", false) else ""), Palette.GOOD)
 			GalaxyEvents.MEGAPROJECT_COMPLETED:
 				board.refresh_planet(e["planet"])
 				board.float_text_at_planet(e["planet"], data.megaprojects[e["megaproject"]]["name"],
@@ -1057,6 +1067,10 @@ func _hint_text(human: bool, fleet: Fleet) -> String:
 					EmpireRules.defense_units(engine, target_system).size(), _assault_outcome_text(fleet, target_system)]
 	elif _hover != null and _reach.has(_hover) and _hover != fleet.cell:
 		text = "Move here: %d of %d moves" % [_reach[_hover]["cost"], fleet.moves_left]
+	elif _hover != null and _hover != fleet.cell and engine.state.grid.has_cell(_hover) and engine.state.grid.is_passable(_hover):
+		var turns := engine.travel_turns(fleet, _hover)
+		if turns > 0:
+			text = "Click: set course here, %d turn%s away (it flies on by itself each turn)" % [turns, "" if turns == 1 else "s"]
 	elif _hover != null and _hover in _gate_cells:
 		var far := engine.state.planet_at(_hover)
 		text = "Jump through the %s to %s (ends this fleet's move)" % [
@@ -1100,23 +1114,54 @@ func _deposit_hint(planet: Planet) -> String:
 
 
 func _select_next_fleet() -> void:
-	var own := engine.state.fleets_of(player_faction)
-	if own.is_empty():
+	_cycle(_attention_targets())
+
+
+## Things waiting for you, in order: fleets that can move and have no orders (not automated), then
+## colonies building nothing (without a governor). Tab / the Next button step through them.
+func _attention_targets() -> Array:
+	var key := "%d:%d:%s:%s" % [engine.state.turn_number, _state_version, selected_fleet, selected_planet]
+	if key == _attention_key:
+		return _attention_cache.filter(func(t: Variant) -> bool: return is_instance_valid(t) and (t is Planet or engine.state.fleets.has(t.id)))
+	_attention_key = key
+	var out: Array = []
+	for f in engine.state.fleets_of(player_faction):
+		if f.moves_left > 0 and f.order.is_empty() and not Automation.is_automated(engine, f):
+			out.append(f)
+	for p: Planet in engine.state.planets_of(player_faction):
+		if p.queue.is_empty() and not p.auto_build and p.has_colony() and not p.is_blockaded() \
+				and EmpireRules.build_options(engine, p).any(func(o: Dictionary) -> bool: return o.get("ok", false)):
+			out.append(p)
+	_attention_cache = out
+	return out
+
+
+## Selects the target after the current selection (fleets and planets), focusing the camera on it.
+func _cycle(targets: Array) -> void:
+	if targets.is_empty():
 		selected_fleet = ""
 		return
 	var start := 0
-	for i in own.size():
-		if own[i].id == selected_fleet:
+	for i in targets.size():
+		var t: Variant = targets[i]
+		if (t is Fleet and t.id == selected_fleet) or (t is Planet and t.id == selected_planet):
 			start = i + 1
-	for i in own.size():
-		var f := own[(start + i) % own.size()]
-		if f.moves_left > 0 and f.order.is_empty() and not Automation.is_automated(engine, f):
-			selected_fleet = f.id
-			selected_planet = ""
-			selected_anomaly = ""
-			board.focus_cell(f.cell)
-			return
-	selected_fleet = ""
+	var next: Variant = targets[start % targets.size()]
+	selected_anomaly = ""
+	if next is Fleet:
+		selected_fleet = next.id
+		selected_planet = ""
+		board.focus_cell(next.cell)
+	else:
+		selected_planet = next.id
+		selected_fleet = ""
+		board.focus_cell(next.cell)
+
+
+## C: step through your colonies.
+func _cycle_colonies() -> void:
+	_cycle(engine.state.planets_of(player_faction).filter(func(p: Planet) -> bool: return p.has_colony()))
+	_refresh()
 
 
 # --- One-click orders for civilian ships (OrderShipCommand) ------------------------
@@ -1205,11 +1250,7 @@ func _turns_to(cell: Vector2i) -> int:
 
 
 func _ready_fleet_count() -> int:
-	var n := 0
-	for f in engine.state.fleets_of(player_faction):
-		if f.moves_left > 0 and f.order.is_empty() and not Automation.is_automated(engine, f):
-			n += 1
-	return n
+	return _attention_targets().size()
 
 
 ## The system under the selected fleet that its owner can open: their own, or an unclaimed one
@@ -1296,13 +1337,21 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 			row["tag"] = def.get("name", role)
 			row["tag_color"] = Palette.GOOD
 		card["rows"].append(row)
-	if mine and not fleet.order.is_empty() and engine.state.planets.has(fleet.order["planet"]):
+	if mine and fleet.order.get("action", "") == "goto":
+		var to := Vector2i(int(fleet.order["cell"][0]), int(fleet.order["cell"][1]))
+		var dest := engine.state.planet_at(to)
+		card["notes"].append({"text": "On course%s: %d turn%s to go. It flies on by itself each turn." % [
+				" for " + dest.name if dest != null else "", maxi(engine.travel_turns(fleet, to), 1),
+				"" if engine.travel_turns(fleet, to) == 1 else "s"], "color": Palette.ACTIVE})
+		if _is_human_turn() and not _busy:
+			card["actions"].append({"id": "cancel_course", "label": "Cancel course"})
+	elif mine and not fleet.order.is_empty() and engine.state.planets.has(fleet.order.get("planet", "")):
 		var target: Planet = engine.state.planets[fleet.order["planet"]]
 		var what := "found a colony" if fleet.order["action"] == OrderShipCommand.FOUND \
 				else "build %s" % data.buildings.get(fleet.order.get("item", ""), {}).get("name", "a development")
 		card["notes"].append({"text": "Orders: %s at %s. A manual move cancels them." % [what, target.name], "color": Palette.ACTIVE})
 	if mine and _is_human_turn() and not _busy:
-		card["actions"] = _civilian_actions(fleet)
+		card["actions"].append_array(_civilian_actions(fleet))
 		if _own_system_under_fleet() != null:
 			card["actions"].append({"id": "open", "label": "Open %s (S)" % _own_system_under_fleet().name})
 		if fleet.ships.size() > 1:
@@ -1373,6 +1422,12 @@ func _on_card_action(id: String) -> void:
 			_start_split()
 		"raid":
 			_submit(RaidCommand.new(player_faction, selected_fleet))
+		"cancel_course":
+			var cf: Fleet = engine.state.fleets.get(selected_fleet)
+			if cf != null:
+				cf.order = {}
+				_state_version += 1
+				_refresh()
 		"auto_civ", "auto_explore":
 			var fleet: Fleet = engine.state.fleets.get(selected_fleet)
 			if fleet == null:
@@ -1385,6 +1440,7 @@ func _on_card_action(id: String) -> void:
 				for x: Dictionary in civilians:
 					x["auto"] = on
 				fleet.order = {}
+			_state_version += 1
 			_continue(_token)  # let it act right away
 
 
@@ -1676,6 +1732,10 @@ func _describe(e: Dictionary) -> String:
 		GalaxyEvents.ORDER_SET:
 			if not s.fleets.has(e["fleet"]) or s.fleets[e["fleet"]].owner != player_faction:
 				return ""
+			if e.get("action", "") == "goto":
+				var dest := s.planet_at(e["cell"])
+				return "%s sets course%s (%d turns)" % [s.fleets[e["fleet"]].name, " for " + dest.name if dest != null else "",
+						maxi(engine.travel_turns(s.fleets[e["fleet"]], e["cell"]), 1)]
 			return "%s sets course for %s" % [s.fleets[e["fleet"]].name, s.planets[e["planet"]].name]
 		GalaxyEvents.ORDER_FAILED:
 			if not s.fleets.has(e["fleet"]) or s.fleets[e["fleet"]].owner != player_faction:
@@ -1883,6 +1943,11 @@ func _describe(e: Dictionary) -> String:
 			if e["faction"] != player_faction:
 				return ""
 			return UiKit.color_tag("You refuse peace with %s" % s.faction(e["target"])["name"], Palette.TEXT_DIM)
+		GalaxyEvents.POP_GREW:
+			var gp: Planet = s.planets[e["planet"]]
+			if gp.owner != player_faction or not e.get("new_slot", false):
+				return ""
+			return UiKit.color_tag("[b]%s has grown to %d pop: room for a new building[/b]" % [gp.name, int(e["pop"])], Palette.GOOD)
 		GalaxyEvents.GIFT_SENT:
 			if e["faction"] != player_faction and e["target"] != player_faction:
 				return ""
@@ -1969,6 +2034,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_TAB:
 				_select_next_fleet()
 				_refresh()
+			KEY_C:
+				_cycle_colonies()
 			KEY_A:
 				_toggle_autoplay()
 			KEY_D:
@@ -2020,6 +2087,12 @@ func _on_left_click() -> void:
 			_refresh()
 			return
 		if cell in _attack_cells or (_reach.has(cell) and cell != fleet.cell) or cell in _gate_cells:
+			_submit(MoveFleetCommand.new(player_faction, fleet.id, cell))
+			return
+		# Further than this turn's moves: a standing course (unless clicking a system to select it).
+		if cell != fleet.cell and engine.state.grid.is_passable(cell) and engine.travel_turns(fleet, cell) > 0 \
+				and engine.state.fleet_at(cell) == null and (engine.state.planet_at(cell) == null or Input.is_key_pressed(KEY_SHIFT) \
+				or not engine.state.planet_at(cell).owner in [player_faction]):
 			_submit(MoveFleetCommand.new(player_faction, fleet.id, cell))
 			return
 		# Clicking the selected fleet again opens the system it's parked in.

@@ -132,6 +132,14 @@ unsurveyed body), steering clear of fights it can't win; a colony's **Governor**
 whenever it is idle. Automated units act at the start of your turn and drop out of "Next Fleet" and the
 attention list; switch them back from the same card.
 
+**Moving far.** Click anywhere on the map, not just within this turn's moves: hovering says how many
+turns it is, and the fleet sets course (dotted line), flies as far as it can now and carries on by itself
+at the start of each turn (its card has **Cancel course**). **Tab** / **Next** step through everything
+waiting for you: fleets with moves and no orders, then colonies building nothing; **C** cycles through
+your colonies. Colonies open a new building slot for every 2 population (up to what the world can hold):
+the log and a "+1 pop · room to build" tag tell you when one does. The **Governor** switch is in each
+colony's Production panel (and on its card).
+
 **Selecting and merging.** Clicking another of your fleets selects it; **Shift-click** a fleet within
 reach to merge into it. The right-hand card shows the selection at a glance: moves and sensors, the
 commander, one row per ship (class chip, hull bar) or per body (development, deposits); details are in

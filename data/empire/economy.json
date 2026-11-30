@@ -6,7 +6,7 @@
     "cost_per_pop": 1.5,
     "slowdown": 0.5,
     "capture_pop_loss": 0.25,
-    "plunder_pop_loss": 1
+    "plunder_pop_loss": 1, "slot_base": 1, "pop_per_slot": 2
   },
   "upkeep": {
     "free_base": 4,
