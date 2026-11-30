@@ -38,6 +38,8 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 		def = GalaxyGenerator.generate(p_data, def, s.seed_value)
 	elif def.has("system_generate"):
 		def = SystemLayout.generate(p_data, def, s.seed_value)
+	elif def.has("sector_generate"):
+		def = SectorLayout.generate(p_data, def, s.seed_value)
 	engine.campaign = def
 	s.max_turns = int(def.get("max_turns", 200))
 	s.grid = HexGrid.from_map(def.get("map", {}), p_data.galaxy_terrain)
@@ -95,6 +97,7 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 		p.bodies = SystemBuilder.bodies_from_def(p_data, p_def, p.name, s.rng)
 		p.description = p_def.get("description", "")
 		p.gate = "relic" if p_def.get("relic_gate", false) else str(p_def.get("gate", ""))
+		p.system_id = str(p_def.get("system", ""))
 		p.capital = p_def.get("capital", {}).duplicate(true)
 		for c_def: Dictionary in p_def.get("civilians", []):
 			var unit_def: Dictionary = p_data.units[c_def["unit"]]
@@ -157,6 +160,16 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 			if s.grid.terrain_at(c) in ["star", "corona"]:
 				for f in s.factions:
 					s.explored[f["id"]][c] = true
+	if engine.is_sector():
+		# Every power knows the systems round its own (and can jump to them).
+		for f in s.factions:
+			var known: Dictionary = s.known_systems.get_or_add(f["id"], {})
+			for p in s.planets_of(f["id"]):
+				var here: Array = engine.system_def(p.system_id).get("galaxy", [0, 0])
+				for sys: Dictionary in engine.systems():
+					var g: Array = sys["galaxy"]
+					if Vector2(float(g[0]), float(g[1])).distance_to(Vector2(float(here[0]), float(here[1]))) <= KNOW_RADIUS:
+						known[sys["id"]] = true
 	# Lane maps: the network is charted from the start (intel_level "charted"): systems and lanes are
 	# on everyone's map; who holds them and what is there needs scouting.
 	s.permadeath = def.get("permadeath", false)
@@ -300,6 +313,8 @@ func submit(cmd: GalaxyCommand) -> CommandResult:
 		_do_civilian(cmd)
 	elif cmd is MarketCommand:
 		_do_market(cmd)
+	elif cmd is JumpCommand:
+		_do_jump_command(cmd)
 	elif cmd is RaidCommand:
 		_do_raid(cmd)
 	elif cmd is SplitFleetCommand:
@@ -383,6 +398,8 @@ func validate(cmd: GalaxyCommand) -> String:
 			return "Detached ships need a free neighbouring system they can reach this turn"
 	elif cmd is MarketCommand:
 		return TradeRules.deal_error(self, cmd.faction_id, cmd.resource, cmd.amount)
+	elif cmd is JumpCommand:
+		return jump_error(cmd)
 	elif cmd is RaidCommand:
 		return raid_error(cmd.faction_id, cmd.fleet_id)
 	elif not cmd is EndFactionTurnCommand:
@@ -444,6 +461,8 @@ func visible_cells(faction_id: String) -> Dictionary:
 	var vis := {}
 	var bonus := int(EmpireRules.modifier(self, faction_id, "sensor"))
 	for f in state.fleets_of(faction_id):
+		if f.in_transit():
+			continue
 		for c in state.grid.cells_within(f.cell, f.sensor(data) + bonus):
 			vis[c] = true
 	for p in state.planets_of(faction_id):
@@ -555,6 +574,8 @@ func explored_cells(faction_id: String) -> Dictionary:
 func can_see_fleet(faction_id: String, fleet: Fleet, visible: Dictionary = {}) -> bool:
 	if fleet.owner == faction_id:
 		return true
+	if fleet.in_transit():
+		return sees_transit(faction_id, fleet)
 	if visible.is_empty():
 		visible = visible_cells(faction_id)
 	return visible.has(fleet.cell)
@@ -1531,8 +1552,9 @@ func _begin_faction_turn() -> void:
 			h.status = Hero.READY
 			emit({"type": GalaxyEvents.HERO_RETURNED, "hero": h.id})
 	var field_repair := EmpireRules.modifier(self, faction_id, "field_repair")
+	_arrive_fleets(faction_id)
 	for fleet in state.fleets_of(faction_id):
-		fleet.moves_left = fleet_speed(fleet)
+		fleet.moves_left = fleet_speed(fleet) if not fleet.in_transit() else 0
 		var planet := state.planet_at(fleet.cell)
 		var at_home := planet != null and planet.owner == faction_id and not planet.is_blockaded()
 		var rate := REPAIR_RATE if at_home else field_repair
@@ -2380,6 +2402,176 @@ func _do_diplomacy(cmd: DiplomacyCommand) -> void:
 					"credits": DiplomacyRules.GIFT_CREDITS})
 
 
+# --- Sector campaigns: star systems, jump gates and transit -------------------------
+## Several star systems on one grid with void between (SectorLayout). Fleets travel between them only
+## through the jump gates: from next to a jump point a fleet jumps to any system its owner knows of,
+## spends jump_turns in transit off the map and comes out beside a jump point of the target system.
+## Fleets in transit are hidden (sees_transit): research "transit_intel" 1 shows those heading for
+## your systems, 2 shows every one; you always see your trade partners' (allies') transits.
+const TRANSIT_CELL := Vector2i(-9999, -9999)
+## Galaxy units a jump covers per turn (plus the "jump_range" modifier).
+const JUMP_RANGE := 6.0
+## A faction knows of the systems within this many galaxy units of a system it holds or has visited.
+const KNOW_RADIUS := 13.0
+
+
+func is_sector() -> bool:
+	return campaign.has("systems")
+
+
+func systems() -> Array:
+	return campaign.get("systems", [])
+
+
+func system_def(system_id: String) -> Dictionary:
+	for s: Dictionary in systems():
+		if s["id"] == system_id:
+			return s
+	return {}
+
+
+## The system a map cell lies in ("" in the void, or outside sector campaigns).
+func system_at(cell: Vector2i) -> String:
+	if not is_sector() or cell == TRANSIT_CELL:
+		return ""
+	var l := state.grid.layout_from_cell(cell)
+	for s: Dictionary in systems():
+		var r: Array = s["region"]
+		if l.x >= int(r[0]) and l.y >= int(r[1]) and l.x < int(r[0]) + int(r[2]) and l.y < int(r[1]) + int(r[3]):
+			return s["id"]
+	return ""
+
+
+func system_of_fleet(fleet: Fleet) -> String:
+	return str(fleet.transit["to"]) if fleet.in_transit() else system_at(fleet.cell)
+
+
+func knows_system(faction_id: String, system_id: String) -> bool:
+	return state.known_systems.get(faction_id, {}).has(system_id)
+
+
+## Turns a jump between two systems takes for this faction.
+func jump_turns(faction_id: String, from_id: String, to_id: String) -> int:
+	var a: Array = system_def(from_id).get("galaxy", [0, 0])
+	var b: Array = system_def(to_id).get("galaxy", [0, 0])
+	var dist := Vector2(float(a[0]), float(a[1])).distance_to(Vector2(float(b[0]), float(b[1])))
+	var reach := JUMP_RANGE + EmpireRules.modifier(self, faction_id, "jump_range")
+	return maxi(1, ceili(dist / maxf(reach, 1.0)))
+
+
+## Jump points of a system (map cells).
+func gates_of(system_id: String) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for c in state.grid.cells():
+		if state.grid.terrain_at(c) == "jump_point" and system_at(c) == system_id:
+			out.append(c)
+	return out
+
+
+## Whether the fleet stands at (next to) one of its system's jump points.
+func at_gate(fleet: Fleet) -> bool:
+	if fleet.in_transit():
+		return false
+	for n in state.grid.cells_within(fleet.cell, 1):
+		if state.grid.has_cell(n) and state.grid.terrain_at(n) == "jump_point":
+			return true
+	return false
+
+
+func jump_error(cmd: JumpCommand) -> String:
+	if not is_sector():
+		return "There are no jump gates here"
+	var fleet: Fleet = state.fleets.get(cmd.fleet_id)
+	if fleet == null or fleet.owner != cmd.faction_id:
+		return "Not your fleet"
+	if fleet.in_transit():
+		return "Already in transit"
+	if fleet.moves_left <= 0:
+		return "No moves left this turn"
+	if not at_gate(fleet):
+		return "Fly to the system's jump gate first"
+	if system_def(cmd.system_id).is_empty() or not knows_system(cmd.faction_id, cmd.system_id):
+		return "Unknown system"
+	if cmd.system_id == system_at(fleet.cell):
+		return "Already in that system"
+	return ""
+
+
+func _do_jump_command(cmd: JumpCommand) -> void:
+	var fleet: Fleet = state.fleets[cmd.fleet_id]
+	var from := system_at(fleet.cell)
+	var turns := jump_turns(fleet.owner, from, cmd.system_id)
+	fleet.transit = {"from": from, "to": cmd.system_id, "depart": state.turn_number, "arrive": state.turn_number + turns}
+	fleet.order = {}
+	emit({"type": GalaxyEvents.FLEET_JUMPED, "fleet": fleet.id, "from": from, "to": cmd.system_id,
+			"arrive": state.turn_number + turns, "cell": fleet.cell})
+	fleet.cell = TRANSIT_CELL
+	fleet.moves_left = 0
+	_update_blockades()
+
+
+## Fleets whose transit is over come out beside a jump point of their target system.
+func _arrive_fleets(faction_id: String) -> void:
+	for fleet in state.fleets_of(faction_id):
+		if not fleet.in_transit() or int(fleet.transit["arrive"]) > state.turn_number:
+			continue
+		var to: String = fleet.transit["to"]
+		var cell := _arrival_cell(to)
+		if cell == TRANSIT_CELL:
+			fleet.transit["arrive"] = state.turn_number + 1  # the gate is jammed: try again next turn
+			continue
+		fleet.transit = {}
+		fleet.cell = cell
+		_learn_systems_near(faction_id, to)
+		emit({"type": GalaxyEvents.FLEET_ARRIVED, "fleet": fleet.id, "system": to, "cell": cell})
+		_reveal_around(fleet)
+
+
+func _arrival_cell(system_id: String) -> Vector2i:
+	for g in gates_of(system_id):
+		var seen := {g: true}
+		var frontier: Array[Vector2i] = [g]
+		var i := 0
+		while i < frontier.size() and i < 60:
+			var c := frontier[i]
+			i += 1
+			for n in state.grid.neighbors(c):
+				if seen.has(n) or not state.grid.is_passable(n) or system_at(n) != system_id:
+					continue
+				seen[n] = true
+				if state.fleet_at(n) == null and state.planet_at(n) == null:
+					return n
+				frontier.append(n)
+	return TRANSIT_CELL
+
+
+## Learns the systems within KNOW_RADIUS galaxy units of `system_id` (and that one).
+func _learn_systems_near(faction_id: String, system_id: String) -> void:
+	var known: Dictionary = state.known_systems.get_or_add(faction_id, {})
+	var here: Array = system_def(system_id).get("galaxy", [0, 0])
+	for s: Dictionary in systems():
+		var g: Array = s["galaxy"]
+		if s["id"] == system_id or Vector2(float(g[0]), float(g[1])).distance_to(Vector2(float(here[0]), float(here[1]))) <= KNOW_RADIUS:
+			if not known.has(s["id"]):
+				known[s["id"]] = true
+				emit({"type": GalaxyEvents.SYSTEM_CHARTED, "faction": faction_id, "system": s["id"]})
+
+
+## Whether `viewer` can see a fleet in transit: its own, an ally's (trade partner), any with
+## transit_intel 2, or one heading for a system where the viewer holds something with transit_intel 1.
+func sees_transit(viewer: String, fleet: Fleet) -> bool:
+	if fleet.owner == viewer or TradeRules.has_pact(state, viewer, fleet.owner):
+		return true
+	var level := int(EmpireRules.modifier(self, viewer, "transit_intel"))
+	if level >= 2:
+		return true
+	if level >= 1:
+		for p in state.planets_of(viewer):
+			if p.system_id == fleet.transit.get("to", ""):
+				return true
+	return false
+
+
 func _reveal_around(fleet: Fleet) -> void:
 	var explored: Dictionary = state.explored[fleet.owner]
 	var seen := {}
@@ -2453,7 +2645,7 @@ func _detect_contacts() -> void:
 
 func _sees_any(vis: Dictionary, faction_id: String) -> bool:
 	for f in state.fleets_of(faction_id):
-		if vis.has(f.cell):
+		if not f.in_transit() and vis.has(f.cell):
 			return true
 	for p in state.planets_of(faction_id):
 		if vis.has(p.cell):

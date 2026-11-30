@@ -1,0 +1,565 @@
+{
+  "id": "the_reach",
+  "name": "The Reach (Act 2 prototype)",
+  "description": "Act 2 prototype: several star systems, each a full system map, linked by jump gates. Jump to any system you know of; fleets in transit are hidden unless you can track them.",
+  "scale": "system",
+  "max_turns": 200,
+  "events": true,
+  "survey": true,
+  "strategic_cost_mul": 0.5,
+  "victory": {
+    "peace": false
+  },
+  "random": {
+    "planet_traits": 0.8
+  },
+  "battle_max_rounds": 30,
+  "permadeath": false,
+  "factions": [
+    {
+      "id": "patrol",
+      "name": "Terran Alliance",
+      "controller": "player",
+      "species": "human"
+    },
+    {
+      "id": "veltari",
+      "name": "Vel'tari Concord",
+      "controller": "ai",
+      "species": "veltari",
+      "ai": {
+        "attack_ratio": 0.9,
+        "war_ratio": 2.5
+      }
+    },
+    {
+      "id": "kesh",
+      "name": "Kesh Dominion",
+      "controller": "ai",
+      "species": "kesh",
+      "ai": {
+        "attack_ratio": 0.9,
+        "war_ratio": 2.5
+      }
+    },
+    {
+      "id": "raiders",
+      "name": "Drift Raiders",
+      "controller": "ai",
+      "role": "barbarian",
+      "species": "",
+      "ai": {
+        "attack_ratio": 1.0
+      },
+      "barbarian": {
+        "spawn_every": 5,
+        "max_fleets": 4,
+        "fleet": [
+          "interceptor",
+          "interceptor"
+        ],
+        "den_loot": {
+          "credits": 80,
+          "alloys": 40
+        }
+      }
+    },
+    {
+      "id": "traders",
+      "market": true,
+      "name": "Ceres Free Traders",
+      "controller": "ai",
+      "role": "minor",
+      "species": "sorn",
+      "ai": {
+        "attack_ratio": 1.4,
+        "hunt_range": 3
+      }
+    }
+  ],
+  "relations": [
+    {
+      "factions": [
+        "patrol",
+        "veltari"
+      ],
+      "status": "peace",
+      "opinion": 5
+    },
+    {
+      "factions": [
+        "patrol",
+        "kesh"
+      ],
+      "status": "peace",
+      "opinion": 5
+    },
+    {
+      "factions": [
+        "veltari",
+        "kesh"
+      ],
+      "status": "peace",
+      "opinion": 5
+    },
+    {
+      "factions": [
+        "patrol",
+        "traders"
+      ],
+      "status": "peace",
+      "opinion": 20
+    },
+    {
+      "factions": [
+        "veltari",
+        "traders"
+      ],
+      "status": "peace",
+      "opinion": 20
+    },
+    {
+      "factions": [
+        "kesh",
+        "traders"
+      ],
+      "status": "peace",
+      "opinion": 10
+    },
+    {
+      "factions": [
+        "raiders",
+        "traders"
+      ],
+      "status": "war",
+      "opinion": -40
+    }
+  ],
+  "resources": {
+    "patrol": {
+      "credits": 120,
+      "alloys": 100
+    },
+    "veltari": {
+      "credits": 120,
+      "alloys": 100
+    },
+    "kesh": {
+      "credits": 120,
+      "alloys": 100
+    },
+    "traders": {
+      "credits": 120,
+      "alloys": 100
+    },
+    "raiders": {
+      "credits": 100,
+      "alloys": 80
+    }
+  },
+  "inventory": {
+    "patrol": [
+      "frag_grenade",
+      "heavy_plating"
+    ]
+  },
+  "techs": {
+    "patrol": [
+      "improved_drives",
+      "deep_space_sensors"
+    ],
+    "veltari": [
+      "improved_drives",
+      "deep_space_sensors"
+    ],
+    "kesh": [
+      "improved_drives",
+      "deep_space_sensors"
+    ]
+  },
+  "briefing": "[b]The Reach.[/b] Your jump gate opens onto a handful of star systems, each with its own worlds. Ships travel between systems only through the jump gates: from a gate you can jump to any system you know of, and the farther it is, the longer the trip. Fleets in transit are invisible: research [b]Gate Monitoring[/b] to be warned of fleets heading for your systems, and later [b]Subspace Tracking[/b] to see every fleet on the move. Friends can send help: ask for aid in the diplomacy screen.",
+  "sector_generate": {
+    "cols": 3,
+    "rows": 3,
+    "region": [
+      25,
+      17
+    ],
+    "gutter": 3,
+    "spacing": 10,
+    "star_names": [
+      "Ashfall",
+      "Belisar",
+      "Calder",
+      "Eos",
+      "Halcyon",
+      "Kestrine",
+      "Marrow",
+      "Nysa",
+      "Riven",
+      "Selune",
+      "Vesper",
+      "Lumen"
+    ],
+    "system": {
+      "orbits": [
+        {
+          "radius": 2.2,
+          "type": [
+            "volcanic",
+            "barren"
+          ]
+        },
+        {
+          "radius": 3.3,
+          "type": [
+            "barren",
+            "volcanic"
+          ]
+        },
+        {
+          "radius": 4.4,
+          "type": "terran",
+          "home": true,
+          "moons": [
+            "barren"
+          ]
+        },
+        {
+          "radius": 5.6,
+          "type": [
+            "desert",
+            "arctic"
+          ]
+        },
+        {
+          "radius": 6.8,
+          "belt": true,
+          "arc": [
+            0.45,
+            0.6
+          ],
+          "belt_bodies": [
+            2,
+            3
+          ]
+        },
+        {
+          "radius": 7.9,
+          "type": [
+            "arctic",
+            "desert"
+          ],
+          "chance": 0.6
+        },
+        {
+          "radius": 8.6,
+          "type": "gas_giant",
+          "moons": [
+            "ice_moon",
+            "ice_moon"
+          ],
+          "moon_chance": 0.6
+        },
+        {
+          "radius": 10.2,
+          "type": "gas_giant",
+          "moons": [
+            "ice_moon"
+          ],
+          "chance": 0.75
+        },
+        {
+          "radius": 11.0,
+          "type": "ice_moon",
+          "dwarf": true
+        }
+      ],
+      "jump_points": [
+        1,
+        2
+      ],
+      "discoveries": {
+        "count": [
+          2,
+          3
+        ],
+        "kinds": [
+          "derelict_probe",
+          "comet",
+          "old_station",
+          "derelict_hulk",
+          "distress_beacon",
+          "rogue_asteroid",
+          "ghost_ship",
+          "ancient_satellite"
+        ]
+      }
+    },
+    "homes": {
+      "patrol": {
+        "slot": 0,
+        "home_buildings": [
+          "colony",
+          "shipyard",
+          "defense_platform"
+        ],
+        "home_pop": 3
+      },
+      "veltari": {
+        "slot": 8,
+        "home_buildings": [
+          "colony",
+          "shipyard",
+          "defense_platform"
+        ],
+        "home_pop": 3
+      },
+      "kesh": {
+        "slot": 2,
+        "home_buildings": [
+          "colony",
+          "shipyard",
+          "defense_platform"
+        ],
+        "home_pop": 3
+      }
+    },
+    "minors": {
+      "traders": {
+        "home_buildings": [
+          "colony",
+          "trade_hub"
+        ],
+        "home_pop": 2
+      }
+    },
+    "dens": [
+      {
+        "faction": "raiders",
+        "where": "outermost",
+        "description": "A raider haven in the wreckage.",
+        "buildings": [
+          "outpost",
+          "defense_platform"
+        ]
+      }
+    ],
+    "fleets": [
+      {
+        "name": "1st Patrol",
+        "owner": "patrol",
+        "ships": [
+          {
+            "unit": "frigate",
+            "name": "Vigilant"
+          },
+          {
+            "unit": "frigate",
+            "name": "Resolute"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Kestrel"
+          }
+        ]
+      },
+      {
+        "name": "Scout Wing",
+        "owner": "patrol",
+        "ships": [
+          {
+            "unit": "interceptor",
+            "name": "Swift"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Wren"
+          }
+        ]
+      },
+      {
+        "name": "Raider Pack",
+        "owner": "raiders",
+        "ships": [
+          {
+            "unit": "frigate",
+            "name": "Marauder"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Cutthroat"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Jackal"
+          }
+        ]
+      },
+      {
+        "name": "Merchant Guard",
+        "owner": "traders",
+        "ships": [
+          {
+            "unit": "frigate",
+            "name": "Ledger"
+          },
+          {
+            "unit": "frigate",
+            "name": "Tariff"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Courier"
+          }
+        ]
+      },
+      {
+        "name": "Concord Vanguard",
+        "owner": "veltari",
+        "ships": [
+          {
+            "unit": "frigate",
+            "name": "Serene Light"
+          },
+          {
+            "unit": "frigate",
+            "name": "Patient Dawn"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Whisper"
+          }
+        ]
+      },
+      {
+        "name": "Concord Scouts",
+        "owner": "veltari",
+        "ships": [
+          {
+            "unit": "interceptor",
+            "name": "Far Sight"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Quiet Step"
+          }
+        ]
+      },
+      {
+        "name": "Dominion Warband",
+        "owner": "kesh",
+        "ships": [
+          {
+            "unit": "frigate",
+            "name": "Skullbreaker"
+          },
+          {
+            "unit": "frigate",
+            "name": "Iron Oath"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Bloodhound"
+          }
+        ]
+      },
+      {
+        "name": "Dominion Hunters",
+        "owner": "kesh",
+        "ships": [
+          {
+            "unit": "interceptor",
+            "name": "Fang"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Talon"
+          }
+        ]
+      }
+    ],
+    "heroes": [
+      {
+        "id": "reyes",
+        "name": "Cmdr. Ana Reyes",
+        "class": "vanguard",
+        "owner": "patrol",
+        "fleet": "1st Patrol",
+        "traits": [
+          "veteran"
+        ],
+        "gear": {
+          "weapon": "shotgun",
+          "armor": "light_plating"
+        },
+        "loyalty": 70
+      },
+      {
+        "id": "okafor",
+        "name": "Lt. Tomas Okafor",
+        "class": "marksman",
+        "owner": "patrol",
+        "planet": "home",
+        "traits": [
+          "sharpshooter"
+        ],
+        "gear": {
+          "weapon": "assault_rifle"
+        },
+        "loyalty": 55
+      },
+      {
+        "id": "varga",
+        "name": "Kael Varga",
+        "class": "technician",
+        "owner": "patrol",
+        "planet": "home",
+        "traits": [
+          "reckless"
+        ],
+        "gear": {
+          "weapon": "assault_rifle",
+          "gadget": "medkit"
+        },
+        "loyalty": 45
+      },
+      {
+        "id": "vorn",
+        "name": "Vorn the Flayer",
+        "class": "marksman",
+        "owner": "raiders",
+        "fleet": "Raider Pack",
+        "level": 3,
+        "gear": {
+          "weapon": "assault_rifle"
+        },
+        "loyalty": 80
+      },
+      {
+        "id": "ithrenne",
+        "name": "Sael Ithrenne",
+        "class": "technician",
+        "owner": "veltari",
+        "fleet": "Concord Vanguard",
+        "gear": {
+          "weapon": "assault_rifle",
+          "gadget": "medkit"
+        },
+        "loyalty": 60
+      },
+      {
+        "id": "drakh",
+        "name": "Warlord Drakh",
+        "class": "vanguard",
+        "owner": "kesh",
+        "fleet": "Dominion Warband",
+        "gear": {
+          "weapon": "shotgun",
+          "armor": "heavy_plating"
+        },
+        "loyalty": 60
+      }
+    ]
+  }
+}

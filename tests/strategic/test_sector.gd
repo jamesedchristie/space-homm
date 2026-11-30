@@ -1,0 +1,119 @@
+extends TestCase
+## Sector campaigns (Act 2): star systems on one map, jump gates, transit and transit intel.
+
+
+func _reach(seed_value: int = 3) -> GalaxyEngine:
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "the_reach", seed_value)
+	e.start()
+	return e
+
+
+func _warfleet(e: GalaxyEngine, faction: String) -> Fleet:
+	for f: Fleet in e.state.fleets_of(faction):
+		if not f.is_civilian_only(e.data):
+			return f
+	return null
+
+
+## Puts the fleet next to a jump point of its system.
+func _to_gate(e: GalaxyEngine, fleet: Fleet) -> void:
+	var sys := e.system_at(fleet.cell)
+	for g in e.gates_of(sys):
+		for n in e.state.grid.neighbors(g):
+			if e.state.grid.is_passable(n) and e.state.fleet_at(n) == null:
+				fleet.cell = n
+				return
+
+
+func _end_round(e: GalaxyEngine, player: String) -> void:
+	var ai := GalaxyAI.new()
+	e.submit(EndFactionTurnCommand.new(player))
+	var guard := 0
+	while e.current_faction_id() != player and not e.state.is_over and guard < 800:
+		guard += 1
+		if e.has_pending_battle():
+			e.auto_resolve_pending_battle()
+		elif e.has_pending_mission():
+			e.auto_resolve_pending_mission()
+		elif not e.submit(ai.decide(e)).ok:
+			e.submit(EndFactionTurnCommand.new(e.current_faction_id()))
+
+
+func test_systems_are_separate_maps() -> void:
+	var e := _reach()
+	assert_true(e.is_sector())
+	assert_eq(e.systems().size(), 9)
+	for p: Planet in e.state.planets.values():
+		assert_eq(e.system_at(p.cell), p.system_id, "%s lies in its system" % p.name)
+	# No path between two systems' bodies: only the gates connect them.
+	var home: Planet = e.state.planets_of("patrol")[0]
+	var field := Pathfinding.distance_field(e.state.grid, [home.cell] as Array[Vector2i])
+	for p: Planet in e.state.planets.values():
+		assert_eq(field.has(p.cell), p.system_id == home.system_id, "%s reachable only within its system" % p.name)
+	assert_true(e.knows_system("patrol", home.system_id))
+	assert_true(e.state.known_systems["patrol"].size() > 1, "neighbours are known")
+
+
+func test_jump_to_a_known_system_and_arrive() -> void:
+	var e := _reach()
+	var fleet := _warfleet(e, "patrol")
+	var home := e.system_at(fleet.cell)
+	var target := ""
+	for id: String in e.state.known_systems["patrol"]:
+		if id != home:
+			target = id
+			break
+	assert_false(e.submit(JumpCommand.new("patrol", fleet.id, target)).ok, "not at the gate")
+	_to_gate(e, fleet)
+	fleet.moves_left = 1
+	var r := e.submit(JumpCommand.new("patrol", fleet.id, target))
+	assert_true(r.ok, r.error)
+	assert_true(fleet.in_transit())
+	var turns := e.jump_turns("patrol", home, target)
+	assert_eq(int(fleet.transit["arrive"]), e.state.turn_number + turns)
+	for i in turns + 1:
+		if not fleet.in_transit():
+			break
+		_end_round(e, "patrol")
+	if not e.state.fleets.has(fleet.id):
+		return  # lost on arrival: allowed
+	assert_false(fleet.in_transit(), "arrived")
+	assert_eq(e.system_at(fleet.cell), target)
+
+
+func test_transits_are_hidden_without_intel() -> void:
+	var e := _reach()
+	var fleet := _warfleet(e, "veltari")
+	_to_gate(e, fleet)
+	fleet.moves_left = 1
+	var patrol_home := e.state.planets_of("patrol")[0].system_id
+	e.state.known_systems["veltari"][patrol_home] = true
+	e.state.current_faction_index = 0
+	for i in e.state.factions.size():
+		if e.state.factions[i]["id"] == "veltari":
+			e.state.current_faction_index = i
+	var r := e.submit(JumpCommand.new("veltari", fleet.id, patrol_home))
+	assert_true(r.ok, r.error)
+	assert_false(e.can_see_fleet("patrol", fleet), "hidden in transit")
+	# Gate Monitoring: you see fleets heading for your systems.
+	e.state.research["patrol"]["known"].append("gate_monitoring")
+	assert_true(e.can_see_fleet("patrol", fleet), "incoming!")
+	assert_false(e.can_see_fleet("kesh", fleet), "kesh can't see it")
+	e.state.research["kesh"]["known"].append_array(["gate_monitoring", "subspace_tracking"])
+	assert_true(e.can_see_fleet("kesh", fleet), "subspace tracking sees everything")
+
+
+func test_sector_survives_a_save() -> void:
+	var e := _reach()
+	var fleet := _warfleet(e, "patrol")
+	_to_gate(e, fleet)
+	fleet.moves_left = 1
+	var target := ""
+	for id: String in e.state.known_systems["patrol"]:
+		if id != e.system_at(fleet.cell):
+			target = id
+	e.submit(JumpCommand.new("patrol", fleet.id, target))
+	var e2: GalaxyEngine = GalaxySave.from_dict(e.data, GalaxySave.to_dict(e, "the_reach"))["engine"]
+	assert_eq(e2.state.fleets[fleet.id].transit, fleet.transit)
+	assert_eq(e2.state.known_systems, e.state.known_systems)
+	assert_eq(e2.state.planets.values()[0].system_id, e.state.planets.values()[0].system_id)

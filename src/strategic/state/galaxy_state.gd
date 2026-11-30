@@ -62,6 +62,8 @@ var met: Dictionary = {}
 var peace_offers: Dictionary = {}
 ## Intel: faction -> {planet id: {"owner", "turn"}}, what it last saw of each system (GalaxyEngine.intel_level).
 var intel: Dictionary = {}
+## Sector campaigns: faction -> {system id: true}, the star systems it knows of (and can jump to).
+var known_systems: Dictionary = {}
 ## Trade agreements between powers: relation key -> turn signed (TradeRules).
 var trade_pacts: Dictionary = {}
 ## planet id -> turn it was last raided (one raid per system per turn).

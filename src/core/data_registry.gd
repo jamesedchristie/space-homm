@@ -181,7 +181,7 @@ func validate() -> PackedStringArray:
 				_err("discovery '%s': unknown event '%s'" % [id, r["event"]])
 	for id: String in campaigns:
 		# Generated sectors (and generated home systems): check what the generator makes from a couple of seeds.
-		if campaigns[id].has("generate") or campaigns[id].has("system_generate"):
+		if campaigns[id].has("generate") or campaigns[id].has("system_generate") or campaigns[id].has("sector_generate"):
 			# Generating the big sector is slow and every registry load (tests
 			# make many) would repeat it: reuse the result for an identical template.
 			var key := str(hash(var_to_str(campaigns[id]))) + ":" + str(units.size()) + ":" + str(buildings.size())
@@ -191,8 +191,13 @@ func validate() -> PackedStringArray:
 				continue
 			var before := errors.size()
 			for test_seed in [1, 2]:
-				var generated := GalaxyGenerator.generate(self, campaigns[id], test_seed) if campaigns[id].has("generate") \
-						else SystemLayout.generate(self, campaigns[id], test_seed)
+				var generated: Dictionary
+				if campaigns[id].has("generate"):
+					generated = GalaxyGenerator.generate(self, campaigns[id], test_seed)
+				elif campaigns[id].has("sector_generate"):
+					generated = SectorLayout.generate(self, campaigns[id], test_seed)
+				else:
+					generated = SystemLayout.generate(self, campaigns[id], test_seed)
 				_validate_campaign("%s (seed %d)" % [id, test_seed], generated)
 			_generated_checks[key] = errors.slice(before)
 		else:

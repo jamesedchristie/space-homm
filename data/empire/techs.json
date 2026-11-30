@@ -615,5 +615,57 @@
         "building": "jump_gate"
       }
     ]
+  },
+  "gate_monitoring": {
+    "name": "Gate Monitoring",
+    "description": "Listening posts on the jump gates: you are warned of fleets in transit towards your systems (who, how strong, when they arrive).",
+    "era": 2,
+    "cost": 120,
+    "scale": "system",
+    "requires": [
+      "deep_space_sensors"
+    ],
+    "effects": [
+      {
+        "type": "empire_modifier",
+        "stat": "transit_intel",
+        "add": 1
+      }
+    ]
+  },
+  "subspace_tracking": {
+    "name": "Subspace Tracking",
+    "description": "Read the wake of every jump: you see every fleet in transit anywhere in the sector.",
+    "era": 3,
+    "cost": 260,
+    "scale": "system",
+    "requires": [
+      "gate_monitoring",
+      "quantum_computing"
+    ],
+    "effects": [
+      {
+        "type": "empire_modifier",
+        "stat": "transit_intel",
+        "add": 1
+      }
+    ]
+  },
+  "jump_drive_tuning": {
+    "name": "Jump Drive Tuning",
+    "description": "Better field geometry: jumps between systems cover more ground per turn (shorter transits).",
+    "era": 2,
+    "cost": 110,
+    "scale": "system",
+    "requires": [
+      "improved_drives"
+    ],
+    "effects": [
+      {
+        "type": "empire_modifier",
+        "stat": "jump_range",
+        "add": 3
+      }
+    ]
   }
 }

@@ -18,6 +18,8 @@ var sensor := 2
 var gate := ""
 ## Governor (Automation): when idle, the colony queues what the AI would build.
 var auto_build := false
+## Sector campaigns: the star system this body belongs to (campaign "systems" id); "" elsewhere.
+var system_id := ""
 var description := ""
 ## [{"id", "name", "type" (data/strategic/body_types.json), "traits": [ids], "buildings": [ids]}]
 ## Buildings: one installation per body (colony, mining_base, ...); a colony

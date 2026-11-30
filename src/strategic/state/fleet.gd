@@ -21,6 +21,13 @@ var hero_id := ""
 var order: Dictionary = {}
 ## Automation (Automation): "explore" for a fleet that explores on its own, "" otherwise.
 var auto := ""
+## Sector campaigns: {"from", "to": system ids, "depart", "arrive": turns} while flying between star
+## systems through the jump gates (the fleet is off the map: cell = GalaxyEngine.TRANSIT_CELL).
+var transit: Dictionary = {}
+
+
+func in_transit() -> bool:
+	return not transit.is_empty()
 
 
 ## Slowest ship sets the pace.
