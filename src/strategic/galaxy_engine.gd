@@ -1553,6 +1553,10 @@ func _begin_faction_turn() -> void:
 			emit({"type": GalaxyEvents.HERO_RETURNED, "hero": h.id})
 	var field_repair := EmpireRules.modifier(self, faction_id, "field_repair")
 	_arrive_fleets(faction_id)
+	for id: String in state.aid.keys():
+		var task: Dictionary = state.aid[id]
+		if not state.fleets.has(id) or state.turn_number > int(task["until"]) or state.at_war(state.fleets[id].owner, task["for"]):
+			state.aid.erase(id)
 	for fleet in state.fleets_of(faction_id):
 		fleet.moves_left = fleet_speed(fleet) if not fleet.in_transit() else 0
 		var planet := state.planet_at(fleet.cell)
@@ -2349,6 +2353,15 @@ func _validate_diplomacy(cmd: DiplomacyCommand) -> String:
 		"cancel_trade":
 			if not TradeRules.has_pact(state, cmd.faction_id, cmd.target):
 				return "You have no trade agreement with them"
+		"request_aid":
+			if not is_sector():
+				return "Aid needs the jump gates (sector campaigns)"
+			if state.at_war(cmd.faction_id, cmd.target):
+				return "You are at war with them"
+			if target["controller"] == "player":
+				return "%s are run by a player: ask them yourself" % target["name"]
+			if DiplomacyRules.aid_enemy(self, cmd.faction_id).is_empty():
+				return "You are at war with nobody"
 		_:
 			return "Unknown diplomatic action"
 	return ""
@@ -2384,6 +2397,28 @@ func _do_diplomacy(cmd: DiplomacyCommand) -> void:
 				emit({"type": GalaxyEvents.TRADE_SIGNED, "factions": [cmd.faction_id, cmd.target]})
 			else:
 				emit({"type": GalaxyEvents.TRADE_REFUSED, "faction": cmd.faction_id, "target": cmd.target, "reason": refusal})
+		"request_aid":
+			var why := DiplomacyRules.aid_refusal(self, cmd.target, cmd.faction_id)
+			if not why.is_empty():
+				emit({"type": GalaxyEvents.AID_REFUSED, "faction": cmd.faction_id, "target": cmd.target, "reason": why})
+				return
+			var enemy := DiplomacyRules.aid_enemy(self, cmd.faction_id)
+			if not state.at_war(cmd.target, enemy):
+				state.set_relation(cmd.target, enemy, "war")
+				emit({"type": GalaxyEvents.WAR_DECLARED, "faction": cmd.target, "target": enemy})
+			var best: Fleet = null
+			for f in state.fleets_of(cmd.target):
+				if f.is_civilian_only(data) or f.in_transit() or state.aid.has(f.id):
+					continue
+				if best == null or f.strength(data) > best.strength(data):
+					best = f
+			state.aid[best.id] = {"for": cmd.faction_id, "against": enemy, "until": state.turn_number + DiplomacyRules.AID_TURNS}
+			var asker_home := state.home_planet(cmd.faction_id)
+			if asker_home != null:
+				state.known_systems.get_or_add(cmd.target, {})[asker_home.system_id] = true  # where to send it
+			DiplomacyRules.change_opinion(state, cmd.target, cmd.faction_id, DiplomacyRules.AID_COST_OPINION)
+			emit({"type": GalaxyEvents.AID_PROMISED, "faction": cmd.target, "for": cmd.faction_id, "against": enemy,
+					"fleet": best.id, "ships": best.ships.size()})
 		"cancel_trade":
 			state.trade_pacts.erase(GalaxyState.relation_key(cmd.faction_id, cmd.target))
 			DiplomacyRules.change_opinion(state, cmd.target, cmd.faction_id, -5)
@@ -2562,6 +2597,8 @@ func _learn_systems_near(faction_id: String, system_id: String) -> void:
 func sees_transit(viewer: String, fleet: Fleet) -> bool:
 	if fleet.owner == viewer or TradeRules.has_pact(state, viewer, fleet.owner):
 		return true
+	if state.aid.get(fleet.id, {}).get("for", "") == viewer:
+		return true  # help on the way
 	var level := int(EmpireRules.modifier(self, viewer, "transit_intel"))
 	if level >= 2:
 		return true

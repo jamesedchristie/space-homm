@@ -1968,6 +1968,27 @@ func _describe(e: Dictionary) -> String:
 			if player_faction not in e["factions"]:
 				return ""
 			return UiKit.color_tag("Trade between %s and %s has ended" % [s.faction(e["factions"][0])["name"], s.faction(e["factions"][1])["name"]], Palette.BAD)
+		GalaxyEvents.AID_PROMISED:
+			if e["for"] != player_faction:
+				return ""
+			return UiKit.color_tag("[b]%s send %d ship(s) to help you against the %s[/b]" % [s.faction(e["faction"])["name"], int(e["ships"]),
+					s.faction(e["against"])["name"]], Palette.GOOD)
+		GalaxyEvents.AID_REFUSED:
+			return UiKit.color_tag(str(e["reason"]), Palette.TEXT_DIM) if e["faction"] == player_faction else ""
+		GalaxyEvents.FLEET_JUMPED:
+			var jf: Fleet = s.fleets.get(e["fleet"])
+			if jf == null or not engine.can_see_fleet(player_faction, jf):
+				return ""
+			var dest: String = engine.system_def(e["to"]).get("name", "?")
+			if jf.owner == player_faction:
+				return "   %s jumps to %s (arrives turn %d)" % [jf.name, dest, int(e["arrive"])]
+			return UiKit.color_tag("[b]%s fleet in transit to %s: arrives turn %d[/b]" % [s.faction(jf.owner)["name"], dest, int(e["arrive"])],
+					Palette.BAD if s.at_war(player_faction, jf.owner) else Palette.ACTIVE)
+		GalaxyEvents.FLEET_ARRIVED:
+			var af: Fleet = s.fleets.get(e["fleet"])
+			if af == null or af.owner != player_faction:
+				return ""
+			return "   %s arrives at %s" % [af.name, engine.system_def(e["system"]).get("name", "?")]
 		GalaxyEvents.MARKET_DEAL:
 			if e["faction"] != player_faction:
 				return ""

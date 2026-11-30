@@ -64,6 +64,8 @@ var peace_offers: Dictionary = {}
 var intel: Dictionary = {}
 ## Sector campaigns: faction -> {system id: true}, the star systems it knows of (and can jump to).
 var known_systems: Dictionary = {}
+## Aid in progress: helper fleet id -> {"for": requester, "against": enemy, "until": turn} (DiplomacyRules).
+var aid: Dictionary = {}
 ## Trade agreements between powers: relation key -> turn signed (TradeRules).
 var trade_pacts: Dictionary = {}
 ## planet id -> turn it was last raided (one raid per system per turn).

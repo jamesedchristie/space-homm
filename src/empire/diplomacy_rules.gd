@@ -30,6 +30,51 @@ const OFFER_TTL := 4
 const OFFER_COOLDOWN := 8
 
 
+## Aid (sector campaigns): an ally asked for help sends its strongest fleet for AID_TURNS turns and
+## joins the war against the requester's main enemy, if it likes the requester enough (AID_OPINION, or a
+## trade agreement) and isn't hopelessly outmatched.
+const AID_OPINION := 25
+const AID_TURNS := 15
+const AID_COST_OPINION := -10
+
+
+## The enemy a request for help is against: the strongest power at war with the requester.
+static func aid_enemy(engine: GalaxyEngine, requester: String) -> String:
+	var best := ""
+	var best_s := -1.0
+	for f in engine.state.factions:
+		var id: String = f["id"]
+		if id == requester or engine.state.is_eliminated(id) or not engine.state.at_war(requester, id) or f.get("dormant", false):
+			continue
+		var st := military_strength(engine, id)
+		if st > best_s:
+			best_s = st
+			best = id
+	return best
+
+
+## Why `helper` won't send aid to `requester` ("" if it will).
+static func aid_refusal(engine: GalaxyEngine, helper: String, requester: String) -> String:
+	var s := engine.state
+	if s.at_war(helper, requester):
+		return "We are at war with you"
+	var enemy := aid_enemy(engine, requester)
+	if enemy.is_empty():
+		return "You have no enemies we could help with"
+	if enemy == helper:
+		return "Help against ourselves?"
+	if TradeRules.has_pact(s, helper, enemy):
+		return "We trade with them: we won't fight them"
+	if s.opinion(helper, requester) < AID_OPINION and not TradeRules.has_pact(s, helper, requester):
+		return "We don't owe you that much (opinion %d, %d needed or a trade agreement)" % [s.opinion(helper, requester), AID_OPINION]
+	if military_strength(engine, helper) < military_strength(engine, enemy) * 0.4:
+		return "They would crush us"
+	for f in s.fleets_of(helper):
+		if not f.is_civilian_only(engine.data) and not f.in_transit() and not s.aid.has(f.id):
+			return ""
+	return "We have no fleet to spare"
+
+
 static func change_opinion(state: GalaxyState, of_faction: String, about: String, delta: int) -> void:
 	if of_faction.is_empty() or about.is_empty() or of_faction == about:
 		return

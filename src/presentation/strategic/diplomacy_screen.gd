@@ -254,6 +254,16 @@ func show_result(events: Array[Dictionary], error: String = "") -> void:
 					note = "Trade agreement signed: +%d credits a turn for as long as the peace holds." % TradeRules.pact_income(_engine, _player, _other)
 				elif e["type"] == GalaxyEvents.TRADE_REFUSED:
 					note = str(e.get("reason", ""))
+		"aid":
+			key = "farewell"
+			mood = "grim"
+			for e in events:
+				if e["type"] == GalaxyEvents.AID_PROMISED:
+					key = "peace_accepted"
+					mood = "pleased"
+					note = "They are sending %d ship(s): watch for their fleet in transit to your home system." % int(e["ships"])
+				elif e["type"] == GalaxyEvents.AID_REFUSED:
+					note = str(e.get("reason", ""))
 		"cancel_trade":
 			key = "offer_declined"
 			mood = "angry"
@@ -431,6 +441,15 @@ func _menu_choices(faction: Dictionary, credits: int) -> void:
 				_awaiting = "trade"
 				command_requested.emit(DiplomacyCommand.new(_player, _other, "propose_trade")), _can_act and faction.get("controller", "") != "player",
 				trade_tip if _can_act else wait_tip)
+	if not war and _engine.is_sector() and faction.get("role", "major") == "major" and faction.get("controller", "") != "player":
+		var enemy := DiplomacyRules.aid_enemy(_engine, _player)
+		if not enemy.is_empty():
+			var why := DiplomacyRules.aid_refusal(_engine, _other, _player)
+			_choice("Ask for help against the %s." % s.faction(enemy)["name"], func() -> void:
+				_awaiting = "aid"
+				command_requested.emit(DiplomacyCommand.new(_player, _other, "request_aid")), _can_act,
+				("They join your war and send their strongest fleet to your home system for %d turns. It costs you their goodwill." % DiplomacyRules.AID_TURNS
+					+ ("" if why.is_empty() else "\nLikely answer: " + why)) if _can_act else wait_tip)
 	if not war and faction.get("market", false):
 		for k in DepositRules.strategic(_engine.data):
 			var price := TradeRules.price(_engine, k)

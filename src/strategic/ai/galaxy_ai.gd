@@ -112,6 +112,8 @@ var _done := {}
 var _tried := {}
 var _planned := {}  # planet ids given a build order this turn
 var _diplomacy_done := false
+## Sector campaigns: fleet id -> the star system it wants to jump to (set by _step_towards).
+var _jump_wish: Dictionary = {}
 ## strategic_need per faction, worked out once a turn.
 var _needs := {}
 
@@ -141,8 +143,14 @@ func decide(engine: GalaxyEngine) -> GalaxyCommand:
 			_done[fleet.id] = true
 			return RaidCommand.new(faction_id, fleet.id)
 		_done[fleet.id] = true
+		_jump_wish.erase(fleet.id)
 		var dest := _civilian_destination(engine, fleet) if fleet.is_civilian_only(engine.data) \
 				else choose_destination(engine, fleet)
+		if _jump_wish.has(fleet.id) and engine.at_gate(fleet):
+			var jump := JumpCommand.new(faction_id, fleet.id, _jump_wish[fleet.id])
+			_jump_wish.erase(fleet.id)
+			if engine.validate(jump).is_empty():
+				return jump
 		if dest != fleet.cell:
 			return MoveFleetCommand.new(faction_id, fleet.id, dest)
 	return EndFactionTurnCommand.new(faction_id)
@@ -153,6 +161,13 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 	var data := engine.data
 	var vis := engine.visible_cells(fleet.owner)
 	var target: Variant = null
+
+	# 0. Sent to help an ally (DiplomacyRules aid): get to their home system first.
+	var task: Dictionary = s.aid.get(fleet.id, {})
+	if not task.is_empty():
+		var ally_home := s.home_planet(task["for"])
+		if ally_home != null and engine.system_at(fleet.cell) != ally_home.system_id:
+			return _step_towards(engine, fleet, ally_home.cell)
 
 	# 1. Attack something we can beat.
 	var my_strength := fleet.strength(data)
@@ -290,6 +305,8 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 		for p: Planet in s.planets.values():
 			if p.owner == fleet.owner or not s.at_war(fleet.owner, p.owner):
 				continue
+			if engine.is_sector() and not engine.knows_system(fleet.owner, p.system_id):
+				continue
 			if defense_strength(engine, p) > my_strength * _vs_defenses(engine, fleet, p) * attack_ratio:
 				continue
 			if role == "minor":
@@ -371,6 +388,8 @@ func _unsurveyed_target(engine: GalaxyEngine, fleet: Fleet, vis: Dictionary, my_
 	for p: Planet in s.planets.values():
 		if engine.is_surveyed(fleet.owner, p) or (not p.owner.is_empty() and s.at_war(fleet.owner, p.owner)):
 			continue
+		if engine.is_sector() and not engine.knows_system(fleet.owner, p.system_id):
+			continue
 		var d := s.grid.distance(fleet.cell, p.cell)
 		if d < best_d and not _dangerous(engine, fleet, p.cell, vis, my_strength, attack_ratio):
 			best_d = d
@@ -389,6 +408,21 @@ func _ready_for(engine: GalaxyEngine, fleet: Fleet, mission: Dictionary) -> bool
 
 ## Furthest useful cell this turn on the way to target.
 func _step_towards(engine: GalaxyEngine, fleet: Fleet, target: Vector2i) -> Vector2i:
+	if engine.is_sector():
+		# Another star system: head for this system's jump gate and jump (decide() issues the jump).
+		var there := engine.system_at(target)
+		var here := engine.system_at(fleet.cell)
+		if there != here and not there.is_empty() and engine.knows_system(fleet.owner, there):
+			_jump_wish[fleet.id] = there
+			if engine.at_gate(fleet):
+				return fleet.cell
+			var gates := engine.gates_of(here)
+			if gates.is_empty():
+				return fleet.cell
+			target = gates[0]
+			for g in gates:
+				if engine.state.grid.distance(fleet.cell, g) < engine.state.grid.distance(fleet.cell, target):
+					target = g
 	var reach := engine.reachable_for(fleet.id)
 	if reach.has(target):
 		return target
@@ -945,6 +979,8 @@ func _work_systems(engine: GalaxyEngine, faction_id: String) -> Array[Planet]:
 	var reach := SYSTEM_CIVILIAN_RANGE if system else CIVILIAN_RANGE
 	var out: Array[Planet] = []
 	for p: Planet in s.planets.values():
+		if engine.is_sector() and not engine.knows_system(faction_id, p.system_id):
+			continue
 		if p.owner == faction_id or (p.owner.is_empty() and (system or explored.has(p.cell)) and _near_any(s, p.cell, own, reach)):
 			out.append(p)
 	return out

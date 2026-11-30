@@ -117,3 +117,40 @@ func test_sector_survives_a_save() -> void:
 	assert_eq(e2.state.fleets[fleet.id].transit, fleet.transit)
 	assert_eq(e2.state.known_systems, e.state.known_systems)
 	assert_eq(e2.state.planets.values()[0].system_id, e.state.planets.values()[0].system_id)
+
+
+func test_ask_an_ally_for_help() -> void:
+	var e := _reach()
+	var s := e.state
+	s.met[GalaxyState.relation_key("patrol", "veltari")] = 1
+	s.met[GalaxyState.relation_key("patrol", "kesh")] = 1
+	s.set_relation("patrol", "kesh", "war")
+	s.set_relation("patrol", "veltari", "peace")
+	s.set_relation("veltari", "kesh", "peace")
+	DiplomacyRules.change_opinion(s, "veltari", "patrol", -100)
+	var r := e.submit(DiplomacyCommand.new("patrol", "veltari", "request_aid"))
+	assert_true(r.ok, r.error)
+	assert_true(s.aid.is_empty(), "they don't like us enough")
+	DiplomacyRules.change_opinion(s, "veltari", "patrol", 200)
+	r = e.submit(DiplomacyCommand.new("patrol", "veltari", "request_aid"))
+	assert_true(r.ok, r.error)
+	assert_eq(s.aid.size(), 1, "a fleet is promised")
+	assert_true(s.at_war("veltari", "kesh"), "they join the war")
+	var helper: Fleet = s.fleets[s.aid.keys()[0]]
+	assert_eq(helper.owner, "veltari")
+	# Their AI sends it our way: towards its gate, then through it.
+	var ai := GalaxyAI.new()
+	helper.moves_left = e.fleet_speed(helper)  # as on its owner's turn
+	var dest := ai.choose_destination(e, helper)
+	assert_true(e.at_gate(helper) or dest != helper.cell, "it sets off")
+	assert_eq(ai._jump_wish.get(helper.id, ""), s.home_planet("patrol").system_id, "for our home system")
+	helper.moves_left = 0
+	var to_gate: Vector2i = helper.cell
+	for g in e.gates_of(e.system_at(helper.cell)):
+		for n in s.grid.neighbors(g):
+			if s.grid.is_passable(n) and s.fleet_at(n) == null:
+				to_gate = n
+	helper.cell = to_gate
+	helper.moves_left = 2
+	helper.transit = {"from": e.system_at(helper.cell), "to": s.home_planet("patrol").system_id, "depart": 1, "arrive": 4}
+	assert_true(e.can_see_fleet("patrol", helper), "we see help on the way")
