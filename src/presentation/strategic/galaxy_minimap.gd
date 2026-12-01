@@ -79,7 +79,10 @@ func _draw() -> void:
 		return
 	var s := engine.state
 	var cell_r := maxf(1.2, GridMapView.CELL_SIZE * _scale() * 0.5)
+	var sector := engine.is_sector()
 	for c in s.grid.cells():
+		if sector and (s.grid.terrain_at(c) == "void" or not engine.knows_system(player_faction, engine.system_at(c))):
+			continue  # the void, and systems not on your charts
 		var p := _to_mini(s.grid.to_pixel(c, GridMapView.CELL_SIZE))
 		if not _explored.has(c):
 			draw_circle(p, cell_r * 0.55, Color(0.1, 0.13, 0.22, 0.8))  # uncharted: just the sector's shape
@@ -93,6 +96,8 @@ func _draw() -> void:
 		draw_circle(p, cell_r, col)
 	for p: Planet in s.planets.values():
 		var at := _to_mini(s.grid.to_pixel(p.cell, GridMapView.CELL_SIZE))
+		if engine.is_sector() and not engine.knows_system(player_faction, p.system_id):
+			continue  # not on your charts
 		var known := engine.known_owner(player_faction, p, _visible) if not _visible.is_empty() else p.owner
 		var owned := known not in ["", "?"]
 		var col := Palette.team_color(s.faction(known)["team"]) if owned else Palette.NEUTRAL

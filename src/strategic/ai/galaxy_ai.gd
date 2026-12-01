@@ -316,7 +316,12 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 			candidates.append(p)
 		# Barbarians strike within their hunting range; farther targets they leave alone.
 		if role == "barbarian":
-			candidates = candidates.filter(func(p: Planet) -> bool: return s.grid.distance(fleet.cell, p.cell) <= hunt_range + 2)
+			# In a sector they also jump out to raid systems a short trip away (Gate Monitoring sees them coming).
+			var here_sys := engine.system_at(fleet.cell)
+			candidates = candidates.filter(func(p: Planet) -> bool:
+				if engine.is_sector() and p.system_id != here_sys:
+					return engine.knows_system(fleet.owner, p.system_id) and engine.jump_turns(fleet.owner, here_sys, p.system_id) <= 2
+				return s.grid.distance(fleet.cell, p.cell) <= hunt_range + 2)
 		var planet := _nearest(s, fleet.cell, candidates)
 		if planet != null:
 			target = planet.cell
@@ -1356,6 +1361,9 @@ func _diplomacy(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 				return DiplomacyCommand.new(faction_id, other, "offer_peace")
 		elif s.opinion(faction_id, other) <= -40 and mine > theirs * 1.5:
 			return DiplomacyCommand.new(faction_id, other, "declare_war")
+		elif engine.is_sector() and rival_major and f["controller"] != "player" and not s.at_war(faction_id, other) \
+				and _needs_help(engine, faction_id, mine) and DiplomacyRules.aid_refusal(engine, other, faction_id).is_empty():
+			return DiplomacyCommand.new(faction_id, other, "request_aid")
 		elif rival_major and f["controller"] != "player" and not runaway and not racing \
 				and not TradeRules.has_pact(s, faction_id, other) and s.has_met(faction_id, other) \
 				and TradeRules.pact_refusal(engine, other, faction_id).is_empty() \
@@ -1369,6 +1377,17 @@ func _diplomacy(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 				and s.turn_number - int(s.relation(faction_id, other)["since"]) >= 20:
 			return DiplomacyCommand.new(faction_id, other, "declare_war")
 	return null
+
+
+## Losing a war against a clearly stronger enemy, with no help on the way yet.
+func _needs_help(engine: GalaxyEngine, faction_id: String, mine: float) -> bool:
+	var enemy := DiplomacyRules.aid_enemy(engine, faction_id)
+	if enemy.is_empty() or engine.state.faction(enemy).get("role", "major") != "major":
+		return false
+	for task: Dictionary in engine.state.aid.values():
+		if task["for"] == faction_id:
+			return false
+	return DiplomacyRules.military_strength(engine, enemy) > mine * 1.3
 
 
 func _nearest(s: GalaxyState, from: Vector2i, planets: Array[Planet]) -> Planet:
