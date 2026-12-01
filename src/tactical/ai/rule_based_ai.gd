@@ -91,6 +91,8 @@ func _pick_choice(engine: BattleEngine, unit: BattleUnit) -> int:
 ## Best ability use if `unit` stood on from_cell with ap_budget AP.
 ## Returns {"score": float, "ability": String, "target": Vector2i}.
 const OBJECTIVE_TARGET_BONUS := 60.0
+## How much the AI dislikes standing within a blast radius of explosive scenery (in cover-safety units).
+const BLAST_ZONE_PENALTY := 12.0
 
 
 func best_action(engine: BattleEngine, unit: BattleUnit, from_cell: Vector2i, ap_budget: int) -> Dictionary:
@@ -186,6 +188,14 @@ func cover_safety(engine: BattleEngine, unit: BattleUnit, cell: Vector2i) -> flo
 			continue
 		var c := CoverRules.evaluate(engine.state, e.cell, cell)
 		safety += (1.0 - float(c["multiplier"])) * COVER_WEIGHT
+	# Cover behind a fuel drum is a trap: one shot at the drum and the blast ignores cover.
+	if safety > 0.0:
+		for n in engine.state.grid.cells_within(cell, 2):
+			if engine.is_explosive(n):
+				var radius := int(engine.state.grid.terrain_def(n)["explosive"].get("radius", 1))
+				if engine.state.grid.distance(n, cell) <= radius:
+					safety -= BLAST_ZONE_PENALTY
+					break
 	return safety
 
 
