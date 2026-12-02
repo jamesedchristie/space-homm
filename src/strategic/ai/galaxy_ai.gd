@@ -118,7 +118,19 @@ var _jump_wish: Dictionary = {}
 var _needs := {}
 
 
+## Visible cells per faction, memoised for one decide() call (vision is costly and many
+## helpers ask for it while nothing changes).
+var _vis_memo: Dictionary = {}
+
+
+func _vis(engine: GalaxyEngine, faction_id: String) -> Dictionary:
+	if not _vis_memo.has(faction_id):
+		_vis_memo[faction_id] = engine.visible_cells(faction_id)
+	return _vis_memo[faction_id]
+
+
 func decide(engine: GalaxyEngine) -> GalaxyCommand:
+	_vis_memo.clear()
 	var faction_id := engine.current_faction_id()
 	var key := "%d:%s" % [engine.state.turn_number, faction_id]
 	if key != _turn_key:
@@ -157,9 +169,10 @@ func decide(engine: GalaxyEngine) -> GalaxyCommand:
 
 
 func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
+	_vis_memo.clear()
 	var s := engine.state
 	var data := engine.data
-	var vis := engine.visible_cells(fleet.owner)
+	var vis := _vis(engine, fleet.owner)
 	var target: Variant = null
 
 	# 0. Sent to help an ally (DiplomacyRules aid): get to their home system first.
@@ -1135,7 +1148,7 @@ func _checked(engine: GalaxyEngine, cmd: GalaxyCommand) -> GalaxyCommand:
 
 ## Whether a visible enemy warfleet is close enough to `cell` to threaten unarmed ships there.
 func _warships_near(engine: GalaxyEngine, faction_id: String, cell: Vector2i) -> bool:
-	var vis := engine.visible_cells(faction_id)
+	var vis := _vis(engine, faction_id)
 	for other: Fleet in engine.state.fleets.values():
 		if engine.state.at_war(faction_id, other.owner) and vis.has(other.cell) and not other.is_civilian_only(engine.data) \
 				and engine.state.grid.distance(other.cell, cell) <= CIVILIAN_DANGER:
@@ -1185,6 +1198,7 @@ func _civilian_goal(engine: GalaxyEngine, faction_id: String, role: String, from
 
 ## Where a civilian-only fleet goes. Anything threatened by warships falls back to the nearest system of ours.
 func _civilian_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
+	_vis_memo.clear()
 	var s := engine.state
 	var data := engine.data
 	# Forget targets of fleets that are gone or have joined a warfleet (else a target stays

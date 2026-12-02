@@ -50,26 +50,31 @@ static func path_to(reach: Dictionary, target: Vector2i) -> Array[Vector2i]:
 
 
 ## Movement cost from any of `sources` to every passable cell, ignoring units.
-## Used by AI to approach targets around obstacles.
+## Used by AI to approach targets around obstacles. Dijkstra with a bucket queue (move costs are
+## small integers): linear in the cells reached, which matters on big maps.
 static func distance_field(grid: TacticalGrid, sources: Array[Vector2i]) -> Dictionary:
 	var dist := {}
-	var frontier: Array[Vector2i] = []
+	var buckets: Array = [[]]
 	for s in sources:
 		dist[s] = 0
-		frontier.append(s)
-	while not frontier.is_empty():
-		var best_i := 0
-		for i in range(1, frontier.size()):
-			if dist[frontier[i]] < dist[frontier[best_i]]:
-				best_i = i
-		var current: Vector2i = frontier[best_i]
-		frontier.remove_at(best_i)
-		for n in grid.neighbors(current):
-			if not grid.is_passable(n):
-				continue
-			var cost: int = dist[current] + grid.move_cost(n)
-			if not dist.has(n) or cost < dist[n]:
-				dist[n] = cost
-				if not frontier.has(n):
-					frontier.append(n)
+		buckets[0].append(s)
+	var d := 0
+	while d < buckets.size():
+		var bucket: Array = buckets[d]
+		var i := 0
+		while i < bucket.size():
+			var current: Vector2i = bucket[i]
+			i += 1
+			if int(dist[current]) != d:
+				continue  # reached more cheaply since it was queued
+			for n in grid.neighbors(current):
+				if not grid.is_passable(n):
+					continue
+				var cost: int = d + grid.move_cost(n)
+				if not dist.has(n) or cost < int(dist[n]):
+					dist[n] = cost
+					while buckets.size() <= cost:
+						buckets.append([])
+					buckets[cost].append(n)
+		d += 1
 	return dist
