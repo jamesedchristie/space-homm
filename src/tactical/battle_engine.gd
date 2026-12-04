@@ -84,6 +84,7 @@ static func from_scenario(p_data: DataRegistry, scenario: Variant, p_seed: int =
 			# Damage carried over from earlier fights (shields always start full).
 			if entry.has("hull"):
 				u.hull = clampi(int(entry["hull"]), 1, u.max_hull())
+			u.count = maxi(int(entry.get("count", 1)), 1)
 			u.alert = not entry.get("dormant", false)
 			u.group = entry.get("group", "")
 			# Statuses present from the start, e.g. a fleet commander's doctrine.
@@ -263,7 +264,11 @@ func preview_ability(unit_id: String, ability_id: String, target_cell: Vector2i,
 			damage_fx.preview(self, null, r, hit, by_unit[r.id])
 	var origin: Vector2i = unit.cell if from_cell == null else from_cell
 	for p in order:
-		p["lethal"] = p["hull_damage"] >= state.get_unit(p["unit"]).hull
+		var hit := state.get_unit(p["unit"])
+		p["lethal"] = p["hull_damage"] >= hit.total_hull()
+		# Ships of a stack the attack would destroy (the top one first, then whole ships).
+		var dmg := int(p["hull_damage"])
+		p["kills"] = 0 if dmg < hit.hull else mini(1 + (dmg - hit.hull) / maxi(hit.max_hull(), 1), hit.count)
 		var target := state.get_unit(p["unit"])
 		p["cover"] = CoverRules.evaluate(state, origin, target.cell) \
 				if int(ability.get("radius", 0)) == 0 and target.team != unit.team and not ability.get("melee", false) \
@@ -381,7 +386,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, raw: float, params: Dic
 			data.damage_types.get(dtype_id, {}),
 			params.get("bypass_shields", false), params.get("ignore_armor", false))
 	target.shields -= int(result["shield_damage"])
-	target.hull = maxi(0, target.hull - int(result["hull_damage"]))
+	var ships_lost := target.take_hull_damage(int(result["hull_damage"]))
 	emit({
 		"type": BattleEvents.DAMAGE_DEALT,
 		"source": source.id if source != null else "",
@@ -391,8 +396,10 @@ func deal_damage(source: BattleUnit, target: BattleUnit, raw: float, params: Dic
 		"hull_damage": result["hull_damage"],
 		"shields": target.shields,
 		"hull": target.hull,
+		"count": target.count,
+		"ships_lost": ships_lost,
 	})
-	if target.hull <= 0:
+	if target.count <= 0:
 		_destroy(target, source)
 
 

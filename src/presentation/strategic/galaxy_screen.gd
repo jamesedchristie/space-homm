@@ -69,6 +69,8 @@ var _automation := Automation.new()
 var _state_version := 0
 ## Fleets told to sit out this turn (Z): fleet id -> turn.
 var _skipped: Dictionary = {}
+## Detaching part of a stack: uid -> ships going.
+var _split_counts: Dictionary = {}
 var _attention_key := ""
 var _attention_cache: Array = []
 var _auto_steps := 0
@@ -1052,7 +1054,7 @@ func _refresh_attention(human: bool) -> void:
 			var hostile := engine.state.at_war(f, tf.owner)
 			var sys_name: String = engine.system_def(tf.transit["to"]).get("name", "?")
 			items.append({"text": "%s %s (%d ships) reach %s on turn %d" % ["⚠" if hostile else "→", engine.state.faction(tf.owner)["name"],
-					tf.ships.size(), sys_name, int(tf.transit["arrive"])], "color": Palette.BAD if hostile else Palette.GOOD,
+					tf.ship_total(), sys_name, int(tf.transit["arrive"])], "color": Palette.BAD if hostile else Palette.GOOD,
 					"action": func() -> void: _open_sector_map("")})
 	var idle: Array[Planet] = []
 	for p: Planet in engine.state.planets_of(f):
@@ -1366,9 +1368,11 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 		var def: Dictionary = data.units[ship["unit"]]
 		var max_hull := int(def["stats"]["max_hull"])
 		var cls := RoleRules.class_of(def)
-		var frac := float(ship["hull"]) / maxf(max_hull, 1)
-		var row := {"text": ship["name"], "bar": frac, "bar_color": Palette.HULL if frac > 0.5 else Palette.BAD,
-				"value": "%d/%d" % [ship["hull"], max_hull],
+		var n := Fleet.count_of(ship)
+		var frac := Fleet.entry_hull(data, ship) / maxf(float(max_hull * n), 1.0)
+		var row := {"text": ("%d× %s" % [n, ship["name"]]) if n > 1 else ship["name"], "bar": frac,
+				"bar_color": Palette.HULL if frac > 0.5 else Palette.BAD,
+				"value": ("%d/%d" % [ship["hull"], max_hull]) if n == 1 else "%d ships" % n,
 				"tooltip": "%s\n%s" % [def.get("name", ""), RoleRules.summary(data, def)]}
 		if not cls.is_empty():
 			row["tag"] = {"strike": "strike", "escort": "escort", "capital": "capital", "station": "station"}.get(cls, def.get("name", ""))
@@ -2212,7 +2216,7 @@ func _on_left_click() -> void:
 			if cell in engine.split_targets(fleet.id):
 				var ships := _split_ships.duplicate()
 				_split_ships.clear()
-				_submit(SplitFleetCommand.new(player_faction, fleet.id, ships, cell))
+				_submit(SplitFleetCommand.new(player_faction, fleet.id, ships, cell, _split_counts.duplicate()))
 			return
 		var own := engine.state.fleet_at(cell)
 		if own != null and own != fleet and own.owner == player_faction:
@@ -2268,7 +2272,7 @@ func _start_split() -> void:
 	var fleet: Fleet = engine.state.fleets.get(selected_fleet)
 	if _busy or not _is_human_turn() or fleet == null or fleet.owner != player_faction:
 		return
-	if fleet.ships.size() < 2:
+	if fleet.ship_total() < 2:
 		hud.set_hint("A one-ship fleet can't be split")
 		return
 	if engine.split_targets(fleet.id).is_empty():
@@ -2278,8 +2282,12 @@ func _start_split() -> void:
 	var lines := PackedStringArray()
 	for ship in fleet.ships:
 		var def: Dictionary = data.units[ship["unit"]]
-		choices.append({"id": ship["uid"], "label": ship["name"]})
-		lines.append("%s  %s  %d/%d hull" % [ship["name"], UiKit.color_tag(def.get("name", ""), Palette.TEXT_DIM),
+		var n := Fleet.count_of(ship)
+		if fleet.ships.size() > 1:
+			choices.append({"id": ship["uid"], "label": ship["name"] + ("  (all %d)" % n if n > 1 else "")})
+		if n > 1:
+			choices.append({"id": "stack:" + ship["uid"], "label": "%d of %s" % [n / 2, ship["name"]]})
+		lines.append("%s%s  %s  %d/%d hull" % [("%d× " % n) if n > 1 else "", ship["name"], UiKit.color_tag(def.get("name", ""), Palette.TEXT_DIM),
 				ship["hull"], int(def["stats"]["max_hull"])])
 	if fleet.ships.size() > 2:
 		choices.append({"id": "half", "label": "Half the fleet"})
@@ -2293,7 +2301,14 @@ func _start_split() -> void:
 		_refresh()
 		return
 	_split_ships.clear()
-	if choice == "half":
+	_split_counts.clear()
+	if choice.begins_with("stack:"):
+		var uid := choice.trim_prefix("stack:")
+		_split_ships.append(uid)
+		for ship in fleet.ships:
+			if ship["uid"] == uid:
+				_split_counts[uid] = Fleet.count_of(ship) / 2
+	elif choice == "half":
 		for i in range(fleet.ships.size() / 2, fleet.ships.size()):
 			_split_ships.append(fleet.ships[i]["uid"])
 	else:

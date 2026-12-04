@@ -271,9 +271,11 @@ func _play(events: Array[Dictionary], token: int) -> void:
 					board.float_text(e["unit"], "Overwatch!", Palette.ACTIVE, 26.0)
 				await _play_ability(e)
 			BattleEvents.DAMAGE_DEALT:
-				board.set_unit_values(e["target"], e["hull"], e["shields"])
+				board.set_unit_values(e["target"], e["hull"], e["shields"], int(e.get("count", -1)))
 				board.unit_hit(e["target"], e["source"], e["shield_damage"] > 0)
 				var text := "-%d" % (e["shield_damage"] + e["hull_damage"])
+				if int(e.get("ships_lost", 0)) > 0 and int(e.get("count", 0)) > 0:
+					text += "  ·  %d ship%s lost" % [int(e["ships_lost"]), "" if int(e["ships_lost"]) == 1 else "s"]
 				board.float_text(e["target"], text, Palette.HULL if e["hull_damage"] > 0 else Palette.SHIELDS)
 				await _wait(0.15)
 			BattleEvents.HEALED:
@@ -542,6 +544,8 @@ func _preview_text(active: BattleUnit, target: Vector2i) -> String:
 			parts.append("-%d shields" % p["shield_damage"])
 		if p["hull_damage"] > 0:
 			parts.append("-%d hull" % p["hull_damage"])
+		if int(p.get("kills", 0)) > 0 and u.count > 1 and not p["lethal"]:
+			parts.append("%d of %d ships destroyed" % [int(p["kills"]), u.count])
 		if p["heal"] > 0:
 			parts.append("+%d" % p["heal"])
 		var role_mul: float = p.get("role_mul", 1.0)

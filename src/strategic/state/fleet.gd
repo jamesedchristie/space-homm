@@ -83,6 +83,66 @@ func has_role(data: DataRegistry, role: String) -> bool:
 	return false
 
 
+## Adds a ship (or a stack) to the fleet: a warship joins the stack of its class if there is one
+## (their hull pools: damaged ships patch each other up into whole ones), anything else is a new entry.
+func add_ship(data: DataRegistry, ship: Dictionary) -> void:
+	if not is_civilian_unit(data, ship["unit"]):
+		for entry in ships:
+			if entry["unit"] == ship["unit"]:
+				var max_hull := int(data.units[ship["unit"]].get("stats", {}).get("max_hull", 1))
+				var count := count_of(entry) + count_of(ship)
+				var total := int(entry_hull(data, entry) + entry_hull(data, ship))
+				var top := total - (count - 1) * max_hull
+				while top <= 0 and count > 1:
+					count -= 1
+					top += max_hull
+				entry["count"] = count
+				entry["hull"] = clampi(top, 1, max_hull)
+				return
+	ships.append(ship)
+
+
+## Whether a ship of this class fits: an existing stack of it, or a free slot.
+func can_take(data: DataRegistry, unit_id: String) -> bool:
+	if not is_civilian_unit(data, unit_id):
+		for entry in ships:
+			if entry["unit"] == unit_id:
+				return true
+	return ships.size() < EmpireRules.MAX_FLEET_SIZE
+
+
+## Entries this fleet would have after `other` joined it (warship stacks of a class combine).
+func merged_size(data: DataRegistry, other: Fleet) -> int:
+	var n := ships.size()
+	for s in other.ships:
+		var stacks := false
+		if not is_civilian_unit(data, s["unit"]):
+			for e in ships:
+				stacks = stacks or e["unit"] == s["unit"]
+		if not stacks:
+			n += 1
+	return n
+
+
+## Ships in a fleet entry: a stack of `count` ships of one class (1 when not stacked).
+static func count_of(ship: Dictionary) -> int:
+	return maxi(int(ship.get("count", 1)), 1)
+
+
+## Hull of a whole entry: its top ship's (ship["hull"]) plus every whole ship behind it.
+static func entry_hull(data: DataRegistry, ship: Dictionary) -> float:
+	var max_hull := float(data.units[ship["unit"]].get("stats", {}).get("max_hull", 1))
+	return float(ship["hull"]) + float(count_of(ship) - 1) * max_hull
+
+
+## Every ship in the fleet (stacks counted ship by ship).
+func ship_total() -> int:
+	var n := 0
+	for ship in ships:
+		n += count_of(ship)
+	return n
+
+
 ## Rough combat power for AI decisions: effective hit points of the warships.
 func strength(data: DataRegistry) -> float:
 	var total := 0.0
@@ -90,7 +150,7 @@ func strength(data: DataRegistry) -> float:
 		if is_civilian_unit(data, ship["unit"]):
 			continue
 		var stats: Dictionary = data.units[ship["unit"]].get("stats", {})
-		total += float(ship["hull"]) + float(stats.get("max_shields", 0)) * 0.5
+		total += entry_hull(data, ship) + float(stats.get("max_shields", 0)) * 0.5 * count_of(ship)
 	return total
 
 
@@ -98,8 +158,8 @@ func hull_ratio(data: DataRegistry) -> float:
 	var hull := 0.0
 	var max_hull := 0.0
 	for ship in ships:
-		hull += float(ship["hull"])
-		max_hull += float(data.units[ship["unit"]].get("stats", {}).get("max_hull", 1))
+		hull += entry_hull(data, ship)
+		max_hull += float(data.units[ship["unit"]].get("stats", {}).get("max_hull", 1)) * count_of(ship)
 	return hull / max_hull if max_hull > 0.0 else 0.0
 
 

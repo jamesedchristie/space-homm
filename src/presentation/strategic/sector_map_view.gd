@@ -135,7 +135,7 @@ func _draw_map() -> void:
 		var at := a.lerp(b, t)
 		_canvas.draw_circle(at, 6.0, color)
 		var label := "%s · %d ship%s · arrives T%d" % [f.name if f.owner == _player else _engine.state.faction(f.owner)["name"],
-				f.ships.size(), "" if f.ships.size() == 1 else "s", int(f.transit["arrive"])]
+				f.ship_total(), "" if f.ship_total() == 1 else "s", int(f.transit["arrive"])]
 		_canvas.draw_string_outline(font, at + Vector2(10, -8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.9))
 		_canvas.draw_string(font, at + Vector2(10, -8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color.lightened(0.3))
 	# The systems.

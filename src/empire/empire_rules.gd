@@ -498,7 +498,7 @@ static func fleet_upkeep(engine: GalaxyEngine, faction_id: String) -> int:
 	var n := 0
 	for f in engine.state.fleets_of(faction_id):
 		for ship in f.ships:
-			n += ship_upkeep(engine, ship["unit"])
+			n += ship_upkeep(engine, ship["unit"]) * Fleet.count_of(ship)
 	for p: Planet in engine.state.planets.values():
 		for c in p.civilians:  # workers deployed in a system still cost upkeep
 			if c["owner"] == faction_id:
@@ -678,7 +678,7 @@ static func score(engine: GalaxyEngine, faction_id: String) -> int:
 	s += megaprojects_of(engine, faction_id).size() * int(engine.data.economy.get("megaproject_score", 150))
 	for f in engine.state.fleets_of(faction_id):
 		for ship in f.ships:
-			s += int(ship["hull"]) / 10
+			s += int(Fleet.entry_hull(engine.data, ship)) / 10
 	for h in engine.state.heroes_of(faction_id):
 		if h.status != Hero.DEAD and h.status != Hero.CAPTURED:
 			s += h.level * 10

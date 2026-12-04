@@ -41,7 +41,7 @@ func refresh_unit(_u: BattleUnit, _visible: bool) -> void:
 	pass
 
 
-func set_unit_values(_unit_id: String, _hull: int, _shields: int) -> void:
+func set_unit_values(_unit_id: String, _hull: int, _shields: int, _count: int = -1) -> void:
 	pass
 
 

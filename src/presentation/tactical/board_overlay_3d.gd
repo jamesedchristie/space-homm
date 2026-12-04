@@ -48,6 +48,14 @@ func _draw() -> void:
 		var w := 46.0
 		_bar(p + Vector2(-w / 2.0, 0), w, float(view.shields) / view.max_shields, Palette.SHIELDS)
 		_bar(p + Vector2(-w / 2.0, 6), w, float(view.hull) / view.max_hull, Palette.HULL)
+		if view.count > 1:
+			# The stack's size, Heroes-style, beside the bars.
+			var tag := "×%d" % view.count
+			var tw := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 10.0
+			var r := Rect2(p + Vector2(w / 2.0 + 4, -3), Vector2(tw, 17))
+			draw_rect(r, Color(0.02, 0.04, 0.08, 0.9))
+			draw_rect(r, view.team_color, false, 1.5)
+			draw_string(font, r.position + Vector2(5, 13), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 		var name_color := Palette.ACTIVE if view.is_active else Palette.TEXT
 		draw_string_outline(font, p + Vector2(-70, -6), view.display_name, HORIZONTAL_ALIGNMENT_CENTER, 140, 12, 4, Color(0, 0, 0, 0.85))
 		draw_string(font, p + Vector2(-70, -6), view.display_name, HORIZONTAL_ALIGNMENT_CENTER, 140, 12, name_color)

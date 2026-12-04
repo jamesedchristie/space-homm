@@ -148,7 +148,7 @@ static func composition(data: DataRegistry, ships: Array) -> Dictionary:
 		if def.is_empty():
 			continue
 		var stats: Dictionary = def.get("stats", {})
-		var hp := float(ship.get("hull", stats.get("max_hull", 0))) + float(stats.get("max_shields", 0)) * 0.5
+		var hp := (float(ship.get("hull", stats.get("max_hull", 0))) + float(stats.get("max_shields", 0)) * 0.5) * Fleet.count_of(ship)
 		var cls := class_of(def)
 		out[cls] = float(out.get(cls, 0.0)) + hp
 	return out
@@ -164,7 +164,7 @@ static func matchup(data: DataRegistry, mine: Array, theirs: Array) -> float:
 		if def.is_empty() or class_of(def) == "civilian":
 			continue
 		var stats: Dictionary = def.get("stats", {})
-		var hp := float(ship.get("hull", stats.get("max_hull", 0))) + float(stats.get("max_shields", 0)) * 0.5
+		var hp := (float(ship.get("hull", stats.get("max_hull", 0))) + float(stats.get("max_shields", 0)) * 0.5) * Fleet.count_of(ship)
 		their_by_def.append([def, hp])
 		their_total += hp
 	if their_total <= 0.0:
@@ -176,7 +176,7 @@ static func matchup(data: DataRegistry, mine: Array, theirs: Array) -> float:
 		if def.is_empty() or class_of(def) == "civilian":
 			continue
 		var stats: Dictionary = def.get("stats", {})
-		var hp := float(ship.get("hull", stats.get("max_hull", 0))) + float(stats.get("max_shields", 0)) * 0.5
+		var hp := (float(ship.get("hull", stats.get("max_hull", 0))) + float(stats.get("max_shields", 0)) * 0.5) * Fleet.count_of(ship)
 		var m := 0.0
 		for entry: Array in their_by_def:
 			m += multiplier(data, def, entry[0]) * float(entry[1]) / their_total
@@ -247,7 +247,8 @@ static func duel_scenario(data: DataRegistry, west: Array, east: Array, map_id: 
 		var ships: Array = sides[t][1]
 		for i in mini(ships.size(), slots.size()):
 			var ship: Dictionary = ships[i]
-			units.append({"unit": ship["unit"], "at": slots[i], "hull": ship.get("hull", data.units[ship["unit"]]["stats"]["max_hull"])})
+			units.append({"unit": ship["unit"], "at": slots[i], "hull": ship.get("hull", data.units[ship["unit"]]["stats"]["max_hull"]),
+					"count": Fleet.count_of(ship)})
 		teams.append({"team": t, "name": "Team %d" % t, "controller": "ai", "units": units})
 	return {"id": "duel", "map": map_id, "max_rounds": max_rounds, "teams": teams}
 

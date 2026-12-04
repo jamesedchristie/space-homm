@@ -402,11 +402,17 @@ func validate(cmd: GalaxyCommand) -> String:
 			return "Not your fleet"
 		if cmd.ship_uids.is_empty():
 			return "Pick ships to detach"
-		if cmd.ship_uids.size() >= fleet.ships.size():
-			return "At least one ship must stay"
+		var partial := false
 		for uid in cmd.ship_uids:
-			if fleet.ships.filter(func(s: Dictionary) -> bool: return s["uid"] == uid).is_empty():
+			var entry: Array = fleet.ships.filter(func(s: Dictionary) -> bool: return s["uid"] == uid)
+			if entry.is_empty():
 				return "That ship isn't in this fleet"
+			var n := int(cmd.counts.get(uid, Fleet.count_of(entry[0])))
+			if n < 1 or n > Fleet.count_of(entry[0]):
+				return "Not that many ships in the stack"
+			partial = partial or n < Fleet.count_of(entry[0])
+		if cmd.ship_uids.size() >= fleet.ships.size() and not partial:
+			return "At least one ship must stay"
 		if cmd.to not in split_targets(fleet.id):
 			return "Detached ships need a free neighbouring system they can reach this turn"
 	elif cmd is MarketCommand:
@@ -604,7 +610,7 @@ func can_see_fleet(faction_id: String, fleet: Fleet, visible: Dictionary = {}) -
 ## every ship, and at most one commander between them.
 func can_merge(fleet: Fleet, other: Fleet) -> bool:
 	return fleet != other and fleet.owner == other.owner \
-			and fleet.ships.size() + other.ships.size() <= EmpireRules.MAX_FLEET_SIZE \
+			and other.merged_size(data, fleet) <= EmpireRules.MAX_FLEET_SIZE \
 			and (fleet.hero_id.is_empty() or other.hero_id.is_empty())
 
 
@@ -827,7 +833,7 @@ func _battle_side(fleet: Fleet, faction_id: String, slots: Array, planet: Planet
 			if units.size() >= slots.size():
 				break
 			units.append({"unit": ship["unit"], "name": ship["name"], "at": slots[units.size()],
-					"hull": ship["hull"], "ref": ship["uid"], "statuses": statuses})
+					"hull": ship["hull"], "count": Fleet.count_of(ship), "ref": ship["uid"], "statuses": statuses})
 	var names := PackedStringArray()
 	if fleet != null:
 		names.append(fleet.name if commander == null else "%s (%s)" % [fleet.name, commander.name])
@@ -878,7 +884,10 @@ func resolve_pending_battle(battle: BattleEngine) -> Array[Dictionary]:
 			if u == null:
 				survivors.append(ship)  # held in reserve, didn't fight
 			elif u.alive:
+				if u.count < Fleet.count_of(ship):
+					lost.append("%d %s" % [Fleet.count_of(ship) - u.count, ship["name"]])
 				ship["hull"] = u.hull
+				ship["count"] = u.count
 				survivors.append(ship)
 			else:
 				lost.append(ship["name"])
@@ -1299,7 +1308,8 @@ func _destroy_fleet(fleet: Fleet, by_faction: String) -> void:
 
 ## `fleet` joins `into` (which keeps its name and position) and disappears.
 func _merge(fleet: Fleet, into: Fleet) -> void:
-	into.ships.append_array(fleet.ships)
+	for ship in fleet.ships:
+		into.add_ship(data, ship)
 	into.moves_left = mini(into.moves_left, fleet.moves_left)
 	if into.hero_id.is_empty() and not fleet.hero_id.is_empty():
 		into.hero_id = fleet.hero_id
@@ -1417,9 +1427,17 @@ func _do_split(cmd: SplitFleetCommand) -> void:
 	var names: Array[String] = []
 	for ship in fleet.ships.duplicate():
 		if ship["uid"] in cmd.ship_uids:
-			fleet.ships.erase(ship)
-			detached.ships.append(ship)
-			names.append(ship["name"])
+			var n := int(cmd.counts.get(ship["uid"], Fleet.count_of(ship)))
+			if n < Fleet.count_of(ship):
+				# Part of a stack: whole ships leave, the damaged top one stays behind.
+				ship["count"] = Fleet.count_of(ship) - n
+				detached.ships.append({"uid": state.make_uid("ship"), "unit": ship["unit"], "name": ship["name"],
+						"hull": int(data.units[ship["unit"]]["stats"]["max_hull"]), "count": n})
+				names.append("%d %s" % [n, ship["name"]])
+			else:
+				fleet.ships.erase(ship)
+				detached.ships.append(ship)
+				names.append(ship["name"])
 	state.fleets[detached.id] = detached
 	emit({"type": GalaxyEvents.FLEET_SPLIT, "fleet": fleet.id, "new_fleet": detached.id, "ships": names})
 	emit({"type": GalaxyEvents.FLEET_MOVED, "fleet": detached.id, "path": [fleet.cell, cmd.to] as Array[Vector2i],
@@ -1863,7 +1881,7 @@ func _launch_ship(planet: Planet, unit_id: String) -> bool:
 				"uid": ship["uid"], "deployed": true})
 		return true
 	var fleet := state.fleet_at(planet.cell)
-	if fleet != null and (fleet.owner != planet.owner or fleet.ships.size() >= EmpireRules.MAX_FLEET_SIZE):
+	if fleet != null and (fleet.owner != planet.owner or not fleet.can_take(data, unit_id)):
 		return false
 	var unit_def: Dictionary = data.units[unit_id]
 	if fleet == null:
@@ -1881,7 +1899,7 @@ func _launch_ship(planet: Planet, unit_id: String) -> bool:
 	var ship := {"uid": state.make_uid("ship"), "unit": unit_id,
 			"name": "%s %d" % [ship_label, state.next_uid],
 			"hull": int(unit_def["stats"]["max_hull"])}
-	fleet.ships.append(ship)
+	fleet.add_ship(data, ship)  # joins the stack of its class in orbit, if there is one
 	emit({"type": GalaxyEvents.SHIP_COMPLETED, "planet": planet.id, "unit": unit_id, "fleet": fleet.id,
 			"ship": ship["name"]})
 	return true

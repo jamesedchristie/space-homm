@@ -30,6 +30,7 @@ var is_active := false
 
 var _hull := 1
 var _max_hull := 1
+var _count := 1
 var _shields := 0
 var _max_shields := 1
 var _status_text := ""
@@ -76,6 +77,7 @@ func _process(delta: float) -> void:
 
 
 func refresh(unit: BattleUnit) -> void:
+	_count = unit.count
 	_hull = unit.hull
 	_max_hull = maxi(1, unit.max_hull())
 	_shields = unit.shields
@@ -90,9 +92,11 @@ func refresh(unit: BattleUnit) -> void:
 	queue_redraw()
 
 
-func set_values(hull: int, shields: int) -> void:
+func set_values(hull: int, shields: int, count: int = -1) -> void:
 	_hull = hull
 	_shields = shields
+	if count >= 0:
+		_count = count
 	queue_redraw()
 
 
@@ -192,9 +196,9 @@ func _draw() -> void:
 	_draw_bar(Vector2(-bar_w / 2.0, y + 5.0), bar_w, float(_hull) / _max_hull, Palette.HULL)
 
 	var font := ThemeDB.fallback_font
-	if _squadron > 1:
-		# Squadron badge: craft still flying (they drop out with the hull, as in a Heroes stack).
-		var count := maxi(1, Squadron.craft_count(_squadron, _hull, _max_hull))
+	if _squadron > 1 or _count > 1:
+		# Stack badge: ships in the stack (a single squadron: craft still flying).
+		var count := _count if _count > 1 else maxi(1, Squadron.craft_count(_squadron, _hull, _max_hull))
 		var badge := Vector2(radius * 0.8, -radius * 0.8)
 		draw_circle(badge, 8.0, Color(0, 0, 0, 0.75))
 		draw_arc(badge, 8.0, 0, TAU, 20, team_color.lightened(0.2), 1.5, true)

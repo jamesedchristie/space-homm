@@ -87,14 +87,16 @@ func show_unit(unit: BattleUnit, data: DataRegistry) -> void:
 	var stat_names: Dictionary = def.get("stat_names", {})
 	_hull_title.text = stat_names.get("hull", "Hull")
 	_shield_title.text = stat_names.get("shields", "Shields")
-	_name_label.text = "%s  ·  %s" % [unit.name, def.get("description", def.get("name", unit.def_id)) if "hero" in unit.tags else def.get("name", unit.def_id)]
+	_name_label.text = "%s%s  ·  %s" % [("%d× " % unit.count) if unit.count > 1 else "", unit.name,
+			def.get("description", def.get("name", unit.def_id)) if "hero" in unit.tags else def.get("name", unit.def_id)]
 	_name_label.add_theme_color_override("font_color", Palette.team_color(unit.team))
 	_shield_bar.max_value = unit.max_shields()
 	_shield_bar.value = unit.shields
 	_shield_value.text = "%d / %d" % [unit.shields, unit.max_shields()]
 	_hull_bar.max_value = unit.max_hull()
 	_hull_bar.value = unit.hull
-	_hull_value.text = "%d / %d" % [unit.hull, unit.max_hull()]
+	_hull_value.text = "%d / %d" % [unit.hull, unit.max_hull()] if unit.count <= 1 \
+			else "%d / %d  (×%d ships, %d total)" % [unit.hull, unit.max_hull(), unit.count, unit.total_hull()]
 	_stats_label.text = "AP %d / %d    Armor %d    Initiative %d" % [
 			unit.ap, unit.stat_i("max_ap"), unit.stat_i("armor"), unit.stat_i("initiative")]
 	var profile := RoleRules.profile(data, def)

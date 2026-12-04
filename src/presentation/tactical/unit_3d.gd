@@ -22,6 +22,8 @@ var team_color := Color.WHITE
 var is_active := false
 var hull := 1
 var max_hull := 1
+## Ships in the stack (BattleUnit.count): a stack of several flies its full formation with a ×N badge.
+var count := 1
 var shields := 0
 var max_shields := 1
 var status_text := ""
@@ -165,7 +167,7 @@ func setup(u: BattleUnit, data: DataRegistry, color: Color, style: String = "", 
 	add_child(_active_ring)
 	refresh(u)
 	# Start at full show for the current hull, without losses being animated.
-	craft_shown = Squadron.craft_count(squadron, hull, max_hull) if hull > 0 else squadron
+	craft_shown = squadron if count > 1 else (Squadron.craft_count(squadron, hull, max_hull) if hull > 0 else squadron)
 	for i in squadron:
 		_lost[i] = i >= craft_shown
 		_holders[i].visible = not _lost[i]
@@ -195,6 +197,7 @@ func add_deck_light() -> void:
 
 
 func refresh(u: BattleUnit) -> void:
+	count = u.count
 	hull = u.hull
 	max_hull = maxi(1, u.max_hull())
 	shields = u.shields
@@ -216,7 +219,7 @@ func sync_craft() -> Array[Vector3]:
 	var lost: Array[Vector3] = []
 	if squadron <= 1:
 		return lost
-	var target := maxi(1, Squadron.craft_count(squadron, hull, max_hull))
+	var target := squadron if count > 1 else maxi(1, Squadron.craft_count(squadron, hull, max_hull))
 	for i in range(squadron - 1, -1, -1):
 		var should_fly := i < target
 		if should_fly and _lost[i]:

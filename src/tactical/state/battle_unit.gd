@@ -23,8 +23,13 @@ var tags: PackedStringArray = []
 var base_stats: Dictionary = {}
 var abilities: PackedStringArray = []
 
+## Hull of the top ship of the stack (the one taking fire); the others are whole.
 var hull: int
+## The stack's shield pool (max_shields() covers every ship in it).
 var shields: int
+## Ships in this stack (Heroes-style): it acts once and hits `count` times as hard; damage that
+## runs past the top ship's hull destroys whole ships. 1 for single ships, squads and stations.
+var count := 1
 var ap: int
 var alive := true
 
@@ -87,7 +92,29 @@ func max_hull() -> int:
 
 
 func max_shields() -> int:
-	return stat_i("max_shields")
+	return stat_i("max_shields") * count
+
+
+## Hull of the whole stack: the top ship's plus every whole ship behind it.
+func total_hull() -> int:
+	return hull + (count - 1) * max_hull()
+
+
+## Applies hull damage to the stack: the top ship first, then ship after ship. Returns ships lost.
+func take_hull_damage(amount: int) -> int:
+	var lost := 0
+	var left := amount
+	while left > 0 and count > 0:
+		if left >= hull:
+			left -= hull
+			count -= 1
+			lost += 1
+			hull = max_hull() if count > 0 else 0
+		else:
+			hull -= left
+			left = 0
+	shields = mini(shields, max_shields())
+	return lost
 
 
 func has_flag(flag: String) -> bool:

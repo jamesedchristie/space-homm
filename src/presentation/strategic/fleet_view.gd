@@ -30,7 +30,7 @@ func setup(fleet: Fleet, team: int, data: DataRegistry, owned_by_player: bool) -
 ## max_moves_override: moves per turn including tech bonuses (-1 = base speed).
 func refresh(fleet: Fleet, data: DataRegistry, max_moves_override: int = -1) -> void:
 	display_name = fleet.name
-	ship_count = fleet.ships.size()
+	ship_count = fleet.ship_total()
 	_lead_texture = _lead_sprite(fleet, data)
 	moves_left = fleet.moves_left
 	max_moves = max_moves_override if max_moves_override >= 0 else fleet.speed(data)

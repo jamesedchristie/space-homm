@@ -95,8 +95,8 @@ func refresh_unit(u: BattleUnit, is_visible: bool) -> void:
 	views[u.id].visible = is_visible
 
 
-func set_unit_values(unit_id: String, hull: int, shields: int) -> void:
-	views[unit_id].set_values(hull, shields)
+func set_unit_values(unit_id: String, hull: int, shields: int, count: int = -1) -> void:
+	views[unit_id].set_values(hull, shields, count)
 
 
 func set_unit_visible(unit_id: String, is_visible: bool) -> void:

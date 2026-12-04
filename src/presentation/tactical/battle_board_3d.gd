@@ -273,9 +273,11 @@ func refresh_unit(u: BattleUnit, is_visible: bool) -> void:
 	_sync_craft(views[u.id])
 
 
-func set_unit_values(unit_id: String, hull: int, shields: int) -> void:
+func set_unit_values(unit_id: String, hull: int, shields: int, count: int = -1) -> void:
 	views[unit_id].hull = hull
 	views[unit_id].shields = shields
+	if count >= 0:
+		views[unit_id].count = count
 	_sync_craft(views[unit_id])
 
 

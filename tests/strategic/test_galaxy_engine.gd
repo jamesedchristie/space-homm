@@ -197,9 +197,15 @@ func test_moving_onto_own_fleet_merges() -> void:
 func test_merge_limits() -> void:
 	var e := Fixtures.galaxy([["a", "test_dummy", 1, 2], ["a", "test_dummy", 2, 2], ["b", "test_dummy", 9, 0]])
 	var fleets := e.state.fleets_of("a")
+	# Six stacks of another class: no room for a new stack (ships of the same class would just stack).
+	fleets[1].ships[0]["unit"] = "test_fast_dummy"
 	for i in EmpireRules.MAX_FLEET_SIZE - 1:
-		fleets[1].ships.append(fleets[1].ships[0].duplicate())
+		var other := fleets[1].ships[0].duplicate()
+		other["unit"] = ["test_fast_dummy", "frigate", "interceptor", "corvette", "destroyer"][i]
+		fleets[1].ships.append(other)
 	assert_false(e.reachable_for(fleets[0].id).has(fleets[1].cell), "no room: the fleet blocks instead")
+	fleets[1].ships[5]["unit"] = "test_dummy"
+	assert_true(e.can_merge(fleets[0], fleets[1]), "but a stack of its class takes it")
 	fleets[1].ships.resize(1)
 	fleets[0].hero_id = "x"
 	fleets[1].hero_id = "y"

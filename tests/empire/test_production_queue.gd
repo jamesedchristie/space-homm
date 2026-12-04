@@ -37,7 +37,7 @@ func _corvettes(e: GalaxyEngine) -> int:
 	for f: Fleet in e.state.fleets_of("patrol"):
 		for s in f.ships:
 			if s["unit"] == "corvette":
-				n += 1
+				n += Fleet.count_of(s)
 	return n
 
 

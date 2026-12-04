@@ -253,7 +253,7 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 
 	# Muster: wait for the ship under construction here.
 	var here := s.planet_at(fleet.cell)
-	if target == null and here != null and here.owner == fleet.owner and fleet.ships.size() < MUSTER_SIZE \
+	if target == null and here != null and here.owner == fleet.owner and fleet.ship_total() < MUSTER_SIZE \
 			and here.queue.get("kind", "") == "unit":
 		return fleet.cell
 
@@ -268,15 +268,15 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 	# 2b. Regroup: a small fleet with nothing to attack joins a friendly fleet
 	# it can reach this turn (bigger fleets win more battles).
 	# (Barbarians don't: they raid in small packs.)
-	var scouting: bool = s.faction(fleet.owner).get("role", "major") == "major" and fleet.ships.size() <= SCOUT_SIZE \
+	var scouting: bool = s.faction(fleet.owner).get("role", "major") == "major" and fleet.ship_total() <= SCOUT_SIZE \
 			and fleet.hero_id.is_empty() and _unexplored_target(engine, fleet, vis, my_strength, attack_ratio) != null
-	if target == null and fleet.ships.size() < MUSTER_SIZE and fleet.hero_id.is_empty() and not scouting \
+	if target == null and fleet.ship_total() < MUSTER_SIZE and fleet.hero_id.is_empty() and not scouting \
 			and s.faction(fleet.owner).get("role", "major") != "barbarian":
 		var reach := engine.reachable_for(fleet.id)
 		var best_join: Fleet = null
 		for other: Fleet in s.fleets_of(fleet.owner):
 			if other != fleet and reach.has(other.cell) and engine.can_merge(fleet, other) and not other.has_workers(data) \
-					and (best_join == null or other.ships.size() > best_join.ships.size()):
+					and (best_join == null or other.ship_total() > best_join.ship_total()):
 				best_join = other
 		if best_join != null:
 			return best_join.cell
@@ -368,7 +368,7 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 	# campaign any idle warfleet surveys: the bodies' traits only show once a ship has been close.
 	if target == null and role == "major" and engine.is_system_scale() and not fleet.has_workers(data):
 		target = _unsurveyed_target(engine, fleet, vis, my_strength, attack_ratio)
-	if target == null and role == "major" and (fleet.ships.size() <= SCOUT_SIZE and fleet.hero_id.is_empty() \
+	if target == null and role == "major" and (fleet.ship_total() <= SCOUT_SIZE and fleet.hero_id.is_empty() \
 			or engine.is_system_scale()):
 		target = _unexplored_target(engine, fleet, vis, my_strength, attack_ratio)
 	if target == null:
@@ -887,7 +887,7 @@ static func strategic_need(engine: GalaxyEngine, faction_id: String) -> Dictiona
 static func _ship_count(engine: GalaxyEngine, faction_id: String) -> int:
 	var n := 0
 	for f in engine.state.fleets_of(faction_id):
-		n += f.ships.size()
+		n += f.ship_total()
 	return n
 
 

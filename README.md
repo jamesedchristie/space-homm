@@ -164,6 +164,13 @@ queue doesn't tie up your treasury; one that can't be paid yet waits (the queue 
 be moved up, set to repeat or removed; the current build can be cancelled (all of it back before any work
 went in, half after).
 
+**Stacks.** Warships of the same class in a fleet form one **stack** (Heroes-style): eight Interceptors are
+one entry, "8× Interceptor", taking one slot of a fleet's six and one turn in battle. A stack hits with the
+combined weight of its ships, its shields are pooled, and damage chews through the hull of the top ship
+first, then the next; the attack preview says how many ships a shot would destroy, and the battle board
+shows a ×N badge on each stack. Detaching from a stack can split it (half, or one ship at a time).
+Civilian ships never stack.
+
 **Selecting and merging.** Clicking another of your fleets selects it; **Shift-click** a fleet within
 reach to merge into it. The right-hand card shows the selection at a glance: moves and sensors, the
 commander, one row per ship (class chip, hull bar) or per body (development, deposits); details are in

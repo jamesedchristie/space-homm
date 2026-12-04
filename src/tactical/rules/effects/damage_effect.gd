@@ -35,4 +35,6 @@ func _scale(raw: float, source: BattleUnit, target: BattleUnit, engine: BattleEn
 		cover *= CoverRules.evaluate(engine.state, from, target.cell)["multiplier"]
 	# Ship class counters (strike > capital > escort > strike), x1.0 for units without a class.
 	var role := RoleRules.unit_multiplier(engine.data, source, target)
-	return raw * dealt * target.get_stat("damage_taken") * cover * role * engine.damage_scale
+	# A stack fires every ship it has (Heroes-style).
+	var ships := float(maxi(source.count, 1)) if source != null else 1.0  # a stack shot down mid-attack still fires the volley it launched
+	return raw * ships * dealt * target.get_stat("damage_taken") * cover * role * engine.damage_scale

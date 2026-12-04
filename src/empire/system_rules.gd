@@ -117,7 +117,7 @@ static func command_error(engine: GalaxyEngine, cmd: CivilianCommand) -> String:
 			if not entry["ship"]["job"].is_empty():
 				return "That ship is working"
 			var fleet := engine.state.fleet_at(planet.cell)
-			if fleet != null and (fleet.owner != cmd.faction_id or fleet.ships.size() >= EmpireRules.MAX_FLEET_SIZE):
+			if fleet != null and (fleet.owner != cmd.faction_id or not fleet.can_take(engine.data, entry["ship"]["unit"])):
 				return "No room in orbit"
 		CivilianCommand.CANCEL:
 			if not entry["deployed"] or entry["ship"]["job"].is_empty():
