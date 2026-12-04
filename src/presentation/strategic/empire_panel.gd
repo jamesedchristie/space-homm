@@ -13,8 +13,10 @@ signal system_requested(planet_id: String)
 signal tech_tree_requested
 ## "Contact" on a faction in the Diplomacy tab: open the leader's screen.
 signal contact_requested(faction_id: String)
+## A colony's governor was switched from the economy overview.
+signal governor_toggled(planet_id: String, on: bool)
 
-const TABS := ["Systems", "Research", "Diplomacy", "Victory"]
+const TABS := ["Economy", "Research", "Diplomacy", "Victory"]
 
 var _tabs: TabContainer
 var _lists: Array[VBoxContainer] = []
@@ -90,36 +92,90 @@ func _build_colonies(engine: GalaxyEngine, faction_id: String, interactive: bool
 	for mp_id in EmpireRules.megaprojects_of(engine, faction_id):
 		list.add_child(_text(UiKit.color_tag("Wonder: %s. %s" % [engine.data.megaprojects[mp_id]["name"],
 				engine.data.megaprojects[mp_id].get("description", "")], Palette.ACTIVE)))
-	for planet in engine.state.planets_of(faction_id):
-		var card := UiKit.panel(Color(0.08, 0.1, 0.16, 0.95))
-		var box := VBoxContainer.new()
-		card.add_child(box)
-		var developed := planet.bodies.filter(func(b: Dictionary) -> bool: return not b["buildings"].is_empty()).size()
-		var names := PackedStringArray()
-		for b in planet.buildings:
-			names.append(data.buildings[b]["name"])
-		var row := HBoxContainer.new()
-		box.add_child(row)
-		var pops := PackedStringArray()
-		for b in planet.colonies():
-			var grow := EmpireRules.turns_to_grow(engine, b, faction_id)
-			pops.append("%s %d/%d%s" % [b["name"], EmpireRules.pop(b), EmpireRules.pop_cap(engine, b, faction_id),
-					(" (+1 in %dt)" % grow) if grow > 0 else ""])
-		var info := _text("[b]%s[/b]   ·   %d/%d bodies developed   ·   %s\n%s%s" % [planet.name,
-				developed, planet.bodies.size(), _resource_text(engine, EmpireRules.planet_yields(engine, planet), true),
-				", ".join(names) if not names.is_empty() else UiKit.color_tag("Nothing built yet", Palette.TEXT_DIM),
-				("\n" + UiKit.color_tag("Population: " + ", ".join(pops), Palette.GOOD)) if not pops.is_empty() else ""])
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		var pid := planet.id
-		row.add_child(UiKit.button("Open", func() -> void: system_requested.emit(pid)))
-		if not planet.queue.is_empty():
-			var q := planet.queue
-			var item_name := SystemView._queue_name(data, planet)
-			box.add_child(_text(UiKit.color_tag("Building %s: %d/%d turns" % [item_name, q["progress"], q["turns"]], Palette.ACTIVE)))
-		else:
-			box.add_child(_text(UiKit.color_tag("Idle", Palette.TEXT_DIM)))
-		list.add_child(card)
+	# Colonies: one row each with what matters for running the economy.
+	var colonies := engine.state.planets_of(faction_id).filter(func(p: Planet) -> bool: return p.has_colony())
+	var others := engine.state.planets_of(faction_id).filter(func(p: Planet) -> bool: return not p.has_colony())
+	list.add_child(UiKit.label("COLONIES  (%d)" % colonies.size(), 12, Palette.TEXT_DIM))
+	for planet: Planet in colonies:
+		list.add_child(_colony_row(engine, planet, faction_id, interactive))
+	if not others.is_empty():
+		list.add_child(UiKit.label("DEVELOPMENTS AND OUTPOSTS  (%d)" % others.size(), 12, Palette.TEXT_DIM))
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 6)
+		flow.add_theme_constant_override("v_separation", 6)
+		for planet: Planet in others:
+			var names := PackedStringArray()
+			for b in planet.buildings:
+				names.append(data.buildings[b]["name"])
+			var y := EmpireRules.planet_yields(engine, planet)
+			var parts := PackedStringArray()
+			for k: String in y:
+				if int(y[k]) != 0 and data.resources.has(k):
+					parts.append("%+d %s" % [int(y[k]), DepositRules.resource_name(data, k).to_lower()])
+			var pid := planet.id
+			var chip := UiKit.button("%s: %s  %s" % [planet.name, ", ".join(names) if not names.is_empty() else "outpost", " ".join(parts)],
+					func() -> void: system_requested.emit(pid))
+			chip.add_theme_font_size_override("font_size", 12)
+			flow.add_child(chip)
+		list.add_child(flow)
+
+
+## A colony's row: name, population and growth, yields, the build in progress and the queue, governor.
+func _colony_row(engine: GalaxyEngine, planet: Planet, faction_id: String, interactive: bool) -> Control:
+	var data := engine.data
+	var card := UiKit.panel(Color(0.07, 0.1, 0.16, 0.95), Color(Palette.PANEL_BORDER, 0.5))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	card.add_child(row)
+	var name := UiKit.label(planet.name, 16, Palette.TEXT)
+	name.custom_minimum_size = Vector2(130, 0)
+	name.clip_text = true
+	row.add_child(name)
+	var pills := HFlowContainer.new()
+	pills.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pills.add_theme_constant_override("h_separation", 4)
+	for b in planet.colonies():
+		var grow := EmpireRules.turns_to_grow(engine, b, faction_id)
+		pills.add_child(UiKit.pill("Pop %d/%d%s" % [EmpireRules.pop(b), EmpireRules.pop_cap(engine, b, faction_id),
+				("  +1 in %dt" % grow) if grow > 0 else ""], Palette.GOOD))
+	var y := EmpireRules.planet_yields(engine, planet)
+	for k: String in y:
+		if int(y[k]) != 0 and data.resources.has(k):
+			pills.add_child(UiKit.pill("%+d %s" % [int(y[k]), DepositRules.resource_name(data, k).to_lower()], Color(data.resources[k]["color"])))
+	row.add_child(pills)
+	# Now building: name, progress and what's queued after it.
+	var building := VBoxContainer.new()
+	building.custom_minimum_size = Vector2(190, 0)
+	row.add_child(building)
+	if not planet.queue.is_empty():
+		var q := planet.queue
+		building.add_child(UiKit.label(SystemView._queue_name(data, planet), 13, Palette.ACTIVE))
+		var bar := SelectionCard._Bar.new()
+		bar.frac = float(q["progress"]) / maxf(float(q["turns"]), 1.0)
+		bar.color = Palette.ACTIVE
+		bar.custom_minimum_size = Vector2(160, 8)
+		building.add_child(bar)
+		var more := planet.backlog.size()
+		building.add_child(UiKit.label("%d/%d turns%s" % [q["progress"], q["turns"], ("  ·  %d more queued" % more) if more > 0 else ""], 11, Palette.TEXT_DIM))
+	elif not planet.backlog.is_empty():
+		building.add_child(UiKit.label("Waiting for resources", 13, Palette.ACTIVE))
+	elif planet.auto_build:
+		building.add_child(UiKit.label("Governor choosing", 13, Palette.SHIELDS))
+	else:
+		building.add_child(UiKit.label("Building nothing", 13, Palette.BAD))
+	var gov := CheckButton.new()
+	gov.text = "Gov"
+	gov.tooltip_text = "Governor: the colony picks its next build when the queue runs dry."
+	gov.button_pressed = planet.auto_build
+	gov.disabled = not interactive
+	gov.focus_mode = Control.FOCUS_NONE
+	gov.toggled.connect(func(on: bool) -> void:
+		planet.auto_build = on
+		governor_toggled.emit(planet.id, on))
+	row.add_child(gov)
+	var pid := planet.id
+	row.add_child(UiKit.button("Open", func() -> void: system_requested.emit(pid)))
+	return card
 
 
 # --- Research -----------------------------------------------------------------

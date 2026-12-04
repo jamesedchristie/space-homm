@@ -112,6 +112,7 @@ func _ready() -> void:
 	hud.empire_pressed.connect(_toggle_empire)
 	hud.empire.command_requested.connect(_on_empire_command)
 	hud.empire.closed.connect(_refresh)
+	hud.empire.governor_toggled.connect(func(_id: String, _on: bool) -> void: _state_version += 1)
 	hud.roster.command_requested.connect(_on_roster_command)
 	hud.roster.closed.connect(_refresh)
 	hud.system_view.command_requested.connect(_on_system_command)

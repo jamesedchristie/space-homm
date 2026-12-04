@@ -468,6 +468,7 @@ the main menu returns. Press **F3** anywhere for a frame-rate readout.
 
 ## Art and credits
 
+- UI font: **Exo 2** by Natanael Gama (SIL Open Font License 1.1, `assets/fonts/exo2/OFL.txt`).
 - Ships, lasers, meteors, effect sprites, the Kenvector fonts and sound effects:
   **Kenney** "Space Shooter Redux" (CC0, `assets/kenney_space_shooter/`, see its README/LICENSE).
 - Planets (2D and 3D), atmospheres, the fog of unexplored space and the space backdrop are
