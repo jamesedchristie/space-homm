@@ -6,6 +6,9 @@ extends RefCounted
 ## Set `theme = GameTheme.get_theme()` on a HUD root; children inherit it.
 
 const HEADER_FONT_PATH := "res://assets/kenney_space_shooter/fonts/kenvector_future.ttf"
+## Body text: Exo 2 (SIL Open Font License, assets/fonts/exo2/OFL.txt), a variable font: one file,
+## any weight.
+const BODY_FONT_PATH := "res://assets/fonts/exo2/Exo2-Variable.ttf"
 
 const ACCENT := Color("3fb8d8")
 const BUTTON_BG := Color(0.07, 0.11, 0.18, 0.95)
@@ -14,13 +17,18 @@ const BUTTON_PRESSED := Color(0.05, 0.25, 0.33, 1.0)
 
 static var _theme: Theme
 static var _header_font: Font
+static var _body_fonts: Dictionary = {}  # weight -> FontVariation
 
 
 static func get_theme() -> Theme:
 	if _theme != null:
 		return _theme
 	var t := Theme.new()
+	t.default_font = body_font(500)
 	t.default_font_size = 14
+	t.set_font("bold_font", "RichTextLabel", body_font(700))
+	t.set_font("normal_font", "RichTextLabel", body_font(500))
+	t.set_font("italics_font", "RichTextLabel", body_font(400))
 
 	for type in ["Button", "OptionButton"]:
 		t.set_stylebox("normal", type, _box(BUTTON_BG, Color(ACCENT, 0.45), 1, 0))
@@ -55,6 +63,20 @@ static func get_theme() -> Theme:
 	t.set_color("default_color", "RichTextLabel", Palette.TEXT)
 	_theme = t
 	return _theme
+
+
+## The body font at a weight (100-900).
+static func body_font(weight: int = 500) -> Font:
+	if _body_fonts.has(weight):
+		return _body_fonts[weight]
+	var base: Font = load(BODY_FONT_PATH)
+	if base == null:
+		return ThemeDB.fallback_font
+	var v := FontVariation.new()
+	v.base_font = base
+	v.variation_opentype = {"wght": weight}
+	_body_fonts[weight] = v
+	return v
 
 
 ## Bold sci-fi display font for titles.

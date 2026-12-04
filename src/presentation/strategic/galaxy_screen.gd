@@ -67,6 +67,8 @@ var campaign_override: Dictionary = {}
 var _automation := Automation.new()
 ## State changes seen (each played command), for caching per-refresh lookups.
 var _state_version := 0
+## Fleets told to sit out this turn (Z): fleet id -> turn.
+var _skipped: Dictionary = {}
 var _attention_key := ""
 var _attention_cache: Array = []
 var _auto_steps := 0
@@ -117,6 +119,24 @@ func _ready() -> void:
 		hud.system_view.close()
 		_start_send(uid))
 	hud.system_view.closed.connect(_refresh)
+	hud.system_view.end_turn_requested.connect(func() -> void:
+		if not _busy and _is_human_turn():
+			hud.system_view.close()
+			_on_end_turn_pressed())
+	hud.system_view.next_system_requested.connect(func() -> void:
+		# The next colony with nothing to build (after the one shown), else close.
+		var shown := hud.system_view.shown_planet()
+		var idle: Array = _attention_targets().filter(func(t: Variant) -> bool: return t is Planet)
+		var next: Planet = null
+		for i in idle.size():
+			if (idle[i] as Planet).id == shown:
+				next = idle[(i + 1) % idle.size()]
+		if next == null and not idle.is_empty():
+			next = idle[0]
+		if next != null and next.id != shown:
+			_open_system(next.id)
+		else:
+			hud.system_view.close())
 	hud.system_view.governor_toggled.connect(func(_planet_id: String, on: bool) -> void:
 		_state_version += 1
 		if on and not _busy and _is_human_turn():
@@ -1070,7 +1090,7 @@ func _hint_text(human: bool, fleet: Fleet) -> String:
 	if not order_text.is_empty():
 		text = order_text
 	elif fleet == null:
-		text = "Click one of your fleets. Tab: next fleet with moves. Space: end turn. V: 2D/3D. 3D: wheel zoom, Q/R rotate, arrows pan."
+		text = "Space: next thing waiting for you (ends the turn when nothing is). Shift+Space: end turn. C: colonies. G: galaxy. Wheel: zoom, Q/R: rotate."
 	elif not _split_ships.is_empty():
 		text = "Click a highlighted neighbouring system for the detached ships. Esc or right-click cancels."
 	elif _hover != null and _reach.has(_hover) and engine.state.fleet_at(_hover) != null \
@@ -1098,7 +1118,7 @@ func _hint_text(human: bool, fleet: Fleet) -> String:
 		text = ("Click again (or press S) to open %s" if engine.is_system_scale() else "Click again (or press S) to open the %s system") \
 				% _own_system_under_fleet().name
 	else:
-		text = "%s: blue = move, red = attack. Click another fleet to select it, Shift-click to merge. D detaches ships, B builds, F founds a colony." % fleet.name
+		text = "%s: click to move (anywhere: it sets a course). Space: next waiting · Z: skip · Shift-click a fleet: merge · D: detach · B: build · F: found." % fleet.name
 		if _own_system_under_fleet() != null:
 			text += " S: open this body." if engine.is_system_scale() else " S: open this system."
 	if _hover != null:
@@ -1145,7 +1165,8 @@ func _attention_targets() -> Array:
 	_attention_key = key
 	var out: Array = []
 	for f in engine.state.fleets_of(player_faction):
-		if f.moves_left > 0 and f.order.is_empty() and not Automation.is_automated(engine, f):
+		if f.moves_left > 0 and f.order.is_empty() and not Automation.is_automated(engine, f) \
+				and int(_skipped.get(f.id, -1)) != engine.state.turn_number:
 			out.append(f)
 	for p: Planet in engine.state.planets_of(player_faction):
 		if p.queue.is_empty() and p.backlog.is_empty() and not p.auto_build and p.has_colony() and not p.is_blockaded() \
@@ -1319,7 +1340,7 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 	var card := {"title": fleet.name, "subtitle": faction["name"],
 			"subtitle_color": Palette.team_color(faction["team"]), "pills": [], "rows": [], "notes": [], "actions": []}
 	if mine and Automation.is_automated(engine, fleet):
-		card["pills"].append({"text": "Exploring" if fleet.auto == "explore" else "Automated", "color": Palette.SHIELDS,
+		card["pills"].append({"text": {"explore": "Exploring", "hold": "Holding"}.get(fleet.auto, "Automated"), "color": Palette.SHIELDS,
 				"tooltip": "Acts on its own at the start of each turn."})
 	if mine:
 		card["pills"].append({"text": "Moves %d/%d" % [fleet.moves_left, engine.fleet_speed(fleet)],
@@ -1380,6 +1401,9 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 			var all_auto := civilians.all(func(x: Dictionary) -> bool: return Automation.is_automated_ship(x))
 			card["actions"].append({"id": "auto_civ", "label": "Stop automating" if all_auto else "Automate",
 					"tooltip": "Let the ship pick its jobs and fly to them on its own, every turn." if not all_auto else "Give it orders yourself again."})
+		card["actions"].append({"id": "skip", "label": "Skip turn (Z)", "tooltip": "Leave it be this turn: it stops asking for orders."})
+		card["actions"].append({"id": "hold", "label": "Release" if fleet.auto == "hold" else "Hold",
+				"tooltip": "Hold: it stays where it is and stops asking for orders until you release it (guard duty)." if fleet.auto != "hold" else "Give it orders yourself again."})
 		if not fleet.is_civilian_only(data):
 			card["actions"].append({"id": "auto_explore", "label": "Stop exploring" if fleet.auto == "explore" else "Auto-explore",
 					"tooltip": "Fly to the nearest uncharted space every turn, avoiding fights it can't win." if fleet.auto != "explore" else "Give it orders yourself again."})
@@ -1490,6 +1514,16 @@ func _on_card_action(id: String) -> void:
 			var spot := _gate_spot(gf)
 			if gf != null and spot != gf.cell:
 				_submit(MoveFleetCommand.new(player_faction, gf.id, spot))
+		"skip":
+			_skip_selected()
+		"hold":
+			var hf: Fleet = engine.state.fleets.get(selected_fleet)
+			if hf != null:
+				hf.auto = "" if hf.auto == "hold" else "hold"
+				_state_version += 1
+				if hf.auto == "hold":
+					_select_next_fleet()
+				_refresh()
 		"cancel_course":
 			var cf: Fleet = engine.state.fleets.get(selected_fleet)
 			if cf != null:
@@ -2125,7 +2159,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					_deselect()
 			KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-				_on_end_turn_pressed()
+				_space_pressed(event.shift_pressed)
+			KEY_Z:
+				_skip_selected()
 			KEY_TAB:
 				_select_next_fleet()
 				_refresh()
@@ -2276,6 +2312,33 @@ func _deselect() -> void:
 	selected_fleet = ""
 	selected_planet = ""
 	selected_anomaly = ""
+	_refresh()
+
+
+## Space does the next thing: while fleets wait for orders or colonies sit idle, it takes you to the
+## next one (an idle colony opens); when nothing is waiting it ends the turn. Shift+Space (and the
+## End Turn button) always end it.
+func _space_pressed(force_end: bool) -> void:
+	if _busy or not _is_human_turn():
+		return
+	var targets := _attention_targets()
+	if force_end or targets.is_empty():
+		_on_end_turn_pressed()
+		return
+	_select_next_fleet()
+	if not selected_planet.is_empty():
+		_open_system(selected_planet)
+	else:
+		_refresh()
+
+
+## Z: leave the selected fleet be this turn (it stops asking for orders until next turn).
+func _skip_selected() -> void:
+	if selected_fleet.is_empty() or _busy or not _is_human_turn():
+		return
+	_skipped[selected_fleet] = engine.state.turn_number
+	_state_version += 1
+	_select_next_fleet()
 	_refresh()
 
 

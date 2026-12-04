@@ -20,8 +20,8 @@ static func is_automated_ship(ship: Dictionary) -> bool:
 
 ## Whether the fleet runs itself (all its civilian ships automated, or auto-exploring).
 static func is_automated(engine: GalaxyEngine, fleet: Fleet) -> bool:
-	if fleet.auto == "explore":
-		return true
+	if fleet.auto in ["explore", "hold"]:
+		return true  # holding: on guard duty, not waiting for orders
 	if not fleet.is_civilian_only(engine.data):
 		return false
 	for ship in fleet.ships:

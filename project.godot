@@ -32,3 +32,7 @@ renderer/rendering_method.pc="forward_plus"
 anti_aliasing/quality/msaa_3d=2
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.03, 0.035, 0.06, 1)
+
+[gui]
+
+theme/custom_font="res://assets/fonts/exo2/Exo2-Variable.ttf"

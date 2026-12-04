@@ -290,7 +290,7 @@ func _build() -> void:
 	_next_fleet_button.tooltip_text = "The next thing waiting for you: a fleet with moves left or a colony building nothing (Tab). C cycles your colonies."
 	row.add_child(_next_fleet_button)
 	_end_turn_button = UiKit.button("End Turn", func() -> void: end_turn_pressed.emit())
-	_end_turn_button.tooltip_text = "End your turn (Space)"
+	_end_turn_button.tooltip_text = "End your turn now. (Space goes to the next fleet or colony waiting for you first, and ends the turn when nothing is waiting; Shift+Space always ends it.)"
 	# The main action: a bright button that stands out from the rest of the bar.
 	for state_name in ["normal", "hover", "pressed"]:
 		var sb := _flat_style(Color(0.85, 0.62, 0.12, 0.95) if state_name == "normal" else Color(1.0, 0.75, 0.2, 1.0))

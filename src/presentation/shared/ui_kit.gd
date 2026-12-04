@@ -65,5 +65,24 @@ static func anchor(c: Control, left: float, top: float, right: float, bottom: fl
 	c.offset_bottom = off_bottom
 
 
+## A small rounded chip: tinted background, coloured border and text (stats, tags).
+static func pill(text: String, color: Color, tooltip: String = "", font_size: int = 12) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(color, 0.13)
+	style.border_color = Color(color, 0.5)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(9)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 1
+	style.content_margin_bottom = 1
+	panel.add_theme_stylebox_override("panel", style)
+	panel.add_child(label(text, font_size, color))
+	panel.tooltip_text = tooltip
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS if not tooltip.is_empty() else Control.MOUSE_FILTER_IGNORE
+	return panel
+
+
 static func color_tag(text: String, color: Color) -> String:
 	return "[color=#%s]%s[/color]" % [Palette.hex(color), text]

@@ -151,6 +151,19 @@ your colonies. Colonies open a new building slot for every 2 population (up to w
 the log and a "+1 pop · room to build" tag tell you when one does. The **Governor** switch is in each
 colony's Production panel (and on its card).
 
+**Space does the next thing.** Like Civ: while any fleet waits for orders or a colony builds nothing,
+**Space** takes you to the next one (an idle colony's screen opens; Space there ends the turn, Tab goes to
+the next idle colony); when nothing is waiting, Space ends the turn. **Shift+Space** or the End Turn
+button always end it. **Z** skips a fleet for this turn; **Hold** (on its card) parks it on guard duty until
+you release it.
+
+**Production queues.** A colony's screen has a **Production** queue and a build menu of tiles (Buildings /
+Ships / Wonders). Click a tile to queue it; **Shift-click** queues five (a batch), **Ctrl/Cmd-click** a
+standing order that repeats for good. Orders behind the current build are paid when they start, so a long
+queue doesn't tie up your treasury; one that can't be paid yet waits (the queue says what for). Each row can
+be moved up, set to repeat or removed; the current build can be cancelled (all of it back before any work
+went in, half after).
+
 **Selecting and merging.** Clicking another of your fleets selects it; **Shift-click** a fleet within
 reach to merge into it. The right-hand card shows the selection at a glance: moves and sensors, the
 commander, one row per ship (class chip, hull bar) or per body (development, deposits); details are in
