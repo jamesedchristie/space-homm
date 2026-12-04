@@ -37,7 +37,7 @@ func next_command(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 		_done.clear()
 	for planet: Planet in s.planets_of(faction_id):
 		var key := "planet:" + planet.id
-		if not planet.auto_build or not planet.queue.is_empty() or _done.has(key):
+		if not planet.auto_build or not planet.queue.is_empty() or not planet.backlog.is_empty() or _done.has(key):
 			continue
 		_done[key] = true
 		var choice := _ai.choose_build(engine, planet)

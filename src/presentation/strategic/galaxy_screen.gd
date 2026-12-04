@@ -1035,7 +1035,7 @@ func _refresh_attention(human: bool) -> void:
 					"action": func() -> void: _open_sector_map("")})
 	var idle: Array[Planet] = []
 	for p: Planet in engine.state.planets_of(f):
-		if not p.queue.is_empty() or p.auto_build:
+		if not p.queue.is_empty() or not p.backlog.is_empty() or p.auto_build:
 			continue
 		var can_build := false
 		for o: Dictionary in EmpireRules.build_options(engine, p):
@@ -1148,7 +1148,7 @@ func _attention_targets() -> Array:
 		if f.moves_left > 0 and f.order.is_empty() and not Automation.is_automated(engine, f):
 			out.append(f)
 	for p: Planet in engine.state.planets_of(player_faction):
-		if p.queue.is_empty() and not p.auto_build and p.has_colony() and not p.is_blockaded() \
+		if p.queue.is_empty() and p.backlog.is_empty() and not p.auto_build and p.has_colony() and not p.is_blockaded() \
 				and EmpireRules.build_options(engine, p).any(func(o: Dictionary) -> bool: return o.get("ok", false)):
 			out.append(p)
 	_attention_cache = out
@@ -1615,8 +1615,10 @@ func _planet_card(planet: Planet) -> Dictionary:
 	for mp_id in planet.megaprojects:
 		card["notes"].append({"text": "Wonder: %s" % data.megaprojects[mp_id]["name"], "color": Palette.ACTIVE})
 	if planet.owner == player_faction:
-		if planet.queue.is_empty():
+		if planet.queue.is_empty() and planet.backlog.is_empty():
 			card["notes"].append({"text": "Building nothing: open it to choose.", "color": Palette.BAD})
+		elif planet.queue.is_empty():
+			card["notes"].append({"text": "Next order waiting for resources.", "color": Palette.ACTIVE})
 		else:
 			card["notes"].append({"text": "Building %s (%d/%d turns)" % [SystemView._queue_name(data, planet), planet.queue["progress"], planet.queue["turns"]],
 					"color": Palette.ACTIVE})

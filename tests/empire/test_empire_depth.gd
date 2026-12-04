@@ -280,7 +280,11 @@ func test_megaproject_builds_over_turns_and_pays_off() -> void:
 	var types := queued.events.map(func(ev: Dictionary) -> String: return ev["type"])
 	assert_true(GalaxyEvents.MEGAPROJECT_STARTED in types)
 	assert_eq(e.state.resources["a"]["credits"], credits - 120, "paid up front")
-	assert_false(e.submit(QueueBuildCommand.new("a", "home_a", "building", "trade_hub")).ok, "the system is busy")
+	# The system is busy: a second order joins its backlog and waits its turn.
+	assert_true(e.submit(QueueBuildCommand.new("a", "home_a", "building", "trade_hub")).ok)
+	assert_eq(home.backlog.size(), 1, "queued behind the wonder")
+	assert_eq(home.queue["item"], "stellar_forge", "the wonder keeps building")
+	home.backlog.clear()
 	var completed := false
 	for i in 8:
 		e.submit(EndFactionTurnCommand.new("a"))

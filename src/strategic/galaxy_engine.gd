@@ -317,6 +317,8 @@ func submit(cmd: GalaxyCommand) -> CommandResult:
 		_do_market(cmd)
 	elif cmd is JumpCommand:
 		_do_jump_command(cmd)
+	elif cmd is ManageQueueCommand:
+		_do_manage_queue(cmd)
 	elif cmd is RaidCommand:
 		_do_raid(cmd)
 	elif cmd is SplitFleetCommand:
@@ -375,6 +377,15 @@ func validate(cmd: GalaxyCommand) -> String:
 					and (cmd.kind != "building" or cmd.body_id.is_empty() or option["body"] == cmd.body_id):
 				if option["ok"]:
 					return ""
+				# Busy, or short of resources for now: it joins the backlog and starts when it can.
+				# (Idle and short of resources: refused, so you know right away what's missing.)
+				if option["reason"] == "Already building something" \
+						or (EmpireRules.lacks_resources(option["reason"]) and not planet.queue.is_empty()):
+					if cmd.kind != "unit" and _in_backlog(planet, cmd.kind, cmd.item_id):
+						return "Already queued"
+					if cmd.kind == "megaproject" and planet.queue.get("item", "") == cmd.item_id:
+						return "Already being built"
+					return ""
 				# No body named: any body that fits will do, so report the first reason only if none does.
 				if refusal == "Can't build that here":
 					refusal = option["reason"]
@@ -402,6 +413,8 @@ func validate(cmd: GalaxyCommand) -> String:
 		return TradeRules.deal_error(self, cmd.faction_id, cmd.resource, cmd.amount)
 	elif cmd is JumpCommand:
 		return jump_error(cmd)
+	elif cmd is ManageQueueCommand:
+		return manage_queue_error(cmd)
 	elif cmd is RaidCommand:
 		return raid_error(cmd.faction_id, cmd.fleet_id)
 	elif not cmd is EndFactionTurnCommand:
@@ -1490,6 +1503,7 @@ func _capture_planet(planet: Planet, fleet: Fleet) -> void:
 		emit({"type": GalaxyEvents.DEN_CLEARED, "planet": planet.id, "faction": fleet.owner, "loot": loot})
 	planet.owner = fleet.owner
 	planet.queue = {}
+	planet.backlog.clear()
 	planet.blockade = ""
 	_lose_civilians(planet, fleet.owner)
 	if not previous.is_empty():
@@ -1640,7 +1654,10 @@ func _run_economy(faction_id: String) -> void:
 
 	_tick_jobs(faction_id)
 	for planet in state.planets_of(faction_id):
-		if planet.queue.is_empty() or planet.is_blockaded():
+		if planet.is_blockaded():
+			continue
+		if planet.queue.is_empty():
+			_start_next(planet, faction_id)  # a waiting order the treasury can now pay for
 			continue
 		planet.queue["progress"] = mini(int(planet.queue["progress"]) + 1, int(planet.queue["turns"]))
 		if planet.queue["progress"] < planet.queue["turns"]:
@@ -1655,6 +1672,8 @@ func _run_economy(faction_id: String) -> void:
 		elif _launch_ship(planet, planet.queue["item"]):
 			planet.queue = {}
 		# else: no room to launch (orbit full); it waits, finished, for next turn
+		if planet.queue.is_empty():
+			_start_next(planet, faction_id)
 
 	# Colonies grow (not while the treasury is in debt).
 	if int(stock["credits"]) >= 0:
@@ -1870,6 +1889,102 @@ func _launch_ship(planet: Planet, unit_id: String) -> bool:
 
 func _do_queue(cmd: QueueBuildCommand) -> void:
 	var planet: Planet = state.planets[cmd.planet_id]
+	var entry := {"kind": cmd.kind, "item": cmd.item_id, "body": cmd.body_id, "count": cmd.count, "repeat": cmd.repeat}
+	if not planet.queue.is_empty() or not _build_reason(planet, entry).is_empty():
+		planet.backlog.append(entry)
+		emit({"type": GalaxyEvents.BUILD_QUEUED, "planet": planet.id, "kind": cmd.kind, "item": cmd.item_id,
+				"backlog": true, "count": cmd.count, "repeat": cmd.repeat})
+		return
+	_start_build(planet, cmd.faction_id, cmd.kind, cmd.item_id, cmd.body_id)
+	if cmd.count > 1 or cmd.repeat:
+		entry["count"] = cmd.count - 1 if cmd.count > 1 else 1
+		planet.backlog.push_front(entry)
+
+
+func _in_backlog(planet: Planet, kind: String, item: String) -> bool:
+	for e: Dictionary in planet.backlog:
+		if e["kind"] == kind and e["item"] == item:
+			return true
+	return false
+
+
+## Why a backlog order can't start now: "" (it can), EmpireRules' "Not enough ..." (wait for it), or why
+## it never will (dropped).
+func _build_reason(planet: Planet, entry: Dictionary) -> String:
+	var reason := "Can't build that here"
+	for option in EmpireRules.build_options(self, planet):
+		if option["kind"] == entry["kind"] and option["id"] == entry["item"] \
+				and (entry["kind"] != "building" or str(entry.get("body", "")).is_empty() or option["body"] == entry["body"]):
+			if option["ok"]:
+				return ""
+			reason = option["reason"]
+	return reason
+
+
+## When nothing is being built, the next backlog order starts if the treasury allows (paid now);
+## one that can never be built again is dropped.
+func _start_next(planet: Planet, faction_id: String) -> void:
+	while planet.queue.is_empty() and not planet.backlog.is_empty() and not planet.is_blockaded():
+		var entry: Dictionary = planet.backlog[0]
+		var why := _build_reason(planet, entry)
+		if EmpireRules.lacks_resources(why):
+			return  # waits for the money
+		if not why.is_empty():
+			planet.backlog.remove_at(0)
+			emit({"type": GalaxyEvents.BUILD_DROPPED, "planet": planet.id, "item": entry["item"], "kind": entry["kind"], "reason": why})
+			continue
+		_start_build(planet, faction_id, entry["kind"], entry["item"], str(entry.get("body", "")))
+		entry["count"] = int(entry["count"]) - 1
+		if int(entry["count"]) <= 0:
+			planet.backlog.remove_at(0)
+			if entry.get("repeat", false):
+				entry["count"] = 1
+				planet.backlog.append(entry)  # round again, after anything else waiting
+		return
+
+
+func _do_manage_queue(cmd: ManageQueueCommand) -> void:
+	var planet: Planet = state.planets[cmd.planet_id]
+	match cmd.action:
+		"remove":
+			planet.backlog.remove_at(cmd.index)
+		"up":
+			var e: Dictionary = planet.backlog[cmd.index]
+			planet.backlog.remove_at(cmd.index)
+			planet.backlog.insert(cmd.index - 1, e)
+		"repeat":
+			planet.backlog[cmd.index]["repeat"] = not bool(planet.backlog[cmd.index].get("repeat", false))
+		"cancel":
+			var q := planet.queue
+			var source: Dictionary = data.buildings.get(q["item"], {}) if q["kind"] == "building" \
+					else (data.megaprojects.get(q["item"], {}) if q["kind"] == "megaproject" else data.units[q["item"]].get("strategic", {}))
+			var cost := EmpireRules.cost_of(self, source.get("cost", {}))
+			var share := 1.0 if int(q.get("progress", 0)) == 0 else 0.5
+			var stock: Dictionary = state.resources[cmd.faction_id]
+			for k: String in cost:
+				stock[k] = int(stock.get(k, 0)) + int(floor(float(cost[k]) * share))
+			planet.queue = {}
+			_start_next(planet, cmd.faction_id)
+	emit({"type": GalaxyEvents.QUEUE_CHANGED, "planet": planet.id, "action": cmd.action})
+
+
+func manage_queue_error(cmd: ManageQueueCommand) -> String:
+	var planet: Planet = state.planets.get(cmd.planet_id)
+	if planet == null or planet.owner != cmd.faction_id:
+		return "Not your system"
+	if cmd.action == "cancel":
+		return "Nothing is being built" if planet.queue.is_empty() else ""
+	if cmd.index < 0 or cmd.index >= planet.backlog.size():
+		return "No such order"
+	if cmd.action == "up" and cmd.index == 0:
+		return "Already next"
+	if cmd.action not in ["remove", "up", "repeat"]:
+		return "Unknown action"
+	return ""
+
+
+func _start_build(planet: Planet, faction_id: String, kind: String, item_id: String, p_body_id: String) -> void:
+	var cmd := QueueBuildCommand.new(faction_id, planet.id, kind, item_id, p_body_id)
 	var source: Dictionary
 	match cmd.kind:
 		"building":

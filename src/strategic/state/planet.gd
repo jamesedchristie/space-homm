@@ -35,6 +35,10 @@ var buildings: Array[String]:
 		return out
 ## Current build: {} when idle, else {"kind": "building"|"unit"|"megaproject", "item": id, "body": body id, "progress": int, "turns": int}
 var queue: Dictionary = {}
+## Orders waiting behind the current build: [{"kind", "item", "body", "count": n, "repeat": bool}].
+## The next one starts (and is paid for) when the current build is done and the treasury allows;
+## a repeat order goes round again (a standing production schedule).
+var backlog: Array[Dictionary] = []
 ## Civilian ships working in the system (the system map level), deployed from fleets:
 ## [{"uid", "unit", "name", "hull", "owner", "loc": body id or "" (arrival),
 ##   "job": {} or {"body", "building", "turns_left", "turns"}}]. A ship here is safe from
