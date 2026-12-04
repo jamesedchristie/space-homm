@@ -49,6 +49,8 @@ var _embedded_scenario: Dictionary = {}
 ## Team whose point of view (fog of war) the screen shows: the human's team.
 var _viewer_team := 0
 var _hover: Variant = null
+## A unit whose turn-order chip is under the mouse (shown on the target card).
+var _chip_hover := ""
 var _reach: Dictionary = {}
 var _targets: Array[Vector2i] = []
 ## Bumped on restart so coroutines from the previous battle stop.
@@ -72,6 +74,10 @@ func _ready() -> void:
 		if engine != null and not _busy and ((board is BattleBoard3D) != (GameSettings.battle_view == "3d") or look_changed):
 			_build_board()
 		_refresh())
+	hud.unit_hovered.connect(func(id: String) -> void:
+		_chip_hover = id
+		_refresh())
+	hud.layout_changed.connect(_fit_map)
 	get_viewport().size_changed.connect(_fit_map)
 	start_battle()
 
@@ -432,9 +438,13 @@ func _refresh() -> void:
 	hud.set_round(s.round_number)
 	hud.set_turn_order(_turn_order_units(), s.active_unit_id)
 	var hovered: BattleUnit = s.unit_at(_hover) if _hover != null else null
-	if hovered != null and not _can_see(hovered):
+	if not _chip_hover.is_empty():
+		hovered = s.get_unit(_chip_hover)
+	if hovered != null and (not hovered.alive or not _can_see(hovered) or hovered == active):
 		hovered = null
-	hud.show_unit(hovered if hovered != null else active, data)
+	hud.show_unit(active, data)
+	hud.show_target(hovered, data, _viewer_team)
+	var tip := ""
 
 	var human := not _busy and _is_human_turn()
 	var reach_cells: Array[Vector2i] = []
@@ -456,11 +466,14 @@ func _refresh() -> void:
 		for c: Vector2i in _reach:
 			if c != active.cell:
 				reach_cells.append(c)
-		var hint := "%s: click a blue hex to move, or pick an ability. Green: full cover, amber: half cover (from the enemies you can see)." % active.name
+		var hint := "Your %s: click a blue hex to move, or pick an ability (Tab: aim the first one at the nearest target). Green hexes: full cover, amber: half cover." % active.name
 		if _hover != null and _reach.has(_hover) and _hover != active.cell:
 			path = Pathfinding.path_to(_reach, _hover)
-			hint = "Move here: %d AP (%d left)" % [_reach[_hover]["cost"], active.ap - _reach[_hover]["cost"]]
-			hint += _cover_hint(active, _hover)
+			var cost := int(_reach[_hover]["cost"])
+			tip = "[b]Move[/b]  ·  %d AP  [color=#%s](%d left)[/color]" % [cost, Palette.TEXT_DIM.to_html(false), active.ap - cost]
+			var cover := _cover_hint(active, _hover)
+			if not cover.is_empty():
+				tip += "\n" + cover.trim_prefix("  ·  ")
 		if _hover != null:
 			hint += _terrain_hint(_hover)
 		hud.set_hint(hint)
@@ -470,9 +483,9 @@ func _refresh() -> void:
 		_targets = engine.ability_targets(active.id, selected_ability)
 		if _hover != null and _hover in _targets:
 			area = engine.ability_area(active.id, selected_ability, _hover)
-			hud.set_hint(_preview_text(active, _hover))
-		else:
-			hud.set_hint("%s: pick a red hex. Right-click to cancel.\n%s" % [ability.get("name", ""), ability.get("description", "")])
+			tip = _preview_bbcode(active, _hover)
+		hud.set_hint("%s: click a red hex (Tab cycles targets, Space fires). Right-click cancels.\n%s" % [ability.get("name", ""), ability.get("description", "")])
+	hud.set_tip(tip)
 
 	board.set_highlights(reach_cells, _targets, area, path)
 	board.set_cover_marks(_cover_marks(active, reach_cells) if selected_ability.is_empty() else {})
@@ -535,40 +548,56 @@ func _ability_entries(unit: BattleUnit) -> Array[Dictionary]:
 	return out
 
 
-func _preview_text(active: BattleUnit, target: Vector2i) -> String:
-	var lines := PackedStringArray()
+## What the selected ability would do at the target, for the cursor tip: per unit hit, the
+## damage, ships destroyed, class counters, cover and statuses.
+func _preview_bbcode(active: BattleUnit, target: Vector2i) -> String:
+	var dim := Palette.TEXT_DIM.to_html(false)
+	var out := PackedStringArray()
+	out.append("[b]%s[/b]" % data.abilities[selected_ability].get("name", selected_ability))
+	var any := false
 	for p in engine.preview_ability(active.id, selected_ability, target):
+		any = true
 		var u := engine.state.get_unit(p["unit"])
-		var parts := PackedStringArray()
+		var col := Palette.team_color(u.team).to_html(false)
+		var head := "[color=#%s]%s%s[/color]" % [col, ("%d× " % u.count) if u.count > 1 else "", u.name]
+		if u.team == active.team and u != active:
+			head += "  [color=#%s]FRIENDLY[/color]" % Palette.BAD.to_html(false)
+		out.append(head)
+		var dmg := PackedStringArray()
 		if p["shield_damage"] > 0:
-			parts.append("-%d shields" % p["shield_damage"])
+			dmg.append("[color=#%s]−%d shields[/color]" % [Palette.SHIELDS.to_html(false), p["shield_damage"]])
 		if p["hull_damage"] > 0:
-			parts.append("-%d hull" % p["hull_damage"])
-		if int(p.get("kills", 0)) > 0 and u.count > 1 and not p["lethal"]:
-			parts.append("%d of %d ships destroyed" % [int(p["kills"]), u.count])
+			dmg.append("[color=#%s]−%d hull[/color]" % [Palette.HULL.to_html(false), p["hull_damage"]])
 		if p["heal"] > 0:
-			parts.append("+%d" % p["heal"])
+			dmg.append("[color=#%s]+%d[/color]" % [Palette.GOOD.to_html(false), p["heal"]])
+		if p["lethal"]:
+			dmg.append("[color=#%s][b]DESTROYED[/b][/color]" % Palette.BAD.to_html(false))
+		elif int(p.get("kills", 0)) > 0 and u.count > 1:
+			dmg.append("[color=#%s]%d of %d ships lost[/color]" % [Palette.BAD.to_html(false), int(p["kills"]), u.count])
+		if not dmg.is_empty():
+			out.append("  " + "   ".join(dmg))
+		var notes := PackedStringArray()
 		var role_mul: float = p.get("role_mul", 1.0)
 		if role_mul != 1.0 and (p["shield_damage"] > 0 or p["hull_damage"] > 0):
-			# Ship class counters, e.g. "x1.6 vs capital ship" (bonus) or "x0.7 vs escort".
-			parts.append("x%s vs %s" % [RoleRules.mul_text(role_mul),
-					RoleRules.class_name_of(data, RoleRules.class_of(u.def)).to_lower()])
-		for st: Dictionary in p["statuses"]:
-			if st.get("immune", false):
-				parts.append("immune to " + EventFormatter.status_name(data, st["status"]))
-				continue
-			var chance := "" if st["chance"] >= 1.0 else " %d%%" % roundi(st["chance"] * 100)
-			parts.append(EventFormatter.status_name(data, st["status"]) + chance)
-		var friendly := " (FRIENDLY!)" if u.team == active.team and u != active else ""
+			notes.append("x%s vs %s" % [RoleRules.mul_text(role_mul), RoleRules.class_name_of(data, RoleRules.class_of(u.def)).to_lower()])
 		var cover: Dictionary = p.get("cover", {})
 		if cover.get("cover", "") == CoverRules.FULL:
-			parts.append("full cover -50%")
+			notes.append("full cover −50%")
 		elif cover.get("cover", "") == CoverRules.HALF:
-			parts.append("half cover -30%")
+			notes.append("half cover −30%")
 		elif cover.get("flanked", false):
-			parts.append("FLANKED +25%")
-		lines.append("%s%s: %s%s" % [u.name, friendly, ", ".join(parts), "  DESTROYED" if p["lethal"] else ""])
-	return "Expected: " + ("; ".join(lines) if not lines.is_empty() else "nothing in the blast")
+			notes.append("flanked +25%")
+		for st: Dictionary in p["statuses"]:
+			if st.get("immune", false):
+				notes.append("immune to " + EventFormatter.status_name(data, st["status"]))
+				continue
+			var chance := "" if st["chance"] >= 1.0 else " %d%%" % roundi(st["chance"] * 100)
+			notes.append(EventFormatter.status_name(data, st["status"]) + chance)
+		if not notes.is_empty():
+			out.append("  [color=#%s]%s[/color]" % [dim, "  ·  ".join(notes)])
+	if not any:
+		out.append("[color=#%s]nothing in the blast[/color]" % dim)
+	return "\n".join(out)
 
 
 ## "  ·  cover: full vs Boarder, flanked by Drone" for a cell the unit could move to.
@@ -620,7 +649,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					_open_menu()
 			KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
-				_on_end_turn_pressed()
+				# Targeting: fire at the hovered target. Shift+Space always ends the turn.
+				if mode == Mode.TARGET and not event.shift_pressed:
+					if _hover != null and _hover in _targets:
+						_on_left_click()
+				else:
+					_on_end_turn_pressed()
+			KEY_TAB:
+				_cycle_target(-1 if event.shift_pressed else 1)
+			KEY_L:
+				hud.toggle_log()
 			KEY_A:
 				_toggle_autoplay()
 			KEY_V:
@@ -633,6 +671,38 @@ func _unhandled_input(event: InputEvent) -> void:
 				var active := engine.state.active_unit()
 				if active != null and index >= 0 and index < active.abilities.size():
 					_on_ability_pressed(active.abilities[index])
+
+
+## Tab: in targeting, hover the next target (nearest first); otherwise pick the first usable
+## targeted ability and its nearest target. Space then fires.
+func _cycle_target(step: int) -> void:
+	if _busy or not _is_human_turn():
+		return
+	var active := engine.state.active_unit()
+	if mode != Mode.TARGET:
+		for id in active.abilities:
+			if data.abilities[id].get("target", "") != "self" and engine.ability_error(active.id, id).is_empty() \
+					and not engine.ability_targets(active.id, id).is_empty():
+				mode = Mode.TARGET
+				selected_ability = id
+				break
+		if mode != Mode.TARGET:
+			hud.set_hint("Nothing in range to target.")
+			return
+	_targets = engine.ability_targets(active.id, selected_ability)
+	# Prefer cells with a unit on them, nearest first.
+	var cells: Array[Vector2i] = _targets.filter(func(c: Vector2i) -> bool:
+		var u := engine.state.unit_at(c)
+		return u != null and u.team != active.team and _can_see(u))
+	if cells.is_empty():
+		cells = _targets.duplicate()
+	if cells.is_empty():
+		return
+	var grid := engine.state.grid
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return grid.distance(active.cell, a) < grid.distance(active.cell, b))
+	var i: int = cells.find(_hover) if _hover != null else -1
+	_hover = cells[posmod(i + step, cells.size())] if i >= 0 else cells[0]
+	_refresh()
 
 
 func _on_left_click() -> void:

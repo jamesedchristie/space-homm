@@ -405,15 +405,20 @@ afterwards, and the fleet loses its doctrine bonus meanwhile.
 | Input | Action |
 | --- | --- |
 | Click a blue hex | Move (costs AP; nebula hexes cost 2) |
-| `1`–`3` or ability button | Select ability, then click a red hex |
+| `1`–`4` or ability tile | Select ability, then click a red hex |
+| `Tab` / `Shift+Tab` | Aim: the first usable ability at the nearest target, then cycle targets |
+| `Space` / `Enter` | Fire at the aimed target while targeting; otherwise end turn (`Shift+Space` always ends it) |
 | Right-click / `Esc` | Cancel targeting (`Esc` otherwise opens the menu: settings, let the AI finish, quit) |
-| `Space` / `Enter` | End turn |
+| `L` | Open / close the full combat log (the last few events always show over the map) |
 | `A` | Toggle autoplay |
 | `R` | Restart (standalone battles only) |
 | `V` | Switch between the 2.5D (3D) and top-down (2D) battle view |
 | Mouse wheel / `Q` `E` / right-drag / arrows / middle-drag | 3D view: zoom / rotate / rotate and tilt / pan / pan |
 
-Hover over targets to see the expected damage before you commit. In missions, the green ★
+Hover over targets to see the expected damage before you commit: a tip by the cursor gives shields and
+hull lost, ships destroyed in a stack, class counters and cover. The bottom bar shows the acting unit
+(AP as pips) on the left, its abilities as tiles in the middle, and the unit under the mouse (or under a
+hovered turn-order chip) on the right. In missions, the green ★
 marks the objective, yellow **?** marks something to investigate, and enemies stay hidden
 (and mostly asleep) until your squad can see them.
 
