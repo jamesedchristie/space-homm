@@ -227,6 +227,45 @@ func ability_error(unit_id: String, ability_id: String) -> String:
 ## {unit, shield_damage, hull_damage, heal, statuses: [{status, chance}], lethal,
 ##  role_mul (ship class counter multiplier of its damage, see RoleRules), cover}
 ## from_cell: preview as if the unit stood there (the AI weighing positions).
+## The flak a strike craft would fly into (an entry for the attacker marked "screen", with
+## "screened_by"), and the attack itself scaled down for the ships it would lose on the way in.
+func _preview_screening(unit: BattleUnit, ability: Dictionary, target_cell: Vector2i, by_unit: Dictionary, order: Array[Dictionary]) -> void:
+	var screen := screeners(unit, ability, target_cell)
+	if screen.is_empty():
+		return
+	var sp: Dictionary = by_unit.get(unit.id, {})
+	if sp.is_empty():
+		sp = {"unit": unit.id, "shields": unit.shields, "shield_damage": 0, "hull_damage": 0,
+				"heal": 0, "statuses": [], "lethal": false, "role_mul": 1.0}
+		by_unit[unit.id] = sp
+		order.append(sp)
+	sp["screen"] = true
+	sp["screened_by"] = screen.map(func(w: BattleUnit) -> String: return w.id)
+	var damage_fx := EffectRegistry.get_effect("damage")
+	var saved: Variant = preview_from_cell
+	preview_from_cell = null
+	damage_scale = float(data.roles.get("screening", {}).get("damage", 0.55))
+	for w in screen:
+		var ab: Dictionary = data.abilities[screen_ability(w)]
+		current_ability = ab.merged({"screen": true})
+		for fx: Dictionary in ab.get("effects", []):
+			if fx.get("type", "") == "damage":
+				damage_fx.preview(self, w, unit, fx, sp)
+	damage_scale = 1.0
+	current_ability = {}
+	preview_from_cell = saved
+	# Ships the flak brings down don't fire.
+	var dmg := int(sp["hull_damage"])
+	var lost := 0 if dmg < unit.hull else mini(1 + (dmg - unit.hull) / maxi(unit.max_hull(), 1), unit.count)
+	var left := float(unit.count - lost) / float(maxi(unit.count, 1))
+	if left >= 1.0:
+		return
+	for p in order:
+		if p != sp:
+			p["shield_damage"] = int(p["shield_damage"] * left)
+			p["hull_damage"] = int(p["hull_damage"] * left)
+
+
 func preview_ability(unit_id: String, ability_id: String, target_cell: Vector2i, from_cell: Variant = null) -> Array[Dictionary]:
 	var unit := state.get_unit(unit_id)
 	var ability: Dictionary = data.abilities[ability_id]
@@ -251,6 +290,7 @@ func preview_ability(unit_id: String, ability_id: String, target_cell: Vector2i,
 			effect.preview(self, unit, r, effect_def, by_unit[r.id])
 	current_ability = {}
 	preview_from_cell = null
+	_preview_screening(unit, ability, target_cell, by_unit, order)
 	# Explosives the attack would set off: their blasts land on whoever stands near them.
 	var damage_fx := EffectRegistry.get_effect("damage")
 	for blast in blast_chain(explosives_hit(unit, ability, target_cell)):
@@ -530,6 +570,54 @@ func _reaction_shot(watcher: BattleUnit, target: BattleUnit) -> void:
 	_check_objectives()
 
 
+## Screening (roles.json "screening"): the escorts that would fire point defence at `attacker`
+## for an attack on target_cell: enemies of the attacker's class counter, alert, not disabled,
+## within range of the target, that haven't screened yet this round.
+func screeners(attacker: BattleUnit, ability: Dictionary, target_cell: Vector2i) -> Array[BattleUnit]:
+	var out: Array[BattleUnit] = []
+	var cfg: Dictionary = data.roles.get("screening", {})
+	if cfg.is_empty() or attacker == null or not deals_damage(ability) or ability.get("target", "enemy") == "self":
+		return out
+	if RoleRules.class_of(attacker.def) not in cfg.get("against", []):
+		return out
+	for w in state.living_enemies_of(attacker):
+		if RoleRules.class_of(w.def) in cfg.get("by", []) and w.alert and not w.has_flag("skip_turn") \
+				and int(state.screened.get(w.id, -1)) != state.round_number \
+				and state.grid.distance(w.cell, target_cell) <= int(cfg.get("range", 2)) \
+				and not screen_ability(w).is_empty():
+			out.append(w)
+	return out
+
+
+## The weapon an escort screens with: a preferred one (flak) if it has it, else its first damaging one.
+func screen_ability(w: BattleUnit) -> String:
+	var first := ""
+	for id in w.abilities:
+		var ab: Dictionary = data.abilities.get(id, {})
+		if ab.get("target", "enemy") == "self" or ab.get("melee", false) or not deals_damage(ab):
+			continue
+		if id in data.roles.get("screening", {}).get("prefer", []):
+			return id
+		if first.is_empty():
+			first = id
+	return first
+
+
+func _screen_fire(w: BattleUnit, attacker: BattleUnit) -> void:
+	var ability_id := screen_ability(w)
+	var ability: Dictionary = data.abilities[ability_id]
+	state.screened[w.id] = state.round_number
+	current_ability = ability.merged({"screen": true})
+	damage_scale = float(data.roles.get("screening", {}).get("damage", 0.55))
+	emit({"type": BattleEvents.ABILITY_USED, "unit": w.id, "ability": ability_id, "target": attacker.cell,
+			"affected": [attacker.id] as Array[String], "reaction": true, "screen": true})
+	for effect_def: Dictionary in ability.get("effects", []):
+		if effect_def.get("type", "") == "damage" and attacker.alive:
+			_apply_effect(effect_def, w, attacker)
+	damage_scale = 1.0
+	current_ability = {}
+
+
 func _do_ability(cmd: UseAbilityCommand) -> void:
 	var unit := state.get_unit(cmd.unit_id)
 	var ability: Dictionary = data.abilities[cmd.ability_id]
@@ -538,6 +626,12 @@ func _do_ability(cmd: UseAbilityCommand) -> void:
 	if cooldown > 0:
 		unit.cooldowns[cmd.ability_id] = cooldown
 
+	# Screening: escorts covering the target fire point defence at strike craft first.
+	for w in screeners(unit, ability, cmd.target):
+		if unit.alive:
+			_screen_fire(w, unit)
+	if not unit.alive:
+		return  # shot down on the way in
 	current_ability = ability
 	var affected := AbilityRules.affected_units(state, unit, ability, cmd.target)
 	var affected_ids: Array[String] = []

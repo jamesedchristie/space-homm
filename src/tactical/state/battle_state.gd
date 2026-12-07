@@ -16,6 +16,8 @@ var units: Dictionary = {}
 var teams: Array[Dictionary] = []
 
 var round_number := 0
+## Escorts' point defence used this round (screening): unit id -> round.
+var screened: Dictionary = {}
 var max_rounds := 50
 ## Unit ids still to act this round, in order. The active unit is not in it.
 var turn_queue: Array[String] = []

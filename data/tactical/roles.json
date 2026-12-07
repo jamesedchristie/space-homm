@@ -1,14 +1,22 @@
 {
+  "screening": {
+    "_doc": "Escorts within range of a ship that strike craft attack fire point defence at the attacker before the attack lands, once per round each. Ships shot down don't fire.",
+    "by": ["escort"],
+    "against": ["strike"],
+    "range": 2,
+    "damage": 0.55,
+    "prefer": ["flak_burst"]
+  },
   "classes": {
     "strike": {
       "name": "Strike craft",
       "plural": "strike craft",
-      "description": "Fighters and bombers: fast squadrons that tear into capital ships, but escorts' flak shreds them."
+      "description": "Fighters and bombers: fast squadrons that tear into capital ships, but escorts' flak shreds them, and escorts screening a target fire on them first."
     },
     "escort": {
       "name": "Escort",
       "plural": "escorts",
-      "description": "Corvettes and frigates: flak and point defence that hunt strike craft, outgunned by capital ships."
+      "description": "Corvettes and frigates: flak and point defence that hunt strike craft, outgunned by capital ships. They screen every ship within 2 hexes (themselves too): strike craft attacking a screened ship take point defence fire first, once a round per escort."
     },
     "capital": {
       "name": "Capital ship",

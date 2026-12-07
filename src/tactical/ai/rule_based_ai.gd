@@ -125,7 +125,7 @@ func score_action(engine: BattleEngine, unit: BattleUnit, ability_id: String, ab
 	for p in engine.preview_ability(unit.id, ability_id, target, from_cell):
 		var other := engine.state.get_unit(p["unit"])
 		# Hypothetical position: the unit will not be on its current cell.
-		if other == unit and from_cell != unit.cell and ability.get("target", "") != "self":
+		if other == unit and from_cell != unit.cell and ability.get("target", "") != "self" and not p.get("screen", false):
 			continue
 		var harm: float = p["shield_damage"] * SHIELD_WEIGHT + p["hull_damage"]
 		# Ship class counters: the damage already includes the multiplier; lean further

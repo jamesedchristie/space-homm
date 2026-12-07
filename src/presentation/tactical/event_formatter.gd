@@ -14,7 +14,7 @@ static func describe(e: Dictionary, engine: BattleEngine) -> String:
 			return "%s moves (%d AP)" % [unit_name(engine, e["unit"]), e["cost"]]
 		BattleEvents.ABILITY_USED:
 			return "%s: [b]%s[/b]%s" % [unit_name(engine, e["unit"]), data.abilities[e["ability"]].get("name", e["ability"]),
-					" (overwatch reaction)" if e.get("reaction", false) else ""]
+					" (point defence)" if e.get("screen", false) else (" (overwatch reaction)" if e.get("reaction", false) else "")]
 		BattleEvents.DAMAGE_DEALT:
 			var parts := PackedStringArray()
 			if e["shield_damage"] > 0:

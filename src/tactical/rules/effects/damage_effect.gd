@@ -33,7 +33,7 @@ func _scale(raw: float, source: BattleUnit, target: BattleUnit, engine: BattleEn
 	# does damage over time (no ability in progress, e.g. a status ticking) and
 	# melee ("melee": true abilities hit adjacent targets, cover or not).
 	if source != null and not engine.current_ability.is_empty() and int(engine.current_ability.get("radius", 0)) == 0 \
-			and not engine.current_ability.get("melee", false):
+			and not engine.current_ability.get("melee", false) and not engine.current_ability.get("screen", false):
 		var from: Vector2i = source.cell if engine.preview_from_cell == null else engine.preview_from_cell
 		cover *= CoverRules.evaluate(engine.state, from, target.cell)["multiplier"]
 	# Ship class counters (strike > capital > escort > strike), x1.0 for units without a class.

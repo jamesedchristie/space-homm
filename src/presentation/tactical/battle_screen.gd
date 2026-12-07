@@ -273,7 +273,9 @@ func _play(events: Array[Dictionary], token: int) -> void:
 				if actor != null:
 					board.float_text(actor.id, _reward_text(e["reward"]), Palette.ACTIVE, 30.0)
 			BattleEvents.ABILITY_USED:
-				if e.get("reaction", false):
+				if e.get("screen", false):
+					board.float_text(e["unit"], "Point defence!", Palette.ACTIVE, 26.0)
+				elif e.get("reaction", false):
 					board.float_text(e["unit"], "Overwatch!", Palette.ACTIVE, 26.0)
 				await _play_ability(e)
 			BattleEvents.DAMAGE_DEALT:
@@ -609,6 +611,10 @@ func _preview_bbcode(active: BattleUnit, target: Vector2i) -> String:
 		var head := "[color=#%s]%s%s[/color]" % [col, ("%d× " % u.count) if u.count > 1 else "", u.name]
 		if u.team == active.team and u != active:
 			head += "  [color=#%s]FRIENDLY[/color]" % Palette.BAD.to_html(false)
+		if p.get("screen", false):
+			var n: int = p.get("screened_by", []).size()
+			head = "[color=#%s]Point defence on the way in[/color]  [color=#%s](%d escort%s screening)[/color]" % [
+					Palette.BAD.to_html(false), dim, n, "" if n == 1 else "s"]
 		out.append(head)
 		var dmg := PackedStringArray()
 		if int(hi["shield_damage"]) > 0:

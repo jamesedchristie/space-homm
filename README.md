@@ -171,6 +171,13 @@ first, then the next; the attack preview says how many ships a shot would destro
 shows a ×N badge on each stack. Detaching from a stack can split it (half, or one ship at a time).
 Civilian ships never stack.
 
+**Screening.** Escorts (corvettes, frigates) cover every ship within 2 hexes of them, themselves
+included. When strike craft attack a covered ship, each covering escort fires point defence at them
+first (its flak if it has some, at a little over half strength), once per round per escort; ships
+shot down on the way in don't fire, and a wing shot down entirely never lands its attack. So park
+escorts next to your capital ships, and send a cheap wing in first to draw the flak before the
+bombers go in. The attack preview shows the point defence you would fly into, and the AI weighs it.
+
 **Damage rolls.** Every weapon rolls its damage in a range of its own, with the same average as
 before but a different character: strike craft guns (Pulse Lasers 7–17) and bomber torpedoes (16–38)
 are swingy, capital ship railguns and spinal lances are steady. A stack rolls for each ship (up to ten,
