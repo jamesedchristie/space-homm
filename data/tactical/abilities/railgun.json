@@ -8,7 +8,7 @@
   "range": [1, 5],
   "requires_los": true,
   "effects": [
-    {"type": "damage", "amount": [18, 24], "damage_type": "kinetic"}
+    {"type": "damage", "amount": [19, 23], "damage_type": "kinetic"}
   ],
   "fx": "projectile"
 }

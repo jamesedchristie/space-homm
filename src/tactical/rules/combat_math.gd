@@ -15,6 +15,37 @@ static func roll_amount(amount: Variant, rng: RandomNumberGenerator) -> float:
 	return float(amount)
 
 
+## A stack's volley: every ship rolls (up to STACK_ROLLS of them, then scaled), so a big stack's
+## damage per ship sits near the average while a lone ship swings across the whole range.
+## Returns the damage per ship.
+const STACK_ROLLS := 10
+
+
+static func roll_volley(amount: Variant, rng: RandomNumberGenerator, ships: int) -> float:
+	if not amount is Array or ships <= 1:
+		return roll_amount(amount, rng)
+	var n := mini(ships, STACK_ROLLS)
+	var sum := 0.0
+	for i in n:
+		sum += roll_amount(amount, rng)
+	return sum / float(n)
+
+
+## Where a rolled amount fell in its range: 0 the minimum, 1 the maximum (0.5 for fixed amounts).
+static func roll_quality(amount: Variant, rolled: float) -> float:
+	if not amount is Array or int(amount[1]) <= int(amount[0]):
+		return 0.5
+	return clampf((rolled - float(amount[0])) / (float(amount[1]) - float(amount[0])), 0.0, 1.0)
+
+
+## The amount at a point of its range (0 min, 0.5 average, 1 max): for previews of the worst and
+## best case.
+static func amount_at(amount: Variant, f: float) -> float:
+	if amount is Array:
+		return lerpf(float(amount[0]), float(amount[1]), f)
+	return float(amount)
+
+
 static func average_amount(amount: Variant) -> float:
 	if amount is Array:
 		return (float(amount[0]) + float(amount[1])) / 2.0

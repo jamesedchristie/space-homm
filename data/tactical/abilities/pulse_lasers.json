@@ -8,7 +8,7 @@
   "range": [1, 3],
   "requires_los": true,
   "effects": [
-    {"type": "damage", "amount": [10, 14], "damage_type": "energy"}
+    {"type": "damage", "amount": [7, 17], "damage_type": "energy"}
   ],
   "fx": "beam"
 }

@@ -70,3 +70,43 @@ func test_battle_losses_come_back_as_smaller_stacks() -> void:
 	assert_eq(mine.ship_total(), 4, "four stay")
 	var detached: Fleet = e.state.fleet_at(split_to[0])
 	assert_eq(detached.ship_total(), 2, "two go")
+
+
+func test_a_big_stack_rolls_steadier_than_one_ship() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var amount := [7, 17]
+	var spread := func(ships: int) -> float:
+		var lo := INF
+		var hi := -INF
+		for i in 200:
+			var r := CombatMath.roll_volley(amount, rng, ships)
+			lo = minf(lo, r)
+			hi = maxf(hi, r)
+			assert_true(r >= 7.0 and r <= 17.0)
+		return hi - lo
+	assert_true(spread.call(8) < spread.call(1) * 0.8, "eight ships average out their rolls")
+	assert_eq(CombatMath.roll_quality(amount, 17.0), 1.0)
+	assert_eq(CombatMath.roll_quality(20, 20.0), 0.5, "fixed damage is neither solid nor glancing")
+
+
+func test_previews_bracket_the_damage_range() -> void:
+	var data := DataRegistry.get_default()
+	var scenario := RoleRules.duel_scenario(data, [{"unit": "bomber", "hull": 70}], [{"unit": "cruiser", "hull": 300}])
+	var e := BattleEngine.from_scenario(data, scenario, 3)
+	var bomber: BattleUnit = null
+	var cruiser: BattleUnit = null
+	for u: BattleUnit in e.state.units.values():
+		if u.team == 0:
+			bomber = u
+		else:
+			cruiser = u
+	var total := func(f: float) -> int:
+		e.preview_roll = f
+		var p: Dictionary = e.preview_ability(bomber.id, "torpedo_run", cruiser.cell)[0]
+		return int(p["hull_damage"]) + int(p["shield_damage"])
+	var lo: int = total.call(0.0)
+	var avg: int = total.call(0.5)
+	var hi: int = total.call(1.0)
+	e.preview_roll = 0.5
+	assert_true(lo < avg and avg < hi, "torpedoes are a gamble: %d / %d / %d" % [lo, avg, hi])

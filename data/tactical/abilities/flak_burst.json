@@ -15,10 +15,7 @@
   "effects": [
     {
       "type": "damage",
-      "amount": [
-        6,
-        9
-      ],
+      "amount": [5, 10],
       "damage_type": "explosive"
     }
   ],

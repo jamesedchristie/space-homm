@@ -5,12 +5,15 @@ extends BattleEffect
 
 
 func apply(engine: BattleEngine, source: BattleUnit, target: BattleUnit, params: Dictionary) -> void:
-	var raw := CombatMath.roll_amount(params.get("amount", 0), engine.state.rng)
+	var amount: Variant = params.get("amount", 0)
+	var raw := CombatMath.roll_volley(amount, engine.state.rng, source.count if source != null else 1)
+	engine.roll_quality = CombatMath.roll_quality(amount, raw)
 	engine.deal_damage(source, target, _scale(raw, source, target, engine), params)
+	engine.roll_quality = -1.0
 
 
 func preview(engine: BattleEngine, source: BattleUnit, target: BattleUnit, params: Dictionary, p: Dictionary) -> void:
-	var raw := _scale(CombatMath.average_amount(params.get("amount", 0)), source, target, engine)
+	var raw := _scale(CombatMath.amount_at(params.get("amount", 0), engine.preview_roll), source, target, engine)
 	var dtype: Dictionary = engine.data.damage_types.get(params.get("damage_type", ""), {})
 	var shields_left: int = p["shields"]
 	var result := CombatMath.resolve(raw, shields_left, target.stat_i("armor"), dtype,

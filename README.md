@@ -171,6 +171,14 @@ first, then the next; the attack preview says how many ships a shot would destro
 shows a ×N badge on each stack. Detaching from a stack can split it (half, or one ship at a time).
 Civilian ships never stack.
 
+**Damage rolls.** Every weapon rolls its damage in a range of its own, with the same average as
+before but a different character: strike craft guns (Pulse Lasers 7–17) and bomber torpedoes (16–38)
+are swingy, capital ship railguns and spinal lances are steady. A stack rolls for each ship (up to ten,
+then scales), so a big stack lands close to the average while a lone ship can hit hard or glance off.
+Hits near the top of the range show **Solid hit** (with a jolt of the camera), near the bottom
+**glancing**. Attack previews give the worst-to-best range: "−6–102 hull, 0–1 of 4 ships lost",
+"may be destroyed"; ability tooltips give the range and whether the weapon is steady or swingy.
+
 **Selecting and merging.** Clicking another of your fleets selects it; **Shift-click** a fleet within
 reach to merge into it. The right-hand card shows the selection at a glance: moves and sensors, the
 commander, one row per ship (class chip, hull bar) or per body (development, deposits); details are in
@@ -415,7 +423,9 @@ afterwards, and the fleet loses its doctrine bonus meanwhile.
 | `V` | Switch between the 2.5D (3D) and top-down (2D) battle view |
 | Mouse wheel / `Q` `E` / right-drag / arrows / middle-drag | 3D view: zoom / rotate / rotate and tilt / pan / pan |
 
-Hover over targets to see the expected damage before you commit: a tip by the cursor gives shields and
+Ships fly their moves as one smooth curve (swinging onto course, banking through turns, climbing
+out and settling), strike craft make strafing runs, escorts turn broadside and capital ships fire
+their spinal guns. Hover over targets to see the expected damage before you commit: a tip by the cursor gives shields and
 hull lost, ships destroyed in a stack, class counters and cover. The bottom bar shows the acting unit
 (AP as pips) on the left, its abilities as tiles in the middle, and the unit under the mouse (or under a
 hovered turn-order chip) on the right. In missions, the green ★

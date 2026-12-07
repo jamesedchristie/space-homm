@@ -325,6 +325,9 @@ func _sample(at: float) -> Array:
 func move_along(points: Array[Vector3], step_time: float = 0.16) -> void:
 	if points.is_empty():
 		return
+	if _is_ship and not _spins:
+		await _fly_along(points, step_time)
+		return
 	var tw := create_tween()
 	var prev := position
 	var heading := -rotation.y
@@ -349,6 +352,41 @@ func move_along(points: Array[Vector3], step_time: float = 0.16) -> void:
 		arc.tween_property(self, "_lift", 0.0, total * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	set_engines(true)
 	await tw.finished
+	set_engines(false)
+
+
+## Ships fly one smooth curve through the path's cells (no stopping at each hex): they swing
+## round onto the course, speed up and slow down over the whole move, bank with the turns and
+## climb out in a shallow arc.
+func _fly_along(points: Array[Vector3], step_time: float) -> void:
+	var pts: Array[Vector3] = [position]
+	pts.append_array(points)
+	var n := points.size()
+	var total := step_time * (n + 1.2) * (1.0 if n > 1 else 1.3)
+	var start := -rotation.y
+	var st := {"heading": start}
+	var step := func(t: float) -> void:
+		var p := BattleBoard3D._catmull(pts, t)
+		var ahead := BattleBoard3D._catmull(pts, minf(t + 0.015, 1.0))
+		position = p
+		var d := ahead - p
+		if d.length() > 0.0005:
+			var course := atan2(d.z, d.x)
+			# Turn onto the course over the first stretch rather than snapping round.
+			var heading := lerp_angle(start, course, smoothstep(0.0, 0.18, t))
+			var turn := wrapf(heading - float(st["heading"]), -PI, PI)
+			st["heading"] = heading
+			face_angle(heading)
+			_bank = lerpf(_bank, clampf(-turn * 9.0, -0.7, 0.7), 0.25)
+		_lift = minf(0.18 + 0.05 * n, 0.45) * sin(PI * t)
+	set_engines(true)
+	var tw := create_tween()
+	tw.tween_method(step, 0.0, 1.0, total).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
+	position = points[n - 1]
+	_lift = 0.0
+	var settle := create_tween()
+	settle.tween_property(self, "_bank", 0.0, 0.25).set_trans(Tween.TRANS_SINE)
 	set_engines(false)
 
 

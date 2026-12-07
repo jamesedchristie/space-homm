@@ -10,7 +10,7 @@
   "affects": "all",
   "requires_los": false,
   "effects": [
-    {"type": "damage", "amount": [18, 26], "damage_type": "explosive"},
+    {"type": "damage", "amount": [14, 30], "damage_type": "explosive"},
     {"type": "apply_status", "status": "hull_breach", "duration": 2, "chance": 0.5}
   ],
   "fx": "torpedo"

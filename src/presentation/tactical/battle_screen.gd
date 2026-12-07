@@ -280,9 +280,20 @@ func _play(events: Array[Dictionary], token: int) -> void:
 				board.set_unit_values(e["target"], e["hull"], e["shields"], int(e.get("count", -1)))
 				board.unit_hit(e["target"], e["source"], e["shield_damage"] > 0)
 				var text := "-%d" % (e["shield_damage"] + e["hull_damage"])
+				# Where the roll fell in the weapon's range: a solid hit or a glancing one.
+				var quality := float(e.get("quality", -1.0))
+				var col := Palette.HULL if e["hull_damage"] > 0 else Palette.SHIELDS
+				if quality >= 0.85:
+					text += "!"
+					col = col.lightened(0.35)
+					board.float_text(e["target"], "Solid hit", Palette.ACTIVE, 22.0)
+					board.shake(0.06 + 0.04 * minf(float(e["hull_damage"]) / 60.0, 2.0))
+				elif quality >= 0.0 and quality <= 0.15:
+					col = col.darkened(0.25)
+					board.float_text(e["target"], "glancing", Palette.TEXT_DIM, 22.0)
 				if int(e.get("ships_lost", 0)) > 0 and int(e.get("count", 0)) > 0:
 					text += "  ·  %d ship%s lost" % [int(e["ships_lost"]), "" if int(e["ships_lost"]) == 1 else "s"]
-				board.float_text(e["target"], text, Palette.HULL if e["hull_damage"] > 0 else Palette.SHIELDS)
+				board.float_text(e["target"], text, col)
 				await _wait(0.15)
 			BattleEvents.HEALED:
 				board.float_text(e["target"], "+%d %s" % [e["amount"], e["stat"]], Palette.GOOD)
@@ -543,19 +554,55 @@ func _ability_entries(unit: BattleUnit) -> Array[Dictionary]:
 		out.append({
 			"id": id, "name": def.get("name", id), "ap_cost": int(def.get("ap_cost", 0)),
 			"cooldown": unit.cooldown_of(id), "enabled": reason.is_empty(), "reason": reason,
-			"description": def.get("description", ""), "selected": id == selected_ability, "hotkey": i + 1,
+			"description": def.get("description", "") + _damage_line(def, unit), "selected": id == selected_ability, "hotkey": i + 1,
 		})
 	return out
 
 
 ## What the selected ability would do at the target, for the cursor tip: per unit hit, the
 ## damage, ships destroyed, class counters, cover and statuses.
+## "\nDamage 7–17 per ship (swingy)" for the ability tooltip: each weapon's own spread.
+func _damage_line(def: Dictionary, unit: BattleUnit) -> String:
+	for e: Dictionary in def.get("effects", []):
+		if e.get("type", "") != "damage" or not e.get("amount") is Array:
+			continue
+		var lo := float(e["amount"][0])
+		var hi := float(e["amount"][1])
+		var spread := (hi - lo) / maxf((hi + lo) / 2.0, 1.0)
+		var feel := "steady" if spread < 0.25 else ("swingy" if spread > 0.6 else "")
+		var per := " per ship" if unit.count > 1 else ""
+		return "\nDamage %d–%d%s%s" % [int(lo), int(hi), per, "" if feel.is_empty() else " (%s)" % feel] \
+				+ ("; a stack's ships each roll, so big stacks hit close to the average" if unit.count > 1 and feel == "swingy" else "")
+	return ""
+
+
+## Worst and best case of the selected ability at the target (preview_roll 0 and 1), by unit id.
+func _preview_bounds(active: BattleUnit, target: Vector2i) -> Array:
+	var out := []
+	for f in [0.0, 1.0]:
+		engine.preview_roll = f
+		var by := {}
+		for p in engine.preview_ability(active.id, selected_ability, target):
+			by[p["unit"]] = p
+		out.append(by)
+	engine.preview_roll = 0.5
+	return out
+
+
+## "40" or "32–48".
+static func _span(a: int, b: int) -> String:
+	return str(a) if a == b else "%d–%d" % [mini(a, b), maxi(a, b)]
+
+
 func _preview_bbcode(active: BattleUnit, target: Vector2i) -> String:
 	var dim := Palette.TEXT_DIM.to_html(false)
 	var out := PackedStringArray()
 	out.append("[b]%s[/b]" % data.abilities[selected_ability].get("name", selected_ability))
 	var any := false
+	var bounds := _preview_bounds(active, target)
 	for p in engine.preview_ability(active.id, selected_ability, target):
+		var lo: Dictionary = bounds[0].get(p["unit"], p)
+		var hi: Dictionary = bounds[1].get(p["unit"], p)
 		any = true
 		var u := engine.state.get_unit(p["unit"])
 		var col := Palette.team_color(u.team).to_html(false)
@@ -564,16 +611,19 @@ func _preview_bbcode(active: BattleUnit, target: Vector2i) -> String:
 			head += "  [color=#%s]FRIENDLY[/color]" % Palette.BAD.to_html(false)
 		out.append(head)
 		var dmg := PackedStringArray()
-		if p["shield_damage"] > 0:
-			dmg.append("[color=#%s]−%d shields[/color]" % [Palette.SHIELDS.to_html(false), p["shield_damage"]])
-		if p["hull_damage"] > 0:
-			dmg.append("[color=#%s]−%d hull[/color]" % [Palette.HULL.to_html(false), p["hull_damage"]])
+		if int(hi["shield_damage"]) > 0:
+			dmg.append("[color=#%s]−%s shields[/color]" % [Palette.SHIELDS.to_html(false), _span(int(lo["shield_damage"]), int(hi["shield_damage"]))])
+		if int(hi["hull_damage"]) > 0:
+			dmg.append("[color=#%s]−%s hull[/color]" % [Palette.HULL.to_html(false), _span(int(lo["hull_damage"]), int(hi["hull_damage"]))])
 		if p["heal"] > 0:
 			dmg.append("[color=#%s]+%d[/color]" % [Palette.GOOD.to_html(false), p["heal"]])
-		if p["lethal"]:
-			dmg.append("[color=#%s][b]DESTROYED[/b][/color]" % Palette.BAD.to_html(false))
-		elif int(p.get("kills", 0)) > 0 and u.count > 1:
-			dmg.append("[color=#%s]%d of %d ships lost[/color]" % [Palette.BAD.to_html(false), int(p["kills"]), u.count])
+		var bad := Palette.BAD.to_html(false)
+		if lo["lethal"]:
+			dmg.append("[color=#%s][b]DESTROYED[/b][/color]" % bad)
+		elif hi["lethal"]:
+			dmg.append("[color=#%s]may be destroyed[/color]" % bad)
+		elif int(hi.get("kills", 0)) > 0 and u.count > 1:
+			dmg.append("[color=#%s]%s of %d ships lost[/color]" % [bad, _span(int(lo.get("kills", 0)), int(hi.get("kills", 0))), u.count])
 		if not dmg.is_empty():
 			out.append("  " + "   ".join(dmg))
 		var notes := PackedStringArray()

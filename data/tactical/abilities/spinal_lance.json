@@ -13,10 +13,7 @@
   "effects": [
     {
       "type": "damage",
-      "amount": [
-        52,
-        64
-      ],
+      "amount": [54, 62],
       "damage_type": "kinetic"
     }
   ],

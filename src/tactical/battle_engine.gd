@@ -21,6 +21,10 @@ var current_ability: Dictionary = {}
 var preview_from_cell: Variant = null
 ## Damage scale for the attack being resolved (reaction shots hit softer).
 var damage_scale := 1.0
+## Previews: where in each damage range to look (0 worst case, 0.5 average, 1 best case).
+var preview_roll := 0.5
+## While a rolled hit lands: where the roll fell in its range (DAMAGE_DEALT "quality"), else -1.
+var roll_quality := -1.0
 const REACTION_DAMAGE := 0.75
 var data: DataRegistry
 var _events: Array[Dictionary] = []
@@ -398,6 +402,7 @@ func deal_damage(source: BattleUnit, target: BattleUnit, raw: float, params: Dic
 		"hull": target.hull,
 		"count": target.count,
 		"ships_lost": ships_lost,
+		"quality": roll_quality,
 	})
 	if target.count <= 0:
 		_destroy(target, source)
