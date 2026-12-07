@@ -54,6 +54,7 @@ var _target_shield: Array
 var _target_hull: Array
 var _target_stats: Label
 var _target_role: Label
+var _target_note: Label
 var _log: RichTextLabel
 var _log_panel: PanelContainer
 var _log_button: Button
@@ -162,7 +163,9 @@ func show_unit(unit: BattleUnit, data: DataRegistry) -> void:
 
 ## The unit under the mouse (or a hovered turn-order chip), on the right of the bottom panel.
 ## null hides the card.
-func show_target(unit: BattleUnit, data: DataRegistry, viewer_team: int) -> void:
+func show_target(unit: BattleUnit, data: DataRegistry, viewer_team: int, note: String = "") -> void:
+	_target_note.text = note
+	_target_note.visible = not note.is_empty() and unit != null
 	# The card keeps its place (the abilities don't reflow as the mouse moves); empty, it says what it's for.
 	_target_card.modulate.a = 1.0 if unit != null else 0.45
 	_target_shield[2].visible = unit != null
@@ -478,6 +481,10 @@ func _build() -> void:
 	_target_role.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_target_role.mouse_filter = Control.MOUSE_FILTER_PASS
 	tbox.add_child(_target_role)
+	_target_note = _label("", 12, Palette.BAD)
+	_target_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_target_note.visible = false
+	tbox.add_child(_target_note)
 
 	# Live feed over the map (top right), and the full combat log drawer (L).
 	_feed = VBoxContainer.new()

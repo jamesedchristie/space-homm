@@ -95,6 +95,12 @@ func refresh_unit(u: BattleUnit, is_visible: bool) -> void:
 	views[u.id].visible = is_visible
 
 
+func set_screened(marks: Dictionary) -> void:
+	for id: String in views:
+		views[id].screened = int(marks.get(id, 0))
+		views[id].queue_redraw()
+
+
 func set_unit_values(unit_id: String, hull: int, shields: int, count: int = -1) -> void:
 	views[unit_id].set_values(hull, shields, count)
 

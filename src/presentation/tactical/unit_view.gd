@@ -31,6 +31,8 @@ var is_active := false
 var _hull := 1
 var _max_hull := 1
 var _count := 1
+## Escorts screening this unit against the acting strike craft (0: not screened).
+var screened := 0
 var _shields := 0
 var _max_shields := 1
 var _status_text := ""
@@ -203,6 +205,8 @@ func _draw() -> void:
 		draw_circle(badge, 8.0, Color(0, 0, 0, 0.75))
 		draw_arc(badge, 8.0, 0, TAU, 20, team_color.lightened(0.2), 1.5, true)
 		draw_string(font, badge + Vector2(-8, 4), str(count), HORIZONTAL_ALIGNMENT_CENTER, 16, 11, Palette.TEXT)
+	if screened > 0:
+		BoardOverlay3D.draw_screen_badge(self, Vector2(-radius * 0.85, -radius * 0.8), screened)
 	draw_string(font, Vector2(-60, y + 20.0), display_name, HORIZONTAL_ALIGNMENT_CENTER, 120, 11, Palette.TEXT)
 	if not _status_text.is_empty():
 		draw_string(font, Vector2(-70, -radius - 6.0), _status_text, HORIZONTAL_ALIGNMENT_CENTER, 140, 10, Palette.ACTIVE)

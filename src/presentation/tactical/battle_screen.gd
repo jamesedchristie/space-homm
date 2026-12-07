@@ -456,7 +456,13 @@ func _refresh() -> void:
 	if hovered != null and (not hovered.alive or not _can_see(hovered) or hovered == active):
 		hovered = null
 	hud.show_unit(active, data)
-	hud.show_target(hovered, data, _viewer_team)
+	var screened := _screen_marks(active)
+	board.set_screened(screened)
+	var note := ""
+	if hovered != null and screened.has(hovered.id):
+		var n := int(screened[hovered.id])
+		note = "Screened: %d escort%s fire%s point defence at %s first" % [n, "" if n == 1 else "s", "s" if n == 1 else "", active.name]
+	hud.show_target(hovered, data, _viewer_team, note)
 	var tip := ""
 
 	var human := not _busy and _is_human_turn()
@@ -530,6 +536,28 @@ func _cover_marks(unit: BattleUnit, cells: Array[Vector2i]) -> Dictionary:
 			out[c] = "full"
 		elif worst == 1:
 			out[c] = "half"
+	return out
+
+
+## Screening against the acting strike craft: enemy unit id -> visible escorts that would fire
+## point defence if it attacked that unit. {} when the acting unit isn't screened against.
+func _screen_marks(active: BattleUnit) -> Dictionary:
+	var out := {}
+	if active == null or not _can_see(active):
+		return out
+	var attack: Dictionary = {}
+	for id in active.abilities:
+		var ab: Dictionary = data.abilities[id]
+		if ab.get("target", "enemy") != "self" and BattleEngine.deals_damage(ab):
+			attack = ab
+			break
+	if attack.is_empty():
+		return out
+	for u in engine.state.living_enemies_of(active):
+		if _can_see(u):
+			var n := engine.screeners(active, attack, u.cell).filter(func(w: BattleUnit) -> bool: return _can_see(w)).size()
+			if n > 0:
+				out[u.id] = n
 	return out
 
 

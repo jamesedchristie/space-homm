@@ -20,6 +20,8 @@ var camera: Camera3D
 var views: Dictionary = {}  # unit id -> Unit3D
 ## [{"pos": Vector3, "label": String, "color": Color}] drawn by the overlay.
 var marker_labels: Array[Dictionary] = []
+## Unit id -> escorts screening it (see set_screened); drawn by the overlay.
+var screened: Dictionary = {}
 
 var _world: Node3D
 var _rig: BoardCamera3D
@@ -271,6 +273,10 @@ func refresh_unit(u: BattleUnit, is_visible: bool) -> void:
 	views[u.id].refresh(u)
 	views[u.id].visible = is_visible
 	_sync_craft(views[u.id])
+
+
+func set_screened(marks: Dictionary) -> void:
+	screened = marks
 
 
 func set_unit_values(unit_id: String, hull: int, shields: int, count: int = -1) -> void:

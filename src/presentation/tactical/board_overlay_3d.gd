@@ -56,12 +56,27 @@ func _draw() -> void:
 			draw_rect(r, Color(0.02, 0.04, 0.08, 0.9))
 			draw_rect(r, view.team_color, false, 1.5)
 			draw_string(font, r.position + Vector2(5, 13), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+		if board.screened.has(view.unit_id):
+			draw_screen_badge(self, p + Vector2(-w / 2.0 - 13, 3), int(board.screened[view.unit_id]))
 		var name_color := Palette.ACTIVE if view.is_active else Palette.TEXT
 		draw_string_outline(font, p + Vector2(-70, -6), view.display_name, HORIZONTAL_ALIGNMENT_CENTER, 140, 12, 4, Color(0, 0, 0, 0.85))
 		draw_string(font, p + Vector2(-70, -6), view.display_name, HORIZONTAL_ALIGNMENT_CENTER, 140, 12, name_color)
 		if not view.status_text.is_empty():
 			draw_string_outline(font, p + Vector2(-80, -20), view.status_text, HORIZONTAL_ALIGNMENT_CENTER, 160, 10, 4, Color(0, 0, 0, 0.85))
 			draw_string(font, p + Vector2(-80, -20), view.status_text, HORIZONTAL_ALIGNMENT_CENTER, 160, 10, Palette.ACTIVE)
+
+
+## A small shield: this unit is screened by point defence (n escorts would fire first).
+static func draw_screen_badge(ci: CanvasItem, c: Vector2, n: int) -> void:
+	var s := 7.0
+	var pts := PackedVector2Array([c + Vector2(-s, -s), c + Vector2(s, -s), c + Vector2(s, s * 0.15),
+			c + Vector2(0, s * 1.25), c + Vector2(-s, s * 0.15)])
+	ci.draw_colored_polygon(pts, Color(0.03, 0.04, 0.08, 0.92))
+	var closed := pts.duplicate()
+	closed.append(pts[0])
+	ci.draw_polyline(closed, Palette.BAD, 1.6, true)
+	var font := ThemeDB.fallback_font
+	ci.draw_string(font, c + Vector2(-s, 4), str(n) if n > 1 else "PD", HORIZONTAL_ALIGNMENT_CENTER, s * 2.0, 8 if n <= 1 else 10, Palette.BAD.lightened(0.3))
 
 
 func _bar(origin: Vector2, width: float, ratio: float, color: Color) -> void:

@@ -45,6 +45,12 @@ func set_unit_values(_unit_id: String, _hull: int, _shields: int, _count: int = 
 	pass
 
 
+## Screening: units covered by point defence against the acting strike craft (unit id -> number of
+## escorts that would fire). {} clears the badges.
+func set_screened(_marks: Dictionary) -> void:
+	pass
+
+
 func set_unit_visible(_unit_id: String, _visible: bool) -> void:
 	pass
 
