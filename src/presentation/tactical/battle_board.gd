@@ -51,6 +51,25 @@ func set_screened(_marks: Dictionary) -> void:
 	pass
 
 
+## Screening: the escorts that would fire point defence (their cells) and how far they cover;
+## the covered area is drawn with a red edge and each escort gets a red ring. [] clears it.
+func set_screen_zones(_escorts: Array[Vector2i], _radius: int) -> void:
+	pass
+
+
+## Cells within radius of any of the escorts.
+static func screen_zone(grid: TacticalGrid, escorts: Array[Vector2i], radius: int) -> Dictionary:
+	var out := {}
+	if escorts.is_empty():
+		return out
+	for c in grid.cells():
+		for e in escorts:
+			if grid.distance(c, e) <= radius:
+				out[c] = true
+				break
+	return out
+
+
 func set_unit_visible(_unit_id: String, _visible: bool) -> void:
 	pass
 

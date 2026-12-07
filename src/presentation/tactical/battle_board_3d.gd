@@ -279,6 +279,41 @@ func set_screened(marks: Dictionary) -> void:
 	screened = marks
 
 
+var _zone: Dictionary = {}
+var _zone_escorts: Array[Vector2i] = []
+
+
+func set_screen_zones(escorts: Array[Vector2i], radius: int) -> void:
+	if escorts == _zone_escorts and (escorts.is_empty() or not _zone.is_empty()):
+		return
+	_zone_escorts = escorts.duplicate()
+	_zone = screen_zone(engine.state.grid, escorts, radius)
+	_redraw_overlays()
+
+
+## The screened area: a faint red wash with a band along its outer edge, and a ring on each escort.
+func _screen_area(im: Dictionary, y: float) -> void:
+	if _zone.is_empty():
+		return
+	var edge := Color(Palette.BAD, 0.85)
+	for c: Vector2i in _zone:
+		BoardGeometry.fill_poly(im, _cell_poly(c, 1.0), Color(Palette.BAD, 0.035), y)
+		var center := world(c)
+		var poly := _cell_poly(c, 1.0)
+		var inner := _cell_poly(c, 0.9)
+		for i in poly.size():
+			var j := (i + 1) % poly.size()
+			var across := (poly[i] + poly[j]) - center
+			var nb := engine.state.grid.from_pixel(Vector2(across.x, across.z) / SCALE, GridMapView.CELL_SIZE)
+			if _zone.has(nb):
+				continue
+			for v in [poly[i], poly[j], inner[j], poly[i], inner[j], inner[i]]:
+				im["c"].append(edge)
+				im["v"].append(Vector3(v.x, y + 0.001, v.z))
+	for e in _zone_escorts:
+		_outline_cell(im, e, y + 0.002, 0.08, Color(Palette.BAD, 0.9))
+
+
 func set_unit_values(unit_id: String, hull: int, shields: int, count: int = -1) -> void:
 	views[unit_id].hull = hull
 	views[unit_id].shields = shields
@@ -614,6 +649,7 @@ func _redraw_overlays() -> void:
 	else:
 		for c in _reach:
 			BoardGeometry.fill_poly(im, _cell_poly(c, 1.0), Color(Palette.REACHABLE, 0.07 if BoardGeometry.high_quality() else 0.15), y)
+	_screen_area(im, y + 0.0005)
 	for c: Vector2i in _cover_marks:
 		if not _reach.has(c):
 			continue

@@ -11,6 +11,9 @@ var grid: TacticalGrid
 var _reachable: Dictionary = {}
 ## Battle maps: cover the active unit would have on reachable cells (cell -> "full" | "half").
 var cover_marks: Dictionary = {}
+## Screening (battles): cells escorts cover against the acting strike craft, and the escorts' cells.
+var screen_zone: Dictionary = {}
+var screen_escorts: Array[Vector2i] = []
 var _targets: Dictionary = {}
 var _area: Dictionary = {}
 var _path: Array[Vector2i] = []
@@ -149,12 +152,15 @@ func _draw() -> void:
 			if cover_marks.has(c):
 				var col := Color(0.3, 0.95, 0.45, 0.28) if cover_marks[c] == "full" else Color(1.0, 0.75, 0.2, 0.24)
 				draw_colored_polygon(poly, col)
+		if screen_zone.has(c):
+			draw_colored_polygon(poly, Color(Palette.BAD, 0.06))
 		if _targets.has(c):
 			draw_colored_polygon(poly, Palette.TARGET)
 		if _area.has(c):
 			draw_colored_polygon(poly, Palette.AREA)
 		_outline(poly, Palette.CELL_LINE, 1.0)
 
+	_draw_screen_edge()
 	_draw_scenery()
 	for i in range(1, _path.size()):
 		draw_line(cell_center(_path[i - 1]), cell_center(_path[i]), Palette.PATH, 3.0, true)
@@ -289,6 +295,19 @@ func _draw_crates(c: Vector2i) -> void:
 		var r := Rect2(center + offset - Vector2(s, s) * 0.45, Vector2(s, s) * 0.9)
 		draw_rect(r, Color(0.45, 0.5, 0.38))
 		draw_rect(r, Color(0.25, 0.28, 0.2), false, 1.5)
+
+
+## The outer edge of the screened area, and a ring on each screening escort.
+func _draw_screen_edge() -> void:
+	for c: Vector2i in screen_zone:
+		var center := cell_center(c)
+		var poly := grid.cell_polygon(c, CELL_SIZE)
+		for i in poly.size():
+			var j := (i + 1) % poly.size()
+			if not screen_zone.has(grid.from_pixel(poly[i] + poly[j] - center, CELL_SIZE)):
+				draw_line(poly[i], poly[j], Color(Palette.BAD, 0.7), 2.0, true)
+	for e in screen_escorts:
+		draw_arc(cell_center(e), CELL_SIZE * 0.5, 0, TAU, 32, Color(Palette.BAD, 0.85), 2.0, true)
 
 
 func _outline(poly: PackedVector2Array, color: Color, width: float) -> void:

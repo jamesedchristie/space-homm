@@ -95,6 +95,12 @@ func refresh_unit(u: BattleUnit, is_visible: bool) -> void:
 	views[u.id].visible = is_visible
 
 
+func set_screen_zones(escorts: Array[Vector2i], radius: int) -> void:
+	map_view.screen_zone = screen_zone(map_view.grid, escorts, radius)
+	map_view.screen_escorts = escorts.duplicate()
+	map_view.queue_redraw()
+
+
 func set_screened(marks: Dictionary) -> void:
 	for id: String in views:
 		views[id].screened = int(marks.get(id, 0))

@@ -176,8 +176,9 @@ included. When strike craft attack a covered ship, each covering escort fires po
 first (its flak if it has some, at a little over half strength), once per round per escort; ships
 shot down on the way in don't fire, and a wing shot down entirely never lands its attack. So park
 escorts next to your capital ships, and send a cheap wing in first to draw the flak before the
-bombers go in. While a strike craft acts, every ship it would be screened from attacking carries a red shield
-badge on the board ("PD", or the number of escorts covering it), the target card says so, and the
+bombers go in. While a strike craft acts, the area the enemy's escorts cover is outlined in red on the board
+(with a red ring on each escort that still has its point defence this round), every ship it would
+be screened from attacking carries a red shield badge ("PD", or the number of escorts covering it), the target card says so, and the
 attack preview shows the point defence you would fly into. The AI weighs it.
 
 **Damage rolls.** Every weapon rolls its damage in a range of its own, with the same average as

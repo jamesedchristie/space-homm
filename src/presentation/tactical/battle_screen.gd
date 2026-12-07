@@ -456,8 +456,10 @@ func _refresh() -> void:
 	if hovered != null and (not hovered.alive or not _can_see(hovered) or hovered == active):
 		hovered = null
 	hud.show_unit(active, data)
-	var screened := _screen_marks(active)
+	var escorts: Array[Vector2i] = []
+	var screened := _screen_marks(active, escorts)
 	board.set_screened(screened)
+	board.set_screen_zones(escorts, int(data.roles.get("screening", {}).get("range", 2)))
 	var note := ""
 	if hovered != null and screened.has(hovered.id):
 		var n := int(screened[hovered.id])
@@ -541,7 +543,8 @@ func _cover_marks(unit: BattleUnit, cells: Array[Vector2i]) -> Dictionary:
 
 ## Screening against the acting strike craft: enemy unit id -> visible escorts that would fire
 ## point defence if it attacked that unit. {} when the acting unit isn't screened against.
-func _screen_marks(active: BattleUnit) -> Dictionary:
+## escorts_out receives the cells of the escorts that would do the screening.
+func _screen_marks(active: BattleUnit, escorts_out: Array[Vector2i] = []) -> Dictionary:
 	var out := {}
 	if active == null or not _can_see(active):
 		return out
@@ -555,9 +558,12 @@ func _screen_marks(active: BattleUnit) -> Dictionary:
 		return out
 	for u in engine.state.living_enemies_of(active):
 		if _can_see(u):
-			var n := engine.screeners(active, attack, u.cell).filter(func(w: BattleUnit) -> bool: return _can_see(w)).size()
-			if n > 0:
-				out[u.id] = n
+			var seen := engine.screeners(active, attack, u.cell).filter(func(w: BattleUnit) -> bool: return _can_see(w))
+			if not seen.is_empty():
+				out[u.id] = seen.size()
+			for w: BattleUnit in seen:
+				if w.cell not in escorts_out:
+					escorts_out.append(w.cell)
 	return out
 
 
