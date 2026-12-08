@@ -527,3 +527,30 @@ func test_old_saves_are_refused() -> void:
 	var save := GalaxySave.to_dict(e, "the_drift")
 	save["version"] = 3
 	assert_true(GalaxySave.from_dict(e.data, save).has("error"), "saves from before the system layer can't be loaded")
+
+
+func test_depart_beside_a_full_fleet_in_orbit() -> void:
+	var e := _world([["a", "test_dummy", 1, 2], ["b", "test_dummy", 9, 0]], {"home_a": [_ship("constructor", "a", "Jack")]})
+	var home: Planet = e.state.planets["home_a"]
+	# A warfleet with every slot taken sits in orbit.
+	var guard := Fleet.new()
+	guard.id = "guard"
+	guard.owner = "a"
+	guard.cell = home.cell
+	guard.name = "Guard"
+	var units := ["interceptor", "bomber", "corvette", "frigate", "destroyer", "cruiser"]
+	for i in EmpireRules.MAX_FLEET_SIZE:
+		guard.ships.append({"uid": "g%d" % i, "unit": units[i], "name": units[i], "hull": 50})
+	e.state.fleets["guard"] = guard
+	assert_false(guard.can_take(e.data, "constructor"))
+	var jack: String = home.civilians[0]["uid"]
+	var result := e.submit(CivilianCommand.new("a", "home_a", jack, CivilianCommand.DEPART))
+	assert_true(result.ok, result.error)
+	assert_true(home.civilians.is_empty())
+	assert_eq(guard.ships.size(), EmpireRules.MAX_FLEET_SIZE, "the full fleet is left alone")
+	var convoy: Fleet = null
+	for f in e.state.fleets_of("a"):
+		if f.ships.any(func(s: Dictionary) -> bool: return s["uid"] == jack):
+			convoy = f
+	assert_true(convoy != null and convoy.cell != home.cell, "it takes off on a free neighbouring cell")
+	assert_eq(e.state.grid.distance(convoy.cell, home.cell), 1)

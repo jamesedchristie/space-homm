@@ -116,8 +116,12 @@ static func command_error(engine: GalaxyEngine, cmd: CivilianCommand) -> String:
 				return "That ship is already in orbit"
 			if not entry["ship"]["job"].is_empty():
 				return "That ship is working"
+			# Our own fleet in orbit takes the ship, or, if it's full, the ship takes off beside it.
 			var fleet := engine.state.fleet_at(planet.cell)
-			if fleet != null and (fleet.owner != cmd.faction_id or not fleet.can_take(engine.data, entry["ship"]["unit"])):
+			if fleet != null and fleet.owner != cmd.faction_id:
+				return "No room in orbit"
+			if fleet != null and not fleet.can_take(engine.data, entry["ship"]["unit"]) \
+					and engine._free_neighbor(planet.cell, cmd.faction_id) == null:
 				return "No room in orbit"
 		CivilianCommand.CANCEL:
 			if not entry["deployed"] or entry["ship"]["job"].is_empty():

@@ -309,3 +309,30 @@ func test_deposits_and_stockpiles_survive_a_save() -> void:
 	var e3: GalaxyEngine = GalaxySave.from_dict(_data, old)["engine"]
 	assert_eq(int(e3.state.resources["patrol"]["exotic_matter"]), 0)
 	assert_eq(DepositRules.of(e3.state.home_planet("patrol").bodies[0]), {})
+
+
+func test_a_particle_collider_makes_exotic_matter_when_the_deposits_are_out_of_reach() -> void:
+	var e := GalaxyEngine.from_campaign(_data, "solar_age", 3)
+	e.start()
+	var s := e.state
+	s.research["patrol"]["known"].append_array(["scientific_method", "exotic_physics"])
+	s.resources["patrol"]["credits"] = 2000
+	s.resources["patrol"]["alloys"] = 2000
+	var home: Planet = s.planets_of("patrol")[0]
+	home.queue = {}
+	var colony: Dictionary = {}
+	for b: Dictionary in home.bodies:
+		if "colony" in b.get("buildings", []):
+			colony = b
+	colony["pop"] = 10  # room for another building
+	var ai := GalaxyAI.new()
+	assert_true(ai._needs_collider(e, "patrol"), "Hyperdrive needs exotic matter and nothing yields any")
+	var opt: Array = EmpireRules.build_options(e, home).filter(func(o: Dictionary) -> bool: return o["id"] == "particle_collider")
+	assert_eq(opt.size(), 1)
+	assert_true(opt[0]["ok"], opt[0]["reason"])
+	var choice := ai.choose_build(e, home)
+	assert_eq(choice.get("id", ""), "particle_collider")
+	assert_true(e.submit(QueueBuildCommand.new("patrol", home.id, choice["kind"], choice["id"], choice.get("body", ""))).ok)
+	assert_false(GalaxyAI.new()._needs_collider(e, "patrol"), "one is enough")
+	colony["buildings"].append("particle_collider")
+	assert_eq(int(EmpireRules.income(e, "patrol").get("exotic_matter", 0)), 1, "+1 exotic matter a turn, no deposit needed")

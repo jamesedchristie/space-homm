@@ -295,7 +295,7 @@ from and what they're for) and spent by costs:
 | --- | --- | --- | --- |
 | **Volatiles** (ice, helium-3) | ice moons, gas giants, arctic and ocean worlds, icy asteroids | Gas Refinery, the new **Ice Mine**, a Mining Base on an icy asteroid, a colony on its own world | Colony Ships, Hydroponic Farms, Orbital Habitats, the Galactic Exchange, Hyperdrive fuel |
 | **Rare Elements** | volcanic worlds, asteroid belts, some barren rocks and deserts | Mining Base (or a colony on its own world) | Destroyers, Cruisers, Defense Platforms, Planetary Shields, the Stellar Forge, Fleet Command Nexus, Ascension Gate |
-| **Exotic Matter** | very rare: anomalous moons and rocks, deep belt pockets | **Exotic Containment** (needs the Exotic Physics tech; may be built over another development) | Hyperdrive, the Ascension Gate |
+| **Exotic Matter** | very rare: anomalous moons and rocks, deep belt pockets | **Exotic Containment** (needs the Exotic Physics tech; may be built over another development); without a deposit in reach, a **Particle Collider** on a colony (Exotic Physics; 240 credits, 140 alloys) makes +1 a turn | Hyperdrive, the Ascension Gate |
 
 Every body has 0-2 **deposits** with a richness of 1-3 (shown as pips: "◆ Rare Elements ●●○"), rolled by body
 type. A development that extracts a deposit yields its richness per turn on top of its normal yield (a

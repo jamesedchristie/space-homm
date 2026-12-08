@@ -2311,8 +2311,11 @@ func _fail_order(fleet: Fleet, reason: String) -> void:
 
 
 func _depart(planet: Planet, ship: Dictionary) -> void:
-	planet.civilians.erase(ship)
 	var fleet := state.fleet_at(planet.cell)
+	if fleet != null and not fleet.can_take(data, ship["unit"]):
+		_launch_civilian(planet, ship)  # our fleet in orbit is full: take off beside it
+		return
+	planet.civilians.erase(ship)
 	if fleet == null:
 		fleet = Fleet.new()
 		fleet.id = state.make_uid("fleet")

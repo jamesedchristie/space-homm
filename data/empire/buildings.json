@@ -149,6 +149,20 @@
       "exotic_matter"
     ]
   },
+  "particle_collider": {
+    "name": "Particle Collider",
+    "description": "A ring accelerator around a colony world that forges exotic matter a few particles at a time: +1 exotic matter a turn with no deposit needed. Slow and costly, it's the way to Hyperdrive when the deposits are out of reach.",
+    "needs": "colony",
+    "requires_tech": "exotic_physics",
+    "cost": {
+      "credits": 240,
+      "alloys": 140
+    },
+    "turns": 5,
+    "yields": {
+      "exotic_matter": 1
+    }
+  },
   "trade_hub": {
     "name": "Trade Hub",
     "description": "Markets and docks. Needs a colony.",

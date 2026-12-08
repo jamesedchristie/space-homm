@@ -674,7 +674,10 @@ func choose_build(engine: GalaxyEngine, planet: Planet) -> Dictionary:
 	var buildings := {}
 	var megaprojects := {}
 	var saving := false
+	var collider: Dictionary = {}
 	for option in EmpireRules.build_options(engine, planet):
+		if option["id"] == "particle_collider":
+			collider = option
 		if option["kind"] == "megaproject":
 			if option["ok"]:
 				megaprojects[option["id"]] = option
@@ -692,6 +695,13 @@ func choose_build(engine: GalaxyEngine, planet: Planet) -> Dictionary:
 			if keep.is_empty() or _body_pop(planet, option["body"]) > _body_pop(planet, keep["body"]):
 				if _building_sensible(engine, planet, option):
 					buildings[option["id"]] = option
+	# Exotic matter is all that stands between us and Hyperdrive and nothing yields it: this colony
+	# builds a Particle Collider, saving up for it rather than buying more ships unless enemies are at the door.
+	if not collider.is_empty() and _needs_collider(engine, faction_id):
+		if collider["ok"]:
+			return collider
+		if EmpireRules.lacks_resources(collider["reason"]) and not _warships_near(engine, faction_id, planet.cell):
+			return {}
 	ships.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return engine.data.units[a["id"]]["stats"]["max_hull"] > engine.data.units[b["id"]]["stats"]["max_hull"])
 	var mine := DiplomacyRules.military_strength(engine, faction_id)
@@ -769,6 +779,8 @@ func _building_sensible(engine: GalaxyEngine, planet: Planet, option: Dictionary
 			return false
 		"academy":
 			return EmpireRules.pop(b) >= 2
+		"particle_collider":
+			return _needs_collider(engine, faction_id)
 		"commerce_exchange":
 			return EmpireRules.pop(b) >= 2
 		"sensor_array":
@@ -788,6 +800,20 @@ func _building_sensible(engine: GalaxyEngine, planet: Planet, option: Dictionary
 					if engine.state.grid.distance(p.cell, planet.cell) < 8:
 						return false
 			return gates < 4
+	return true
+
+
+## Whether the faction should build a Particle Collider: the goal needs exotic matter, it yields
+## none, and it has no collider standing or under construction.
+func _needs_collider(engine: GalaxyEngine, faction_id: String) -> bool:
+	if not _need_of(engine, faction_id).has("exotic_matter") or int(EmpireRules.income(engine, faction_id).get("exotic_matter", 0)) > 0:
+		return false
+	for p: Planet in engine.state.planets_of(faction_id):
+		if p.queue.get("item", "") == "particle_collider" or p.backlog.any(func(x: Dictionary) -> bool: return x["item"] == "particle_collider"):
+			return false
+		for b: Dictionary in p.bodies:
+			if "particle_collider" in b.get("buildings", []):
+				return false
 	return true
 
 
@@ -1124,21 +1150,29 @@ func _civilian_command(engine: GalaxyEngine, faction_id: String) -> GalaxyComman
 				var best := _best_colony_body(engine, planet, faction_id)
 				if best.is_empty():
 					if entry["deployed"] and not _colony_targets(engine, faction_id).is_empty():
-						return _checked(engine, CivilianCommand.new(faction_id, planet.id, ship["uid"], CivilianCommand.DEPART))
+						var cmd := _checked(engine, CivilianCommand.new(faction_id, planet.id, ship["uid"], CivilianCommand.DEPART))
+						if cmd != null:
+							return cmd
 					continue
 				# The first colony founds the capital wherever we stand; later ones settle good worlds only
 				# (in a home system, any world will do: there is nowhere else to go yet).
 				var good := SYSTEM_COLONY_SCORE if engine.is_system_scale() else COLONY_SCORE
 				if not has_colony or float(best["score"]) >= good or planet.owner == faction_id:
-					return _checked(engine, CivilianCommand.new(faction_id, planet.id, ship["uid"], CivilianCommand.FOUND, best["body"]["id"]))
+					var cmd := _checked(engine, CivilianCommand.new(faction_id, planet.id, ship["uid"], CivilianCommand.FOUND, best["body"]["id"]))
+					if cmd != null:
+						return cmd
 			elif entry["role"] == "constructor":
 				if not ship.get("job", {}).is_empty():
 					continue
 				var job := _best_job(engine, planet, faction_id)
 				if not job.is_empty():
-					return _checked(engine, CivilianCommand.new(faction_id, planet.id, ship["uid"], CivilianCommand.JOB, job["body"], job["building"]))
+					var cmd := _checked(engine, CivilianCommand.new(faction_id, planet.id, ship["uid"], CivilianCommand.JOB, job["body"], job["building"]))
+					if cmd != null:
+						return cmd
 				if entry["deployed"] and _development_work(engine, faction_id) > 0:
-					return _checked(engine, CivilianCommand.new(faction_id, planet.id, ship["uid"], CivilianCommand.DEPART))
+					var cmd := _checked(engine, CivilianCommand.new(faction_id, planet.id, ship["uid"], CivilianCommand.DEPART))
+					if cmd != null:
+						return cmd
 	return null
 
 

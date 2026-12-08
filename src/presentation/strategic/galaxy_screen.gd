@@ -2002,8 +2002,11 @@ func _describe(e: Dictionary) -> String:
 		GalaxyEvents.RESEARCH_WAITING:
 			if e["faction"] != player_faction:
 				return ""
-			return UiKit.color_tag("%s is researched but can't complete: %s. Extract more (points keep banking)." % [
-					data.techs[e["tech"]]["name"], e["reason"].to_lower()], Palette.BAD)
+			var how := "Extract more (points keep banking)."
+			if "exotic matter" in str(e["reason"]).to_lower():
+				how = "Tap the exotic matter deposit with Exotic Containment, or build a Particle Collider on a colony (points keep banking)."
+			return UiKit.color_tag("%s is researched but can't complete: %s. %s" % [
+					data.techs[e["tech"]]["name"], e["reason"].to_lower(), how], Palette.BAD)
 		GalaxyEvents.BUILDING_COMPLETED:
 			if s.planets[e["planet"]].owner != player_faction:
 				return ""

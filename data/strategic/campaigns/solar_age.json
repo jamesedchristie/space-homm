@@ -531,7 +531,7 @@
         "title": "Exotic Matter",
         "objective": "Secure exotic matter: tap a deposit with Exotic Containment, recover it under the ice, or stock 8",
         "briefing": "[i]Chief Scientist:[/i] \"The Hyperdrive theory works on paper and nowhere else: a jump needs exotic matter, and we have none. There's one deposit in the system, out in the contested dark: we need Exotic Physics to contain it. And there's the moon the Vrask avoid. Something under its ice is transmitting prime numbers, and the readings behind it are exotic matter. Refined.\"",
-        "hint": "Research Exotic Physics, then build Exotic Containment on the deposit. Or take a commanded fleet to the Ice Cave Signal.",
+        "hint": "Research Exotic Physics, then build Exotic Containment on the deposit. Or take a commanded fleet to the Ice Cave Signal. If the deposit is out of reach, Exotic Physics also unlocks the Particle Collider: a costly colony building that makes exotic matter without one.",
         "done_text": "Violet light in a containment bottle: exotic matter, ours. The Hyperdrive team works in shifts round the clock now.",
         "goal": {
           "type": "any",
