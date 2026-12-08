@@ -7,6 +7,7 @@ extends Node3D
 ## brighter, wider glow, so gunfire lights up dark station decks.
 
 var _hq := false
+static var _glow_tex: Texture2D
 
 
 func _ready() -> void:
@@ -121,10 +122,11 @@ func _torpedo_arc(from: Vector3, to: Vector3, color: Color, index: int) -> void:
 	torp.material_override = _additive(color.lightened(0.4) * 1.5)
 	torp.position = from
 	add_child(torp)
+	_halo(torp, color.lightened(0.2) * 1.6, 1.0)
 	var trail := CPUParticles3D.new()
 	var mote := SphereMesh.new()
-	mote.radius = 0.035
-	mote.height = 0.07
+	mote.radius = 0.045
+	mote.height = 0.09
 	mote.radial_segments = 6
 	mote.rings = 3
 	var mm := _additive(Color.WHITE)
@@ -132,16 +134,20 @@ func _torpedo_arc(from: Vector3, to: Vector3, color: Color, index: int) -> void:
 	mote.material = mm
 	trail.mesh = mote
 	trail.local_coords = false
-	trail.amount = 40
-	trail.lifetime = 0.5
+	trail.amount = 70
+	trail.lifetime = 0.75
 	trail.gravity = Vector3.ZERO
 	trail.initial_velocity_min = 0.0
 	trail.initial_velocity_max = 0.05
 	trail.scale_amount_min = 0.6
 	trail.scale_amount_max = 1.4
 	var ramp := Gradient.new()
-	ramp.set_color(0, color.lightened(0.5))
-	ramp.set_color(1, Color(0, 0, 0))
+	ramp.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	ramp.colors = PackedColorArray([color.lightened(0.45), color, Color(0, 0, 0)])
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0.0, 1.0))
+	shrink.add_point(Vector2(1.0, 0.25))
+	trail.scale_amount_curve = shrink
 	trail.color_ramp = ramp
 	torp.add_child(trail)
 	trail.emitting = true
@@ -261,12 +267,13 @@ func _bolt(from: Vector3, to: Vector3, color: Color, radius: float, speed: float
 	var bolt := MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
 	capsule.radius = radius
-	capsule.height = radius * 9.0
+	capsule.height = radius * 12.0
 	bolt.mesh = capsule
-	bolt.material_override = _additive(color * 1.4)
+	bolt.material_override = _additive(color.lightened(0.35) * 1.4)
 	bolt.basis = _basis_along(to - from)
 	bolt.position = from
 	add_child(bolt)
+	_halo(bolt, color * 1.4, radius * 18.0)
 	var light := OmniLight3D.new()
 	light.light_color = color
 	light.light_energy = 1.2 if not _hq else 2.2
@@ -316,9 +323,11 @@ func _flash(at: Vector3, radius: float, color: Color, energy: float = 3.0) -> vo
 	light.light_energy = energy
 	light.omni_range = radius * 10.0
 	ball.add_child(light)
+	var glow := _halo(ball, color, radius * 7.0)
 	var tw := create_tween().set_parallel()
 	tw.tween_property(ball, "scale", Vector3.ONE * 2.2, 0.3).set_ease(Tween.EASE_OUT)
 	tw.tween_property(ball.material_override, "albedo_color", Color.BLACK, 0.35)
+	tw.tween_property(glow.material_override, "albedo_color", Color.BLACK, 0.45)
 	tw.tween_property(light, "light_energy", 0.0, 0.35)
 	tw.chain().tween_callback(ball.queue_free)
 
@@ -348,6 +357,35 @@ static func _basis_along(dir: Vector3) -> Basis:
 	var x := helper.cross(y).normalized()
 	var z := x.cross(y).normalized()
 	return Basis(x, y, z)
+
+
+## A soft round glow that always faces the camera, so a shot reads as light at any zoom.
+func _halo(parent: Node3D, color: Color, size: float) -> MeshInstance3D:
+	if _glow_tex == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.22, 0.55, 1.0])
+		# Additive blending: the falloff lives in the brightness (black adds nothing).
+		g.colors = PackedColorArray([Color(1, 1, 1), Color(0.6, 0.6, 0.6), Color(0.16, 0.16, 0.16), Color(0, 0, 0)])
+		var tex := GradientTexture2D.new()
+		tex.gradient = g
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(1.0, 0.5)
+		tex.width = 64
+		tex.height = 64
+		_glow_tex = tex
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size, size)
+	var m := _additive(color)
+	m.albedo_texture = _glow_tex
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.no_depth_test = false
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
 
 
 static func _additive(color: Color) -> StandardMaterial3D:

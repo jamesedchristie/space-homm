@@ -221,11 +221,15 @@ func _build_board() -> void:
 	_territory_mesh = BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material())
 
 
-## Hyperlanes: a soft glow and a bright core between the systems they join, drawn just above the
-## cloud cover (the network is charted from the start).
+## Hyperlanes: a soft glow round a thin bright core between the systems they join, with pulses
+## of traffic running along them (hyperlane.gdshader), drawn just above the cloud cover (the
+## network is charted from the start).
 func _build_lanes() -> void:
-	var buf := BoardGeometry.buffer()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var y := FOG_HEIGHT + 0.03
+	var half := 0.16
+	var any := false
 	for lane: Array in engine.lanes():
 		var a: Planet = engine.state.planets.get(lane[0])
 		var b: Planet = engine.state.planets.get(lane[1])
@@ -234,10 +238,25 @@ func _build_lanes() -> void:
 		var pa := world(a.cell, y)
 		var pb := world(b.cell, y)
 		var trim := (pb - pa).normalized() * 0.55  # stop short of the systems themselves
-		BoardGeometry.ribbon(buf, pa + trim, pb - trim, 0.24, Color(0.35, 0.6, 1.0, 0.06))
-		BoardGeometry.ribbon(buf, pa + trim, pb - trim, 0.09, Color(0.45, 0.75, 1.0, 0.2))
-		BoardGeometry.ribbon(buf, pa + trim, pb - trim, 0.035, Color(0.8, 0.92, 1.0, 0.75))
-	BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material()).mesh = BoardGeometry.commit(buf)
+		pa += trim
+		pb -= trim
+		var length := pa.distance_to(pb)
+		var side := (pb - pa).cross(Vector3.UP).normalized() * half
+		var phase := float(hash(str(lane[0]) + str(lane[1])) % 1000) / 1000.0
+		var corners := [[pa - side, 0.0, 0.0], [pa + side, 1.0, 0.0], [pb + side, 1.0, length],
+				[pa - side, 0.0, 0.0], [pb + side, 1.0, length], [pb - side, 0.0, length]]
+		for v: Array in corners:
+			st.set_uv(Vector2(v[1], v[2]))
+			st.set_uv2(Vector2(length, phase))
+			st.add_vertex(v[0])
+		any = true
+	if not any:
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://src/presentation/shaders/hyperlane.gdshader")
+	var mi := BoardGeometry.mesh_node(_world, mat)
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Civ-style borders: each owned system claims its hex and the ring around it
