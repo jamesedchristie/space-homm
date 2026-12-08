@@ -227,8 +227,54 @@ func melee_impact(at: Vector3, color: Color) -> void:
 
 func explode(at: Vector3, size: float = 1.0, tint: Color = Color(1.0, 0.6, 0.25)) -> void:
 	_flash(at, 0.45 * size, Color(1.0, 0.85, 0.6))
+	_fireball(at, size, tint)
 	_spark_burst(at, size, tint)
 	_ring(at, 1.1 * size, tint)
+
+
+## The fireball: a white-hot glow that swells and cools to the tint, over a wider,
+## slower bloom of coloured light, then a few embers drifting off as it fades.
+func _fireball(at: Vector3, size: float, tint: Color) -> void:
+	var holder := Node3D.new()
+	holder.position = at
+	add_child(holder)
+	var hot := _halo(holder, Color(1.0, 0.95, 0.8) * 1.6, 1.1 * size)
+	var bloom := _halo(holder, tint * 2.2, 1.6 * size)
+	hot.scale = Vector3.ONE * 0.4
+	bloom.scale = Vector3.ONE * 0.5
+	var tw := create_tween().set_parallel()
+	tw.tween_property(hot, "scale", Vector3.ONE * 1.2, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(hot.material_override, "albedo_color", tint * 0.8, 0.18)
+	tw.chain().tween_property(hot.material_override, "albedo_color", Color.BLACK, 0.25)
+	tw.parallel().tween_property(bloom, "scale", Vector3.ONE * 1.8, 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.parallel().tween_property(bloom.material_override, "albedo_color", Color.BLACK, 0.95).set_ease(Tween.EASE_IN)
+	var embers := CPUParticles3D.new()
+	var mote := SphereMesh.new()
+	mote.radius = 0.025
+	mote.height = 0.05
+	mote.radial_segments = 4
+	mote.rings = 2
+	var mat := _additive(Color.WHITE)
+	mat.vertex_color_use_as_albedo = true
+	mote.material = mat
+	embers.mesh = mote
+	embers.one_shot = true
+	embers.explosiveness = 0.7
+	embers.amount = int(14 * clampf(size, 0.6, 2.0))
+	embers.lifetime = 1.6
+	embers.spread = 180.0
+	embers.gravity = Vector3.ZERO
+	embers.initial_velocity_min = 0.2 * size
+	embers.initial_velocity_max = 0.8 * size
+	embers.damping_min = 0.3
+	embers.damping_max = 0.8
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+	ramp.colors = PackedColorArray([Color(1.0, 0.9, 0.6), tint * 0.8, Color(0, 0, 0)])
+	embers.color_ramp = ramp
+	holder.add_child(embers)
+	embers.emitting = true
+	get_tree().create_timer(2.0).timeout.connect(holder.queue_free)
 
 
 ## Explosion-sized spark spray (scaled by size).
