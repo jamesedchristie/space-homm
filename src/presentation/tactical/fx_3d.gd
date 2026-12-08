@@ -134,7 +134,7 @@ func _torpedo_arc(from: Vector3, to: Vector3, color: Color, index: int) -> void:
 	mote.material = mm
 	trail.mesh = mote
 	trail.local_coords = false
-	trail.amount = 70
+	trail.amount = 45
 	trail.lifetime = 0.75
 	trail.gravity = Vector3.ZERO
 	trail.initial_velocity_min = 0.0
@@ -143,7 +143,7 @@ func _torpedo_arc(from: Vector3, to: Vector3, color: Color, index: int) -> void:
 	trail.scale_amount_max = 1.4
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
-	ramp.colors = PackedColorArray([color.lightened(0.45), color, Color(0, 0, 0)])
+	ramp.colors = PackedColorArray([color * 0.7, color * 0.3, Color(0, 0, 0)])
 	var shrink := Curve.new()
 	shrink.add_point(Vector2(0.0, 1.0))
 	shrink.add_point(Vector2(1.0, 0.25))
@@ -151,6 +151,9 @@ func _torpedo_arc(from: Vector3, to: Vector3, color: Color, index: int) -> void:
 	trail.color_ramp = ramp
 	torp.add_child(trail)
 	trail.emitting = true
+	# A continuous glowing exhaust streak under the smoke puffs.
+	var streak := Trail3D.new(torp, color * 0.85, 0.08, 0.14)
+	add_child(streak)
 	var duration := clampf(from.distance_to(to) / 4.5, 0.35, 0.9)
 	var tw := create_tween()
 	tw.tween_method(func(t: float) -> void:
@@ -162,6 +165,7 @@ func _torpedo_arc(from: Vector3, to: Vector3, color: Color, index: int) -> void:
 		torp.position = p, 0.0, 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await tw.finished
 	trail.emitting = false
+	streak.stop()
 	torp.visible = false
 	_sparks(to, color, 10)
 	get_tree().create_timer(0.6).timeout.connect(torp.queue_free)
@@ -274,6 +278,7 @@ func _bolt(from: Vector3, to: Vector3, color: Color, radius: float, speed: float
 	bolt.position = from
 	add_child(bolt)
 	_halo(bolt, color * 1.4, radius * 18.0)
+	add_child(Trail3D.new(bolt, color * 0.8, radius * 2.5, 0.06))
 	var light := OmniLight3D.new()
 	light.light_color = color
 	light.light_energy = 1.2 if not _hq else 2.2

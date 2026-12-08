@@ -92,7 +92,8 @@ static func build(data: DataRegistry, model_id: String, team_color: Color, style
 			var mat := _styled_material(material_name, team_color, style_def)
 			if plated and PLATED.has(material_name) and mat is StandardMaterial3D:
 				var windows := float(def.get("windows", PLATED[material_name])) if material_name == "hull" else 0.0
-				mat = _plated(mat as StandardMaterial3D, windows, float(def.get("panels", 1.0)))
+				var rim := team_color * 1.1 if material_name == "hull" and team_color != Color.WHITE else Color.BLACK
+				mat = _plated(mat as StandardMaterial3D, windows, float(def.get("panels", 1.0)), rim)
 			mi.material_override = mat
 			parent.add_child(mi)
 	_add_plumes(root, data, model_id, team_color, style_def, lite)
@@ -304,9 +305,14 @@ static func material(material_name: String, team_color: Color = Color.WHITE) -> 
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED  # normals are set explicitly, winding doesn't matter
 	match material_name:
 		"hull":
-			m.albedo_color = Color("aab2bf")
+			# A faint wash of the team colour, so sides tell apart even where no stripe shows.
+			m.albedo_color = Color("aab2bf") if team_color == Color.WHITE else Color("aab2bf").lerp(team_color, 0.12)
 			m.metallic = 0.55
 			m.roughness = 0.38
+			if team_color != Color.WHITE:
+				m.rim_enabled = true
+				m.rim = 0.6
+				m.rim_tint = 0.7
 		"dark":
 			m.albedo_color = Color("3b4252")
 			m.metallic = 0.5
@@ -314,7 +320,7 @@ static func material(material_name: String, team_color: Color = Color.WHITE) -> 
 			m.albedo_color = team_color
 			m.emission_enabled = true
 			m.emission = team_color
-			m.emission_energy_multiplier = 0.25
+			m.emission_energy_multiplier = 0.55
 		"glass":
 			m.albedo_color = Color("13202e")
 			m.metallic = 0.8
@@ -498,9 +504,9 @@ static func _greebles(parts: Array, rng_seed: int) -> Array:
 
 
 ## The plating shader carrying a standard material's colour and finish.
-static func _plated(base: StandardMaterial3D, windows: float, panels: float = 1.0) -> ShaderMaterial:
-	var key := "plated:%s:%s:%s:%s:%s:%s" % [base.albedo_color.to_html(), base.emission.to_html() if base.emission_enabled else "-",
-			windows, panels, base.metallic, base.roughness]
+static func _plated(base: StandardMaterial3D, windows: float, panels: float = 1.0, rim := Color.BLACK) -> ShaderMaterial:
+	var key := "plated:%s:%s:%s:%s:%s:%s:%s" % [base.albedo_color.to_html(), base.emission.to_html() if base.emission_enabled else "-",
+			windows, panels, base.metallic, base.roughness, rim.to_html()]
 	if _material_cache.has(key):
 		return _material_cache[key]
 	var m := ShaderMaterial.new()
@@ -513,6 +519,7 @@ static func _plated(base: StandardMaterial3D, windows: float, panels: float = 1.
 		m.set_shader_parameter("emission_energy", base.emission_energy_multiplier)
 	m.set_shader_parameter("window_density", windows)
 	m.set_shader_parameter("panel_scale", 5.5 * panels)
+	m.set_shader_parameter("rim_color", Color(rim, 1.0))
 	_material_cache[key] = m
 	return m
 

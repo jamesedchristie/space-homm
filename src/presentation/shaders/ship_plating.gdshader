@@ -16,6 +16,9 @@ uniform float tone_variation = 0.1;
 // 0..1: share of side panels that carry a window.
 uniform float window_density = 0.0;
 uniform vec4 window_color : source_color = vec4(1.0, 0.86, 0.6, 1.0);
+// Team-coloured glow along the silhouette (fresnel), so ships read against the board.
+uniform vec4 rim_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float rim_power = 1.8;
 
 varying vec3 model_pos;
 varying vec3 model_normal;
@@ -76,5 +79,7 @@ void fragment() {
 		glow += window_color.rgb * lit * 2.2;
 		ALBEDO = mix(ALBEDO, window_color.rgb * 0.3, lit);
 	}
+	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	glow += rim_color.rgb * pow(1.0 - facing, rim_power);
 	EMISSION = glow;
 }
