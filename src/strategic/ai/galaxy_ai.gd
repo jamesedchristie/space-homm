@@ -186,6 +186,8 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 	var my_strength := fleet.strength(data)
 	var attack_ratio := personality(engine, fleet.owner, "attack_ratio", ATTACK_RATIO)
 	var hunt_range := int(personality(engine, fleet.owner, "hunt_range", HUNT_RANGE))
+	var quarry := VictoryRules.objective(engine)
+	var major: bool = s.faction(fleet.owner).get("role", "major") == "major"
 	var best_score := INF
 	for other: Fleet in s.fleets.values():
 		if not s.at_war(fleet.owner, other.owner) or not vis.has(other.cell):
@@ -205,7 +207,9 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 		if mine_eff < theirs_eff * attack_ratio:
 			continue
 		var d := s.grid.distance(fleet.cell, other.cell)
-		if d > hunt_range:
+		# The faction a scenario is won by eliminating ("victory": {"eliminate"}) is hunted anywhere:
+		# its last fleets would otherwise loiter out of range until the turn limit.
+		if d > hunt_range and not (other.owner == quarry and major):
 			continue
 		# Nearest first, but a target this fleet counters counts as closer.
 		var edge := clampf(mine_eff / maxf(theirs_eff, 1.0), 1.0, 3.0)

@@ -396,3 +396,43 @@ func test_ai_picks_sensible_choices() -> void:
 	_offer(e, "plague")
 	pick = ai.choose_event_choice(e)
 	assert_eq(pick, 2, "broke: the only affordable choice")
+
+
+## The scenario's quarry is hunted beyond the usual hunt range: its last fleets
+## would otherwise loiter out of reach until the turn limit.
+func test_the_quarry_is_hunted_anywhere() -> void:
+	var data := DataRegistry.get_default()
+	var e := GalaxyEngine.from_campaign(data, "the_drift", 3)
+	var s := e.state
+	var hunter: Fleet = null
+	for f: Fleet in s.fleets_of("patrol"):
+		if hunter == null or f.strength(data) > hunter.strength(data):
+			hunter = f
+	var range := int(GalaxyAI.personality(e, "patrol", "hunt_range", GalaxyAI.HUNT_RANGE))
+	var raiders := s.fleets_of("raiders")
+	assert_true(raiders.size() > 0, "the raiders start with fleets")
+	var prey: Fleet = raiders[0]
+	for f: Fleet in raiders:
+		if f != prey:
+			s.fleets.erase(f.id)
+	prey.ships = [prey.ships[0].duplicate()]
+	prey.ships[0]["count"] = 1
+	# Beside patrol's home, where it can see; the hunter well out of range in the same system.
+	var home := s.home_planet("patrol")
+	var spot: Variant = null
+	for c: Vector2i in s.grid.neighbors(home.cell):
+		if s.grid.is_passable(c) and s.fleet_at(c) == null:
+			spot = c
+	assert_true(spot != null, "room beside home")
+	prey.cell = spot
+	var far: Variant = null
+	for c: Vector2i in s.grid.cells_within(prey.cell, range + 8):
+		if s.grid.is_passable(c) and s.fleet_at(c) == null and e.system_at(c) == e.system_at(prey.cell) \
+				and s.grid.distance(c, prey.cell) > range + 2:
+			far = c
+	assert_true(far != null, "a far cell in the same system")
+	hunter.cell = far
+	assert_true(e.visible_cells("patrol").has(prey.cell), "patrol sees the prey")
+	hunter.moves_left = e.fleet_speed(hunter)
+	var dest := GalaxyAI.new().choose_destination(e, hunter)
+	assert_true(s.grid.distance(dest, prey.cell) < s.grid.distance(hunter.cell, prey.cell), "the hunter closes in")

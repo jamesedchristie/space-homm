@@ -404,7 +404,8 @@ Wonders count towards score, announce themselves to everyone, and pass to whoeve
 research Ascension Theory and complete the Ascension Gate: everyone is told when it is begun, so
 rivals can stop you by taking the system. *Score*: when the turn limit arrives the highest score wins.
 In **Random Sector** treaties alone no longer end the game (elsewhere, a war where everyone is at peace ends with the highest score winning). The Drift keeps its objective: destroy the
-raiders.
+raiders. AI warfleets hunt a scenario's quarry anywhere they can see it, not just within their usual
+hunt range, so its last fleets can't loiter out of reach until the turn limit.
 
 **Galactic events.** Every few turns each major power may be offered an event (a solar flare, a refugee
 convoy, an outbreak, a market boom, a derelict signal, a mining strike, ...) with two or three choices
