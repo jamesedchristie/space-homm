@@ -100,3 +100,31 @@ func test_trade_state_survives_a_save() -> void:
 	var e2: GalaxyEngine = GalaxySave.from_dict(e.data, GalaxySave.to_dict(e, "new_game"))["engine"]
 	assert_eq(var_to_str(e2.state.trade_visits), var_to_str(e.state.trade_visits))
 	assert_eq(EmpireRules.trade_income(e2, "patrol"), EmpireRules.trade_income(e, "patrol"))
+
+
+func test_a_convoy_sells_far_from_home() -> void:
+	var e := _game()
+	var s := e.state
+	var port := s.home_planet("traders")
+	var fleet := Fleet.new()
+	fleet.id = s.make_uid("fleet")
+	fleet.owner = "patrol"
+	fleet.name = "Convoy"
+	fleet.ships.append({"uid": s.make_uid("ship"), "unit": "freighter", "name": "Bounty", "hull": 60})
+	fleet.ships.append({"uid": s.make_uid("ship"), "unit": "frigate", "name": "Escort", "hull": 120})
+	s.fleets[fleet.id] = fleet
+	# At home: nobody to sell to.
+	var home := s.home_planet("patrol")
+	fleet.cell = TraderRules._berth(e, home, fleet)
+	fleet.moves_left = 2
+	assert_false(e.validate(TradeConvoyCommand.new("patrol", fleet.id)).is_empty(), "not at home")
+	# Beside the traders' port, a jump or two away.
+	fleet.cell = TraderRules._berth(e, port, fleet)
+	var value := TraderRules.convoy_value(e, "patrol", port)
+	assert_true(value > int(e.data.economy["trader_visits"]["convoy_credits"]), "distance pays")
+	var credits := int(s.resources["patrol"]["credits"])
+	var r := e.submit(TradeConvoyCommand.new("patrol", fleet.id))
+	assert_true(r.ok, r.error)
+	assert_eq(int(s.resources["patrol"]["credits"]), credits + value)
+	assert_eq(fleet.ships.size(), 1, "the freighter is used up, the escort stays")
+	assert_true(e.data.units["freighter"]["strategic"].has("cost"), "majors can build freighters")

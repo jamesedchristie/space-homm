@@ -157,6 +157,9 @@ func decide(engine: GalaxyEngine) -> GalaxyCommand:
 		if engine.raid_error(faction_id, fleet.id).is_empty():
 			_done[fleet.id] = true
 			return RaidCommand.new(faction_id, fleet.id)
+		if TraderRules.convoy_error(engine, faction_id, fleet.id).is_empty():
+			_done[fleet.id] = true
+			return TradeConvoyCommand.new(faction_id, fleet.id)
 		_done[fleet.id] = true
 		_jump_wish.erase(fleet.id)
 		var dest := _civilian_destination(engine, fleet) if fleet.is_civilian_only(engine.data) \
@@ -988,6 +991,10 @@ func _choose_civilian_build(engine: GalaxyEngine, planet: Planet, saving: bool) 
 	if options.has("colony") and _civilian_count(engine, faction_id, "colony") == 0 and not (saving and not rich):
 		if not _colony_targets(engine, faction_id).is_empty() and _net_income_ok(engine, faction_id):
 			return options["colony"]
+	# A trade convoy once the gates are open and someone friendly is out there to sell to.
+	if options.has("trade") and rich and engine.can_jump(faction_id) and _civilian_count(engine, faction_id, "trade") == 0 \
+			and not TraderRules.convoy_targets(engine, faction_id).is_empty():
+		return options["trade"]
 	if options.has("transport") and turn >= 15 and _civilian_count(engine, faction_id, "transport") < 1 + _blockades_of(engine, faction_id):
 		if _wants_troops(engine, faction_id):
 			return options["transport"]
@@ -1266,6 +1273,8 @@ func _civilian_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 			target = _civilian_goal(engine, fleet.owner, role, fleet.cell, fleet.id)
 			if target != null:
 				break
+	if target == null and fleet.has_role(data, "trade"):
+		return _convoy_step(engine, fleet)
 	if target == null:
 		_targets.erase(fleet.id)
 		return fleet.cell
@@ -1275,6 +1284,29 @@ func _civilian_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 	if at_home and _warships_near(engine, fleet.owner, step):
 		return fleet.cell
 	return step
+
+
+## A trade convoy heads for the best market it can reach: the highest price, less a little per
+## turn of travel; it stops beside the world (TradeConvoyCommand sells there).
+func _convoy_step(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
+	var s := engine.state
+	var here := engine.system_at(fleet.cell)
+	var best: Planet = null
+	var best_score := -INF
+	for p in TraderRules.convoy_targets(engine, fleet.owner):
+		if not engine.reachable(fleet.owner, p.system_id, here):
+			continue
+		var trip := engine.jump_turns(fleet.owner, here, p.system_id) if p.system_id != here else 0
+		var score := float(TraderRules.convoy_value(engine, fleet.owner, p)) - 8.0 * trip - 0.5 * s.grid.distance(fleet.cell, p.cell)
+		if score > best_score:
+			best_score = score
+			best = p
+	if best == null:
+		return fleet.cell
+	if best.system_id != here:
+		return _step_towards(engine, fleet, best.cell)
+	var berth := TraderRules._berth(engine, best, fleet)
+	return fleet.cell if berth == best.cell else _step_towards(engine, fleet, berth)
 
 
 ## A warfleet carrying settlers or workers (they joined it when departing a system it was

@@ -319,6 +319,8 @@ func submit(cmd: GalaxyCommand) -> CommandResult:
 		_do_manage_queue(cmd)
 	elif cmd is RaidCommand:
 		_do_raid(cmd)
+	elif cmd is TradeConvoyCommand:
+		TraderRules.deliver(self, state.fleets[cmd.fleet_id])
 	elif cmd is SplitFleetCommand:
 		_do_split(cmd)
 	elif cmd is DiplomacyCommand:
@@ -421,6 +423,8 @@ func validate(cmd: GalaxyCommand) -> String:
 		return manage_queue_error(cmd)
 	elif cmd is RaidCommand:
 		return raid_error(cmd.faction_id, cmd.fleet_id)
+	elif cmd is TradeConvoyCommand:
+		return TraderRules.convoy_error(self, cmd.faction_id, cmd.fleet_id)
 	elif not cmd is EndFactionTurnCommand:
 		return "Unknown command"
 	return ""

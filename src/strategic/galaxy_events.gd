@@ -58,6 +58,7 @@ const TRADER_LEFT := "trader_left"              # {fleet, trader, host}: back th
 const TRADER_LOST := "trader_lost"              # {trader, host, planet, route_suspended: bool, until}
 const TRADE_ROUTE_OFFERED := "trade_route_offered"  # {trader, host, planet, income}
 const TRADE_ROUTE_OPENED := "trade_route_opened"    # {trader, host, planet, income}
+const CONVOY_DELIVERED := "convoy_delivered"  # {faction, fleet, planet, partner, freighters, credits}
 const AID_PROMISED := "aid_promised"            # {faction (helper), for, against, fleet, ships}
 const AID_REFUSED := "aid_refused"              # {faction (asker), target, reason}
 const BUILD_DROPPED := "build_dropped"          # {planet, kind, item, reason}: a backlog order that can't be built any more

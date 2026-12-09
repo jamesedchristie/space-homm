@@ -1455,6 +1455,13 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 			else:
 				card["actions"].append({"id": "to_gate", "label": "Fly to the gate",
 						"tooltip": "Set course for this system's jump gate (then jump from there)."})
+		if TraderRules.freighters_in(engine, fleet) > 0:
+			var market := TraderRules.convoy_planet(engine, fleet)
+			var why_not := TraderRules.convoy_error(engine, player_faction, fleet.id)
+			card["actions"].push_front({"id": "sell", "disabled": not why_not.is_empty(),
+					"label": ("Sell cargo at %s (+%d)" % [market.name, TraderRules.convoy_value(engine, player_faction, market) * TraderRules.freighters_in(engine, fleet)])
+						if market != null else "Sell cargo",
+					"tooltip": why_not if not why_not.is_empty() else "The freighters sell their cargo and are used up; any escort stays. The farther from home, the better the price."})
 		var blockaded := engine.state.planet_at(fleet.cell)
 		if blockaded != null and blockaded.blockade == player_faction:
 			var why := engine.raid_error(player_faction, fleet.id)
@@ -1548,6 +1555,8 @@ func _on_card_action(id: String) -> void:
 			_start_split()
 		"raid":
 			_submit(RaidCommand.new(player_faction, selected_fleet))
+		"sell":
+			_submit(TradeConvoyCommand.new(player_faction, selected_fleet))
 		"jump":
 			_open_sector_map(selected_fleet)
 		"to_gate":
@@ -2126,6 +2135,10 @@ func _describe(e: Dictionary) -> String:
 					s.planets[e["planet"]].name if s.planets.has(e["planet"]) else "us",
 					(": our trade route is suspended until turn %d" % int(e["until"])) if e.get("route_suspended", false)
 					else ". Keep the raiders off the space lanes"], Palette.BAD)
+		GalaxyEvents.CONVOY_DELIVERED:
+			if e["faction"] != player_faction:
+				return ""
+			return UiKit.color_tag("[b]Our convoy sells its cargo at %s: +%d credits[/b]" % [s.planets[e["planet"]].name, int(e["credits"])], Palette.GOOD)
 		GalaxyEvents.TRADE_ROUTE_OPENED:
 			if e["host"] != player_faction:
 				return ""

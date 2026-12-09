@@ -128,7 +128,12 @@ plus the goods your buildings draw (mining bases bring ore traders who pay in al
 science traders who pay in research, refineries and ice mines volatiles, containment exotic matter).
 Sometimes they offer a **permanent trade route** (the list on the left): credits every turn, and their
 freighters keep coming. Raiders love freighters: lose one bound for you and your route is suspended for
-12 turns, so keep your space lanes clear. (Coming next: your own trade convoys to other systems.)
+8 turns, so keep your space lanes clear.
+
+**Trade convoys.** With **Trade Protocols** any colony can build a **Freighter**. Fly it (escorted:
+raiders love freighters) next to a trading port or a colony of a power at peace with you, outside your home
+system, and **Sell cargo** (a button on its card): a one-off payment, bigger the farther it came from home
+and half again at a trading port. The freighter is used up; its escort stays.
 
 **Civilian ships are units on the map.** Constructors and Colony Ships move like any fleet: clicking
 a world just flies them there. Nothing happens until you say so: the selected ship's card (right) has a

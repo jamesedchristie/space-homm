@@ -288,3 +288,86 @@ static func routes_income(engine: GalaxyEngine, host: String) -> int:
 			continue
 		total += int(route["income"])
 	return total
+
+
+# --- Trade convoys (the major powers' own freighters) ---------------------------------------
+
+## Worlds a faction's convoys can trade at: colonies of powers at peace with it (not raiders),
+## outside its home system. A trading power's port pays best.
+static func convoy_targets(engine: GalaxyEngine, faction_id: String) -> Array[Planet]:
+	var s := engine.state
+	var home := s.home_planet(faction_id)
+	var out: Array[Planet] = []
+	for p: Planet in s.planets.values():
+		if p.owner.is_empty() or p.owner == faction_id or not p.has_colony() or s.at_war(faction_id, p.owner):
+			continue
+		if s.faction(p.owner).get("role", "major") == "barbarian":
+			continue
+		if home != null and p.system_id == home.system_id:
+			continue
+		out.append(p)
+	return out
+
+
+## The planet a fleet could trade at right now (next to or at it), or null.
+static func convoy_planet(engine: GalaxyEngine, fleet: Fleet) -> Planet:
+	for p in convoy_targets(engine, fleet.owner):
+		if engine.state.grid.distance(fleet.cell, p.cell) <= 1:
+			return p
+	return null
+
+
+static func freighters_in(engine: GalaxyEngine, fleet: Fleet) -> int:
+	var n := 0
+	for ship in fleet.ships:
+		if Fleet.role_of(engine.data, ship["unit"]) == "trade":
+			n += Fleet.count_of(ship)
+	return n
+
+
+## Credits one freighter earns selling at `planet`: more the farther from home it came, more at a
+## world that draws traders, half again at a trading power's port.
+static func convoy_value(engine: GalaxyEngine, faction_id: String, planet: Planet) -> int:
+	var sp := spec(engine)
+	var home := engine.state.home_planet(faction_id)
+	var trip := engine.jump_turns(faction_id, home.system_id, planet.system_id) if home != null and engine.is_sector() else 1
+	var value := int(sp.get("convoy_credits", 30)) + int(sp.get("convoy_per_turn", 15)) * trip \
+			+ int(sp.get("pay_per_attraction", 3)) * attraction(engine, planet)
+	if engine.state.faction(planet.owner).get("market", false):
+		value = roundi(value * float(sp.get("convoy_port_mul", 1.5)))
+	return value
+
+
+static func convoy_error(engine: GalaxyEngine, faction_id: String, fleet_id: String) -> String:
+	var fleet: Fleet = engine.state.fleets.get(fleet_id)
+	if fleet == null or fleet.owner != faction_id:
+		return "Not your fleet"
+	if freighters_in(engine, fleet) == 0:
+		return "No freighters in this fleet"
+	if fleet.in_transit():
+		return "In transit"
+	if convoy_planet(engine, fleet) == null:
+		return "Fly next to a trading port, or a colony of a power at peace with you, outside your home system"
+	if fleet.moves_left <= 0:
+		return "No moves left this turn"
+	return ""
+
+
+## Sells every freighter's cargo; the freighters are used up (an escort stays).
+static func deliver(engine: GalaxyEngine, fleet: Fleet) -> void:
+	var s := engine.state
+	var planet := convoy_planet(engine, fleet)
+	var n := freighters_in(engine, fleet)
+	var credits := convoy_value(engine, fleet.owner, planet) * n
+	s.resources[fleet.owner]["credits"] = int(s.resources[fleet.owner].get("credits", 0)) + credits
+	DiplomacyRules.change_opinion(s, planet.owner, fleet.owner, 3 * n)
+	var kept: Array[Dictionary] = []
+	for ship in fleet.ships:
+		if Fleet.role_of(engine.data, ship["unit"]) != "trade":
+			kept.append(ship)
+	fleet.ships = kept
+	fleet.moves_left = 0
+	engine.emit({"type": GalaxyEvents.CONVOY_DELIVERED, "faction": fleet.owner, "fleet": fleet.id, "planet": planet.id,
+			"partner": planet.owner, "freighters": n, "credits": credits})
+	if fleet.ships.is_empty():
+		s.fleets.erase(fleet.id)

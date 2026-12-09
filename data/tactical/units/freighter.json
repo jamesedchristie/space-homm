@@ -1,7 +1,7 @@
 {
   "id": "freighter",
   "name": "Freighter",
-  "description": "A merchant freighter of a trading power. It comes through the jump gate to trade at your worlds, and raiders love it. Unarmed: keep the space lanes safe.",
+  "description": "A merchant freighter. Trading powers send them through the gates to your worlds; with Trade Protocols you build your own: fly one (escorted: raiders love freighters) next to a trading port or a friendly power's colony in another system and sell its cargo. The farther from home, the better the price.",
   "tags": [
     "ship",
     "medium",
@@ -23,7 +23,13 @@
     "role": "trade",
     "speed": 3,
     "sensor": 1,
-    "upkeep": 0
+    "upkeep": 0,
+    "cost": {
+      "credits": 40,
+      "alloys": 30
+    },
+    "build_turns": 3,
+    "requires_tech": "trade_protocols"
   },
   "visual": {
     "placeholder": "frigate",
