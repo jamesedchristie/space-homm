@@ -126,7 +126,7 @@ func _initialize() -> void:
 		print("  strategic per major at the end: %s; %.1f research waits per run" % [", ".join(parts),
 				float(totals.get(GalaxyEvents.RESEARCH_WAITING, 0)) / runs])
 	print("  systems owned per major: turn 30 %.2f, turn 60 %.2f" % [float(sample_sum[30]) / maxf(sample_n[30], 1), float(sample_sum[60]) / maxf(sample_n[60], 1)])
-	print("  system layer per run: %.1f colonies founded, %.1f systems claimed, %.1f developments built, %.1f blockades, %.1f invasions, %.1f systems captured, %.1f civilian fleets destroyed" % [
+	print("  system layer per run: %.1f colonies founded, %.1f systems claimed, %.1f developments built, %.1f blockades, %.1f invasions, %.1f systems captured, %.1f fleets destroyed" % [
 			float(totals.get(GalaxyEvents.COLONY_FOUNDED, 0)) / runs, float(totals.get(GalaxyEvents.SYSTEM_CLAIMED, 0)) / runs,
 			float(totals.get(GalaxyEvents.JOB_COMPLETED, 0)) / runs, float(totals.get(GalaxyEvents.BLOCKADE_STARTED, 0)) / runs,
 			float(totals.get(GalaxyEvents.SYSTEM_INVADED, 0)) / runs, float(totals.get(GalaxyEvents.PLANET_CAPTURED, 0)) / runs,

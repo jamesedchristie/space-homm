@@ -1647,6 +1647,10 @@ func _planet_card(planet: Planet) -> Dictionary:
 		card["rows"] = []
 		card["notes"].append({"text": "Uncharted territory: scout it to learn who holds it and what's there."})
 		return card
+	if not planet.owner.is_empty() and engine.state.faction(planet.owner).get("market", false):
+		card["pills"].append({"text": "Trading port", "color": Palette.GOOD,
+				"tooltip": "Visiting traders sail from here. A Freighter sells its cargo here for half again more (+%d)." \
+						% TraderRules.convoy_value(engine, player_faction, planet)})
 	if engine.gate_kind(planet) == "jump":
 		card["pills"].append({"text": "Jump Gate", "color": Color(0.4, 0.95, 1.0), "tooltip": "Its owner's fleets jump between their Jump Gates."})
 	var defenses := EmpireRules.defense_units(engine, planet).size()

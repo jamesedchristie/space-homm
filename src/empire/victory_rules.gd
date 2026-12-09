@@ -9,7 +9,7 @@ extends RefCounted
 ##              Ascension Gate), which needs the final-era technology.
 ##   score:     at the turn limit the highest score wins.
 ##   tech:      {"victory": {"tech": id, "tech_reason"?: "act1"}}: the first major power to research
-##              that tech wins (Solar Age: Hyperdrive ends Act 1). It replaces conquest: a lone
+##              that tech wins (a test scenario). It replaces conquest: a lone
 ##              major power doesn't win by default, it only loses by being eliminated.
 ##
 ## A campaign's "victory" block can switch kinds on or off ("science": false,
