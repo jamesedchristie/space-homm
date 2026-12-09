@@ -10,7 +10,7 @@ extends PanelContainer
 signal command_requested(cmd: GalaxyCommand)
 signal closed
 
-const CARD := Vector2(214, 104)
+const CARD := Vector2(240, 104)
 const GAP := Vector2(70, 18)
 const MARGIN := Vector2(24, 48)
 
@@ -190,8 +190,12 @@ func _card(engine: GalaxyEngine, faction_id: String, tech_id: String, tech: Dict
 	var text := UiKit.rich_text(11)
 	text.scroll_following = false
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.position = Vector2(10, 6)
-	text.size = rect.size - Vector2(16, 10)
+	text.position = Vector2(56, 6)
+	text.size = rect.size - Vector2(62, 10)
+	var icon_color := accent if status != ResearchRules.LOCKED else Palette.TEXT_DIM.darkened(0.1)
+	var icon := TechIcon.new(TechIcon.kind_for(tech), icon_color)
+	icon.position = Vector2(10, 10)
+	card.add_child(icon)
 	var state_text := ""
 	match status:
 		ResearchRules.KNOWN:
