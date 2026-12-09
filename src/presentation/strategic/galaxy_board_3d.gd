@@ -24,6 +24,10 @@ const MASK_PPU := 5.0
 ## their hex as one big sphere (Body3D), fleets beside them.
 const BODY_OFFSET := Vector3(-0.2, 0, -0.16)
 const SYSTEM_FLEET_OFFSET := Vector3(0.52, 0, 0.44)
+## A fleet in orbit at a system (galaxy maps): pushed this much further out from the
+## system and drawn this much smaller, so it doesn't sit on the star and its name.
+const DOCKED_PUSH := 1.3
+const DOCKED_SCALE := 0.8
 
 var camera: Camera3D
 var fleet_views: Dictionary = {}    # fleet id -> Fleet3D
@@ -160,6 +164,15 @@ func world(cell: Vector2i, y: float = 0.0) -> Vector3:
 
 ## Where a planet's view stands on the board (a system sits back-left in its hex; a body of a
 ## system-scale map near the middle).
+## Where a fleet in this cell is drawn.
+func fleet_spot(cell: Vector2i) -> Vector3:
+	return world(cell) + _fleet_offset * (DOCKED_PUSH if _docked(cell) else 1.0)
+
+
+func _docked(cell: Vector2i) -> bool:
+	return not engine.is_system_scale() and engine.state.planet_at(cell) != null
+
+
 func body_position(p: Planet) -> Vector3:
 	return world(p.cell) + (BODY_OFFSET if engine.is_system_scale() else PLANET_OFFSET)
 
@@ -402,7 +415,9 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 					Fleet.model_variant(faction))
 			fleet_views[fleet.id] = view
 		view.refresh(fleet, data, engine.fleet_speed(fleet))
-		view.position = world(fleet.cell) + _fleet_offset
+		view.position = fleet_spot(fleet.cell)
+		# In orbit at a system: a little smaller and further out, clear of the star and its name.
+		view.scale = Vector3.ONE * (DOCKED_SCALE if _docked(fleet.cell) else 1.0)
 		view.visible = not fleet.in_transit() and engine.can_see_fleet(player_faction, fleet, visible_now)
 		view.set_selected(fleet.id == selected_fleet)
 	for p: Planet in engine.state.planets.values():
@@ -503,7 +518,7 @@ func move_fleet(fleet_id: String, path: Array) -> void:
 	view.visible = true
 	var points: Array[Vector3] = []
 	for i in range(1, path.size()):
-		points.append(world(path[i]) + _fleet_offset)
+		points.append(fleet_spot(path[i]))
 	await view.move_along(points)
 
 

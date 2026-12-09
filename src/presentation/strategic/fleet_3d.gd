@@ -154,16 +154,41 @@ func _process(delta: float) -> void:
 func move_along(points: Array[Vector3], step_time: float = 0.14) -> void:
 	if points.is_empty():
 		return
-	var tw := create_tween()
-	var prev := position
-	for p in points:
-		var d := p - prev
-		tw.tween_callback(face_angle.bind(atan2(d.z, d.x)))
-		tw.tween_property(self, "position", p, step_time).set_trans(Tween.TRANS_SINE)
-		prev = p
+	# One smooth flight along a curve through the cells (no stop at each hex), turning
+	# into the bends, with a glowing ribbon of exhaust behind.
+	var pts: Array[Vector3] = [position]
+	pts.append_array(points)
+	var streak: Trail3D = null
+	if get_parent() != null:
+		streak = Trail3D.new(_models, Color(color, 1.0) * 0.7, 0.07, 0.45)
+		get_parent().add_child(streak)
 	_trail.emitting = true
+	var segments := pts.size() - 1
+	var tw := create_tween()
+	tw.tween_method(func(u: float) -> void:
+		var x := u * segments
+		var i := mini(int(x), segments - 1)
+		var f := x - i
+		var p0 := pts[maxi(i - 1, 0)]
+		var p1 := pts[i]
+		var p2 := pts[i + 1]
+		var p3 := pts[mini(i + 2, segments)]
+		var p := _catmull(p0, p1, p2, p3, f)
+		var ahead := _catmull(p0, p1, p2, p3, minf(f + 0.05, 1.0)) if f < 0.95 else p2 + (p2 - p1) * 0.05
+		var d := ahead - p
+		if Vector2(d.x, d.z).length() > 0.0005:
+			face_angle(atan2(d.z, d.x))
+		position = p, 0.0, 1.0, step_time * segments + 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
 	_trail.emitting = false
+	if streak != null:
+		streak.stop()
+
+
+static func _catmull(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * ((2.0 * p1) + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3)
 
 
 func play_destroyed() -> void:
