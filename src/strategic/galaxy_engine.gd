@@ -2623,6 +2623,19 @@ func knows_system(faction_id: String, system_id: String) -> bool:
 	return state.known_systems.get(faction_id, {}).has(system_id)
 
 
+## Whether `faction_id` can send ships into `system_id` (from `from_system`, if given): always within
+## the same system; elsewhere only to a known system, and a major power needs the jump tech first
+## (without it, only systems where it already holds a world count).
+func reachable(faction_id: String, system_id: String, from_system: String = "") -> bool:
+	if not is_sector() or system_id == from_system:
+		return true
+	if not knows_system(faction_id, system_id):
+		return false
+	if can_jump(faction_id):
+		return true
+	return from_system.is_empty() and state.planets_of(faction_id).any(func(p: Planet) -> bool: return p.system_id == system_id)
+
+
 ## Turns a jump between two systems takes for this faction.
 func jump_turns(faction_id: String, from_id: String, to_id: String) -> int:
 	var a: Array = system_def(from_id).get("galaxy", [0, 0])
@@ -2651,6 +2664,15 @@ func at_gate(fleet: Fleet) -> bool:
 	return false
 
 
+## Whether a faction's fleets may use the jump gates. A campaign's "jump_tech" (Hyperdrive) gates
+## them for the major powers; raiders, traders and other lesser powers always know the way.
+func can_jump(faction_id: String) -> bool:
+	var tech := str(campaign.get("jump_tech", ""))
+	if tech.is_empty() or state.faction(faction_id).get("role", "major") != "major":
+		return true
+	return state.known_techs(faction_id).has(tech)
+
+
 func jump_error(cmd: JumpCommand) -> String:
 	if not is_sector():
 		return "There are no jump gates here"
@@ -2659,6 +2681,9 @@ func jump_error(cmd: JumpCommand) -> String:
 		return "Not your fleet"
 	if fleet.in_transit():
 		return "Already in transit"
+	if not can_jump(fleet.owner):
+		var tech := str(campaign.get("jump_tech", ""))
+		return "Research %s to use the jump gates" % data.techs.get(tech, {}).get("name", tech)
 	if fleet.moves_left <= 0:
 		return "No moves left this turn"
 	if not at_gate(fleet):

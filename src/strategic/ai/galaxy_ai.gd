@@ -51,8 +51,8 @@ const RESEARCH_PRIORITY := ["hydroponics", "automated_mining", "trade_protocols"
 		"archival_science", "orbital_habitats", "targeting_computers", "ion_weapons", "stellar_engineering", "deflector_grids", "exotic_physics",
 		"fleet_doctrine", "field_repairs", "deep_core_taps", "quantum_computing", "nanofabrication", "genetic_uplift",
 		"interstellar_banking", "ascension_theory", "capital_ships", "battleships", "command_doctrine"]
-## In a campaign won by a tech (Solar Age: Hyperdrive), the research economy comes first, then the
-## road to that tech, then everything else in the usual order.
+## In a campaign won by a tech, or while the AI still lacks the campaign's jump tech (Hyperdrive),
+## the research economy comes first, then the road to that tech, then everything else in the usual order.
 const GOAL_ECONOMY := ["automated_mining", "deep_space_sensors", "cryogenic_labs", "hydroponics", "scientific_method"]
 ## Researched first while a stronger enemy is at war with the AI.
 const MILITARY_TECHS := ["reinforced_hulls", "shield_harmonics", "strike_wings", "targeting_computers", "heavy_hulls", "orbital_defenses", "ion_weapons"]
@@ -319,10 +319,11 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 	var role: String = s.faction(fleet.owner).get("role", "major")
 	if target == null:
 		var candidates: Array[Planet] = []
+		var from_sys := engine.system_at(fleet.cell) if engine.is_sector() else ""
 		for p: Planet in s.planets.values():
 			if p.owner == fleet.owner or not s.at_war(fleet.owner, p.owner):
 				continue
-			if engine.is_sector() and not engine.knows_system(fleet.owner, p.system_id):
+			if not engine.reachable(fleet.owner, p.system_id, from_sys):
 				continue
 			if defense_strength(engine, p) > my_strength * _vs_defenses(engine, fleet, p) * attack_ratio:
 				continue
@@ -407,10 +408,11 @@ func _unsurveyed_target(engine: GalaxyEngine, fleet: Fleet, vis: Dictionary, my_
 	var s := engine.state
 	var best: Variant = null
 	var best_d := 1 << 30
+	var from_sys := engine.system_at(fleet.cell) if engine.is_sector() else ""
 	for p: Planet in s.planets.values():
 		if engine.is_surveyed(fleet.owner, p) or (not p.owner.is_empty() and s.at_war(fleet.owner, p.owner)):
 			continue
-		if engine.is_sector() and not engine.knows_system(fleet.owner, p.system_id):
+		if not engine.reachable(fleet.owner, p.system_id, from_sys):
 			continue
 		var d := s.grid.distance(fleet.cell, p.cell)
 		if d < best_d and not _dangerous(engine, fleet, p.cell, vis, my_strength, attack_ratio):
@@ -434,7 +436,7 @@ func _step_towards(engine: GalaxyEngine, fleet: Fleet, target: Vector2i) -> Vect
 		# Another star system: head for this system's jump gate and jump (decide() issues the jump).
 		var there := engine.system_at(target)
 		var here := engine.system_at(fleet.cell)
-		if there != here and not there.is_empty() and engine.knows_system(fleet.owner, there):
+		if there != here and not there.is_empty() and engine.reachable(fleet.owner, there, here):
 			_jump_wish[fleet.id] = there
 			if engine.at_gate(fleet):
 				return fleet.cell
@@ -611,6 +613,8 @@ func _empire_command(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 		if not options.is_empty():
 			var pressed := _outgunned(engine, faction_id)
 			var goal := VictoryRules.tech_goal(engine)
+			if goal.is_empty() and not engine.can_jump(faction_id):
+				goal = str(engine.campaign.get("jump_tech", ""))  # the jump gates first
 			var road: Array[String] = VictoryRules.tech_path(engine, goal) if not goal.is_empty() else ([] as Array[String])
 			var rank := func(t: String) -> int:
 				var r := RESEARCH_PRIORITY.find(t) if t in RESEARCH_PRIORITY else 999
@@ -1027,7 +1031,7 @@ func _work_systems(engine: GalaxyEngine, faction_id: String) -> Array[Planet]:
 	var reach := SYSTEM_CIVILIAN_RANGE if system else CIVILIAN_RANGE
 	var out: Array[Planet] = []
 	for p: Planet in s.planets.values():
-		if engine.is_sector() and not engine.knows_system(faction_id, p.system_id):
+		if not engine.reachable(faction_id, p.system_id):
 			continue
 		if p.owner == faction_id or (p.owner.is_empty() and (system or explored.has(p.cell)) and _near_any(s, p.cell, own, reach)):
 			out.append(p)

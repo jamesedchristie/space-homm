@@ -16,6 +16,7 @@ static func run(engine: GalaxyEngine, max_commands: int = 5000, sample_turns: Ar
 	var missions := 0
 	var counts := {}
 	var samples := {}
+	var timeline := {}
 	while not engine.state.is_over and commands < max_commands:
 		for t in sample_turns:
 			if engine.state.turn_number >= t and not samples.has(t):
@@ -37,6 +38,7 @@ static func run(engine: GalaxyEngine, max_commands: int = 5000, sample_turns: Ar
 			push_warning("CampaignAutoRunner: rejected %s (%s)" % [cmd.to_dict(), result.error])
 			result = engine.submit(EndFactionTurnCommand.new(engine.current_faction_id()))
 		_count(counts, result.events)
+		_note_firsts(engine, timeline, result.events)
 		commands += 1
 	return {
 		"winner": engine.state.winner,
@@ -47,7 +49,28 @@ static func run(engine: GalaxyEngine, max_commands: int = 5000, sample_turns: Ar
 		"missions": missions,
 		"events": counts,
 		"samples": samples,
+		"timeline": timeline,
 	}
+
+
+## First turn each notable thing happened, keyed "<faction> <what>": Hyperdrive and Ascension Theory
+## researched, first jump, Ascension Gate started.
+static func _note_firsts(engine: GalaxyEngine, timeline: Dictionary, events: Array[Dictionary]) -> void:
+	for e in events:
+		var key := ""
+		match e["type"]:
+			GalaxyEvents.TECH_RESEARCHED:
+				if e.get("tech", "") in ["hyperdrive", "ascension_theory"]:
+					key = "%s %s" % [e.get("faction", ""), e["tech"]]
+			GalaxyEvents.FLEET_JUMPED:
+				var f: Fleet = engine.state.fleets.get(e.get("fleet", ""))
+				if f != null and engine.state.faction(f.owner).get("role", "major") == "major":
+					key = "%s jump" % f.owner
+			GalaxyEvents.MEGAPROJECT_STARTED:
+				if e.get("megaproject", "") == "ascension_gate":
+					key = "%s gate" % e.get("faction", "")
+		if not key.is_empty() and not timeline.has(key):
+			timeline[key] = engine.state.turn_number
 
 
 static func _count(counts: Dictionary, events: Array[Dictionary]) -> void:

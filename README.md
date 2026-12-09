@@ -87,22 +87,27 @@ The 3D map opens on the area you've explored; zoom out with the wheel to see the
 Battle and mission offers show the **auto-resolve odds** (from a dozen simulated runs) so you
 can decide whether to fight it yourself.
 
-One game, in two acts (**New game** on the title screen):
-- **Act 1: the Solar Age**: you start with a home world in an uncharted system, a small fleet and a
-  commander. Survey and settle the system one body at a time, build up, research, and hold off the
-  separatists and alien raiders (below). Researching **Hyperdrive** wakes the system's ancient jump gate,
-  and the game goes straight on, through the gate, into Act 2.
-- **Act 2: the Reach**: a sector of star systems, each a full
-  system map like Solar Age's. There are no lanes: ships travel between systems through the **jump gates**.
-  Fly a fleet to its system's gate (**Fly to the gate** on its card), then **Jump to...** (**J**) any system you
-  know of: it is in transit for a few turns (more the farther it goes) and comes out beside the target's gate.
-  **G** opens the galaxy view: the systems you know of, who you believe holds them, and the fleets in transit
-  you can see. Fleets in transit are invisible: research **Gate Monitoring** to be warned of fleets heading for
-  your systems (who, how many, when they arrive: also in the attention list), and **Subspace Tracking** to see
-  every one. You always see your trade partners' fleets. In trouble, **ask for help** (diplomacy): a friend
-  joins your war and sends its strongest fleet to your home system for 15 turns, and you can watch it come.
-  Battles only ever happen inside systems. Continuing from Solar Age, your home system is the Act 1 system as
-  you left it.
+One continuous game (**New game** on the title screen, `data/strategic/campaigns/new_game.json`):
+- **The dawn.** You start with a homeworld in an uncharted star system, a small fleet with a commander, a
+  Constructor and a Colony Ship. Survey and settle the system one body at a time, build up, research, and
+  hold off the **Free Colonies Front** (a stronghold in your own system) and the **Vrask** scavengers, who
+  raid through the **jump gate** from a lair in a neighbouring system. Two rival powers, the Vel'tari and
+  the Kesh, start the same way in systems of their own. Mission Control's milestones (chart the system,
+  industry, the Front, the Vrask, exotic matter, the Wardens, Hyperdrive, a second system, Ascension)
+  guide you; they never block anything.
+- **The gate.** The gate works from turn 1, but a major power's ships need **Hyperdrive** to use it.
+  Raiders and traders use it from the start, and if you never research Hyperdrive, your rivals will, and
+  they will come to you. The sector is a 3x3 grid of star systems, each a full system map. There are no
+  lanes: fly a fleet to its system's gate (**Fly to the gate** on its card), then **Jump to...** (**J**) any
+  system you know of: it is in transit for a few turns (more the farther it goes) and comes out beside the
+  target's gate. **G** opens the galaxy view. Fleets in transit are invisible: research **Gate Monitoring**
+  to be warned of fleets heading for your systems (who, how many, when they arrive), and **Subspace
+  Tracking** to see every one. You always see your trade partners' fleets. In trouble, **ask for help**
+  (diplomacy): a friend joins your war and sends its strongest fleet to your home system for 15 turns.
+- **Winning.** By **conquest** (the last major power standing) or by **science**: research Ascension
+  Theory and build the **Ascension Gate** megaproject, which everyone can see you building and which takes
+  30 turns, long enough for the others to gang up on you.
+
 Two older campaign files, **Random Sector** (one big hyperlane galaxy map) and **The Drift** (a short
 raider-hunt scenario), are no longer offered in the game: they stay in `data/strategic/campaigns/` because
 tests and the AI balance sims use them, and their notes below still describe how those maps work.

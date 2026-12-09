@@ -585,7 +585,7 @@
   },
   "hyperdrive": {
     "name": "Hyperdrive",
-    "description": "Wakes the jump points: Act 1 complete. The first jump burns exotic matter and volatiles.",
+    "description": "Lets your ships use the jump gates: from a gate, a fleet can jump to any system you know of. Building it burns exotic matter and volatiles.",
     "era": 3,
     "cost": 260,
     "scale": "system",

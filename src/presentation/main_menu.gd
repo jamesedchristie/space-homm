@@ -12,7 +12,7 @@ signal showcase_requested(scenario_id: String)
 
 ## Every new game starts in the home system (Act 1), and goes on into the Reach (Act 2) once
 ## Hyperdrive wakes the jump gate. Other campaign files are test fixtures, not offered here.
-const NEW_GAME := "solar_age"
+const NEW_GAME := "new_game"
 
 var data: DataRegistry
 var _pages: Control

@@ -1,0 +1,956 @@
+{
+  "id": "new_game",
+  "name": "New Game",
+  "description": "Your people's space age begins in an uncharted home system, with a small fleet and a commander. Settle your system, research, and hold off separatists and the alien raiders who come through the jump gate. Research Hyperdrive to use the gate yourself. Win by conquest, or by building the Ascension Gate.",
+  "scale": "system",
+  "max_turns": 400,
+  "events": true,
+  "survey": true,
+  "research_cost_mul": 0.6,
+  "jump_tech": "hyperdrive",
+  "victory": {
+    "score": false,
+    "peace": false
+  },
+  "random": {
+    "planet_traits": 0.9
+  },
+  "battle_max_rounds": 30,
+  "default_battle_map": "open_space",
+  "permadeath": false,
+  "factions": [
+    {
+      "id": "patrol",
+      "name": "Terran Alliance",
+      "controller": "player",
+      "species": "human"
+    },
+    {
+      "id": "veltari",
+      "name": "Vel'tari Concord",
+      "controller": "ai",
+      "species": "veltari",
+      "ai": {
+        "attack_ratio": 0.9,
+        "war_ratio": 2.5
+      }
+    },
+    {
+      "id": "kesh",
+      "name": "Kesh Dominion",
+      "controller": "ai",
+      "species": "kesh",
+      "ai": {
+        "attack_ratio": 0.9,
+        "war_ratio": 2.5
+      }
+    },
+    {
+      "id": "separatists",
+      "name": "Free Colonies Front",
+      "controller": "ai",
+      "role": "barbarian",
+      "species": "human",
+      "ai": {
+        "attack_ratio": 1.0,
+        "hunt_range": 7
+      },
+      "barbarian": {
+        "spawn_every": 7,
+        "max_fleets": 4,
+        "fleet": [
+          "interceptor",
+          "interceptor"
+        ],
+        "fleet_name": "Separatist Raiders",
+        "den_loot": {
+          "credits": 90,
+          "alloys": 50,
+          "rare_elements": 4
+        },
+        "plunder": {
+          "credits": 35,
+          "strategic_share": 0.2,
+          "strategic_max": 8,
+          "offline_turns": 4
+        },
+        "hoard": true
+      },
+      "leader": "separatist_commander"
+    },
+    {
+      "id": "scavengers",
+      "name": "Vrask Scavengers",
+      "controller": "ai",
+      "role": "barbarian",
+      "species": "kesh",
+      "ship_variant": "species",
+      "ai": {
+        "attack_ratio": 1.1,
+        "hunt_range": 8
+      },
+      "barbarian": {
+        "spawn_every": 8,
+        "max_fleets": 4,
+        "fleet": [
+          "interceptor"
+        ],
+        "fleet_name": "Scavenger Pack",
+        "den_loot": {
+          "credits": 70,
+          "alloys": 70,
+          "volatiles": 6
+        },
+        "plunder": {
+          "credits": 25,
+          "strategic_share": 0.3,
+          "strategic_max": 10,
+          "offline_turns": 5
+        },
+        "hoard": true
+      },
+      "leader": "scavenger_chief"
+    },
+    {
+      "id": "wardens",
+      "name": "The Wardens",
+      "controller": "ai",
+      "role": "barbarian",
+      "species": "veltari",
+      "dormant": true,
+      "ship_variant": "species",
+      "ai": {
+        "attack_ratio": 0.8,
+        "hunt_range": 12
+      },
+      "barbarian": {
+        "spawn_every": 999,
+        "max_fleets": 3,
+        "fleet": [
+          "frigate",
+          "destroyer"
+        ],
+        "fleet_name": "Warden Sentinels"
+      }
+    },
+    {
+      "id": "traders",
+      "market": true,
+      "name": "Ceres Free Traders",
+      "controller": "ai",
+      "role": "minor",
+      "species": "sorn",
+      "ai": {
+        "attack_ratio": 1.4,
+        "hunt_range": 3
+      }
+    }
+  ],
+  "relations": [
+    {
+      "factions": [
+        "patrol",
+        "veltari"
+      ],
+      "status": "peace",
+      "opinion": 5
+    },
+    {
+      "factions": [
+        "patrol",
+        "kesh"
+      ],
+      "status": "peace",
+      "opinion": 5
+    },
+    {
+      "factions": [
+        "veltari",
+        "kesh"
+      ],
+      "status": "peace",
+      "opinion": 5
+    },
+    {
+      "factions": [
+        "patrol",
+        "traders"
+      ],
+      "status": "peace",
+      "opinion": 20
+    },
+    {
+      "factions": [
+        "veltari",
+        "traders"
+      ],
+      "status": "peace",
+      "opinion": 20
+    },
+    {
+      "factions": [
+        "kesh",
+        "traders"
+      ],
+      "status": "peace",
+      "opinion": 10
+    },
+    {
+      "factions": [
+        "separatists",
+        "scavengers"
+      ],
+      "status": "peace",
+      "opinion": 0
+    },
+    {
+      "factions": [
+        "separatists",
+        "traders"
+      ],
+      "status": "war",
+      "opinion": -40
+    },
+    {
+      "factions": [
+        "scavengers",
+        "traders"
+      ],
+      "status": "war",
+      "opinion": -40
+    },
+    {
+      "factions": [
+        "wardens",
+        "traders"
+      ],
+      "status": "war",
+      "opinion": -40
+    }
+  ],
+  "resources": {
+    "patrol": {
+      "credits": 120,
+      "alloys": 100
+    },
+    "veltari": {
+      "credits": 120,
+      "alloys": 100
+    },
+    "kesh": {
+      "credits": 120,
+      "alloys": 100
+    },
+    "separatists": {
+      "credits": 60,
+      "alloys": 40
+    },
+    "scavengers": {
+      "credits": 40,
+      "alloys": 40
+    },
+    "traders": {
+      "credits": 120,
+      "alloys": 100
+    }
+  },
+  "inventory": {
+    "patrol": [
+      "frag_grenade"
+    ]
+  },
+  "briefing": "[b]A new space age.[/b] Your people have just learned to live and work beyond their homeworld. The whole map is your home system: the sun at its heart, rocky inner worlds, your homeworld, marginal worlds a Colony Ship can settle, an asteroid belt, gas giants with icy moons and the cold outer dark. At its edge stands a [b]jump gate[/b] someone built long before you: it still works, but your ships need [b]Hyperdrive[/b] to use it. Others already can: alien raiders, traders, and in time the other powers of the sector.\n\n[b]Every body is claimed on its own.[/b] Fly a ship to a body (or next to it) to [b]survey[/b] it and see its traits and deposits. A [b]Colony Ship[/b] settles a habitable world; a [b]Constructor[/b] builds mining bases on rocks and belts, research stations on ice and gas, or a plain outpost. Click a body you hold, or select a ship parked on one and press [b]S[/b], to open it.\n\n[b]Not everyone wants your government.[/b] The [b]Free Colonies Front[/b] holds a fortified base out among the moons, and alien scavengers, the [b]Vrask[/b], raid through the jump gate from a lair in a neighbouring system. Their raiders rob your outposts of credits and strategic resources and knock the developments offline for a few turns; storm a base to take back what they hoarded.\n\n[b]Mission Control[/b] keeps your current [b]objective[/b] at the top of the list on the left (click it for the full briefing). The first one: chart the system.\n\n[b]Goal:[/b] research [b]Hyperdrive[/b] to use the jump gate, then expand, trade and fight across the sector. Win by [b]conquest[/b] (be the last major power) or by [b]science[/b] (research Ascension Theory and complete the Ascension Gate, which everyone can see you building). Lose all your worlds and the game is over. [b]Fleets in transit are invisible[/b]: research [b]Gate Monitoring[/b] to see who is coming.\n\n[b]Controls[/b]: click a fleet, then a blue hex. [b]S[/b] open a body, [b]T[/b] tech tree, [b]E[/b] Empire, [b]H[/b] Heroes, [b]Space[/b] end turn, [b]Esc[/b] menu.",
+  "story": {
+    "_steps": "Milestones (StoryRules) every major power works through: each starts when the previous one is done (and not before min_turn), shows its briefing, tracks its goal and pays its reward.",
+    "steps": [
+      {
+        "id": "chart_the_system",
+        "title": "Chart the System",
+        "objective": "Survey the bodies of the system",
+        "briefing": "[i]Mission Control, Terra:[/i] \"Congratulations, Commander. For the first time in history we have ships that can reach every world round our sun, and we know almost nothing about them. Fly out. Get close to every rock, moon and giant you can: our telescopes see where they are, only your sensors can tell us what they are made of.\"",
+        "hint": "Move a warship next to a body to survey it. Surveys reveal traits and strategic deposits.",
+        "done_text": "The survey teams' reports are pouring in: metals in the rocks, ice on the moons, gas in the giants. The academies are drowning in data.",
+        "goal": {
+          "type": "surveyed",
+          "n": 7
+        },
+        "reward": {
+          "research": 30,
+          "credits": 30
+        }
+      },
+      {
+        "id": "industry",
+        "title": "Industry Beyond the Homeworld",
+        "objective": "Hold bodies besides the homeworld",
+        "briefing": "[i]Ministry of Industry:[/i] \"Surveys don't pay for themselves. Put a Constructor to work: a mining base on a rich rock, an ice mine on a moon, a research station on a giant. Or send the Colony Ship out to a world of its own. Every body we hold makes the next one cheaper to reach.\"",
+        "hint": "Click an idle Constructor in the list, then a body: it flies there and builds the best development for its deposits.",
+        "done_text": "The first ore freighters dock at Terra's orbital yards. The newsfeeds call it the start of the Solar Age. Not everyone on the new outposts is cheering.",
+        "goal": {
+          "type": "developed",
+          "n": 2
+        },
+        "reward": {
+          "alloys": 40,
+          "credits": 40,
+          "volatiles": 5
+        }
+      },
+      {
+        "id": "the_front_strikes",
+        "title": "The Front Strikes",
+        "objective": "Deal with the Free Colonies Front: win a battle against them, raid their listening post or storm their base",
+        "min_turn": 12,
+        "briefing": "[i]Fleet Intelligence:[/i] \"Raiders have hit one of our outposts, and they're not pirates. The Free Colonies Front: colonists who say the outer worlds are being stripped for Terra's benefit, and who have found guns. Their ships are fast and light. They've also dug a listening post into an ice moon near their base: it reads every order we send. A commander with an away team could go in and shut it down.\"",
+        "hint": "Intercept the raiders with a warfleet, or take a commanded fleet to the Listening Post on the map.",
+        "done_text": "The Front has learned we bite back. Their manifestos still circulate on the outer bodies, but their raiders think twice now. And in the quiet that follows, the listening crews pick up something else.",
+        "on_start": [
+          {
+            "type": "raid",
+            "faction": "separatists",
+            "count": 1
+          }
+        ],
+        "goal": {
+          "type": "any",
+          "goals": [
+            {
+              "type": "flag",
+              "flag": "beat:separatists"
+            },
+            {
+              "type": "flag",
+              "flag": "mission:listening_post"
+            },
+            {
+              "type": "flag",
+              "flag": "den:separatists"
+            }
+          ]
+        },
+        "reward": {
+          "credits": 60,
+          "rare_elements": 4,
+          "xp": 40
+        }
+      },
+      {
+        "id": "strange_signals",
+        "title": "Strange Signals",
+        "objective": "Find the source of the outer signals: clear the Scavenger Nest, storm the Vrask lair or beat their packs twice",
+        "min_turn": 20,
+        "briefing": "[i]Deep Space Tracking:[/i] \"It isn't the Front. Clicks, chirps, structured, coming from a mining asteroid that's been dead for years. We've matched it to the raider packs that strip our outposts in the outer system: the Vrask. Aliens, Commander. Scavengers, living in our system, maybe for longer than we've been flying. They've hollowed out that asteroid into a nest, and our stolen cargo is in it.\"",
+        "hint": "A commanded fleet can enter the Scavenger Nest on the map. Scavenger packs steal strategic resources: their lair holds the hoard.",
+        "done_text": "The nest's records, scratched into hull plates, are star charts: our system, drawn by someone else. One body is circled again and again: an ice moon in the outer dark, where the Vrask never go.",
+        "goal": {
+          "type": "any",
+          "goals": [
+            {
+              "type": "flag",
+              "flag": "mission:scavenger_nest"
+            },
+            {
+              "type": "flag",
+              "flag": "den:scavengers"
+            },
+            {
+              "type": "flag",
+              "flag": "beat:scavengers",
+              "n": 2
+            }
+          ]
+        },
+        "reward": {
+          "research": 50,
+          "alloys": 40,
+          "xp": 40
+        }
+      },
+      {
+        "id": "exotic_matter",
+        "title": "Exotic Matter",
+        "objective": "Secure exotic matter: tap a deposit with Exotic Containment, recover it under the ice, or stock 8",
+        "briefing": "[i]Chief Scientist:[/i] \"The Hyperdrive theory works on paper and nowhere else: a jump needs exotic matter, and we have none. There's one deposit in the system, out in the contested dark: we need Exotic Physics to contain it. And there's the moon the Vrask avoid. Something under its ice is transmitting prime numbers, and the readings behind it are exotic matter. Refined.\"",
+        "hint": "Research Exotic Physics, then build Exotic Containment on the deposit. Or take a commanded fleet to the Ice Cave Signal. If the deposit is out of reach, Exotic Physics also unlocks the Particle Collider: a costly colony building that makes exotic matter without one.",
+        "done_text": "Violet light in a containment bottle: exotic matter, ours. The Hyperdrive team works in shifts round the clock now.",
+        "goal": {
+          "type": "any",
+          "goals": [
+            {
+              "type": "extracting",
+              "resource": "exotic_matter"
+            },
+            {
+              "type": "flag",
+              "flag": "mission:ice_cave"
+            },
+            {
+              "type": "stock",
+              "resource": "exotic_matter",
+              "n": 8
+            }
+          ]
+        },
+        "reward": {
+          "research": 60,
+          "volatiles": 10
+        }
+      },
+      {
+        "id": "the_wardens",
+        "title": "The Wardens",
+        "objective": "Defeat the Warden sentinels that came through the jump points (win 2 battles against them)",
+        "briefing": "[i]Deep Space Tracking:[/i] \"The moment the containment bottle sealed, every jump point in the system lit up. Something came through. Sentinels, Commander: machines, the same make as the jump points, and they're heading for our worlds. I think the builders left a guard on the door, and we just knocked.\"",
+        "hint": "Bring warships: capital ships hit their escorts hard. They come for your colonies, so fight them near home.",
+        "done_text": "The last sentinel goes dark. Its core holds a map of the jump network and the field equations behind it: the Hyperdrive team is suddenly months ahead.",
+        "goal": {
+          "type": "flag",
+          "flag": "beat:wardens",
+          "n": 2
+        },
+        "reward": {
+          "research": 160,
+          "exotic_matter": 6
+        },
+        "on_start": [
+          {
+            "type": "raid",
+            "faction": "wardens",
+            "count": 2,
+            "at": "jump_point"
+          }
+        ]
+      },
+      {
+        "id": "hyperdrive",
+        "title": "Beyond the Sun",
+        "objective": "Research Hyperdrive (it burns 16 exotic matter and 30 volatiles)",
+        "briefing": "[i]Mission Control:[/i] \"Everything we have built leads here. Finish the Hyperdrive, fill its tanks, and our ships can use the jump gate at the edge of the system, the same gate the Vrask come through. Others out there may already be working on theirs.\"",
+        "hint": "Hyperdrive is in the last era of the tech tree. Keep the exotic matter and volatiles it needs in store.",
+        "done_text": "The Hyperdrive core spins up in a cradle of violet light. Our ships can use the jump gate now: from it, a fleet can jump to any system we know of, and the farther it is, the longer the trip.",
+        "goal": {
+          "type": "tech",
+          "tech": "hyperdrive"
+        },
+        "reward": {
+          "research": 60
+        }
+      },
+      {
+        "id": "beyond_the_sun",
+        "title": "New Horizons",
+        "objective": "Settle a world in another star system",
+        "briefing": "[i]Colonial Office:[/i] \"The gate is open to us. Send a Colony Ship or a Constructor through with an escort and plant our flag under another sun. We won't be the only ones trying.\"",
+        "hint": "Select a fleet at your jump gate and pick a known system to jump to. Fleets in transit are invisible: research Gate Monitoring to see who is coming for you.",
+        "done_text": "A second sun rises over one of our worlds. The Solar Age is behind us.",
+        "goal": {
+          "type": "systems",
+          "n": 2
+        },
+        "reward": {
+          "credits": 80,
+          "alloys": 60,
+          "xp": 40
+        }
+      },
+      {
+        "id": "ascension",
+        "title": "The Builders' Legacy",
+        "objective": "Research Ascension Theory, then complete the Ascension Gate",
+        "briefing": "[i]Chief Scientist:[/i] \"The gate builders didn't vanish. They left. The sentinel cores hold the theory of how: a gate that goes nowhere in this universe. Build one and our people follow them. Every power in the sector will see it rising, and some of them will try to stop us.\"",
+        "hint": "Ascension Theory is the last technology. The Ascension Gate is a megaproject: everyone sees it being built. Alternatively, win by conquest.",
+        "done_text": "",
+        "goal": {
+          "type": "tech",
+          "tech": "ascension_theory"
+        }
+      }
+    ],
+    "ending": {
+      "title": "Ascension",
+      "text": "The Ascension Gate opens onto nothing anyone can describe, and your people go through. The sector will remember you as the ones who followed the builders."
+    }
+  },
+  "sector_generate": {
+    "cols": 3,
+    "rows": 3,
+    "region": [
+      25,
+      17
+    ],
+    "gutter": 11,
+    "spacing": 10,
+    "star_names": [
+      "Ashfall",
+      "Belisar",
+      "Calder",
+      "Eos",
+      "Halcyon",
+      "Kestrine",
+      "Marrow",
+      "Nysa",
+      "Riven",
+      "Selune",
+      "Vesper",
+      "Lumen"
+    ],
+    "system": {
+      "orbits": [
+        {
+          "radius": 2.2,
+          "type": [
+            "volcanic",
+            "barren"
+          ]
+        },
+        {
+          "radius": 3.3,
+          "type": [
+            "barren",
+            "volcanic"
+          ]
+        },
+        {
+          "radius": 4.4,
+          "type": "terran",
+          "home": true,
+          "moons": [
+            "barren"
+          ]
+        },
+        {
+          "radius": 5.6,
+          "type": [
+            "desert",
+            "arctic"
+          ]
+        },
+        {
+          "radius": 6.8,
+          "belt": true,
+          "arc": [
+            0.45,
+            0.6
+          ],
+          "belt_bodies": [
+            2,
+            3
+          ]
+        },
+        {
+          "radius": 7.9,
+          "type": [
+            "arctic",
+            "desert"
+          ],
+          "chance": 0.6
+        },
+        {
+          "radius": 8.6,
+          "type": "gas_giant",
+          "moons": [
+            "ice_moon",
+            "ice_moon"
+          ],
+          "moon_chance": 0.6
+        },
+        {
+          "radius": 10.2,
+          "type": "gas_giant",
+          "moons": [
+            "ice_moon"
+          ],
+          "chance": 0.75
+        },
+        {
+          "radius": 11.0,
+          "type": "ice_moon",
+          "dwarf": true
+        }
+      ],
+      "jump_points": [
+        1,
+        2
+      ],
+      "discoveries": {
+        "count": [
+          2,
+          3
+        ],
+        "kinds": [
+          "derelict_probe",
+          "comet",
+          "old_station",
+          "derelict_hulk",
+          "distress_beacon",
+          "rogue_asteroid",
+          "ghost_ship",
+          "ancient_satellite"
+        ]
+      },
+      "anomalies": [
+        {
+          "id": "depot",
+          "name": "Fuel Depot",
+          "mission": "fuel_depot",
+          "where": "outer_moon",
+          "chance": 0.35
+        },
+        {
+          "id": "derelict",
+          "name": "Derelict Station",
+          "mission": "derelict_station",
+          "where": "outer_moon",
+          "chance": 0.3
+        },
+        {
+          "id": "wreck",
+          "name": "Wreck Field",
+          "mission": "wreck_ambush",
+          "where": "outer_space",
+          "chance": 0.35
+        }
+      ]
+    },
+    "home_system": {
+      "dens": [
+        {
+          "faction": "separatists",
+          "where": "moon",
+          "description": "Separatist stronghold: a fortified base dug into the ice.",
+          "buildings": [
+            "outpost",
+            "defense_platform",
+            "defense_platform"
+          ]
+        }
+      ],
+      "discoveries": {
+        "count": [
+          8,
+          10
+        ],
+        "kinds": [
+          "derelict_probe",
+          "comet",
+          "old_station",
+          "derelict_hulk",
+          "distress_beacon",
+          "egg_cluster",
+          "ancient_satellite",
+          "rogue_asteroid",
+          "ghost_ship"
+        ]
+      },
+      "anomalies": [
+        {
+          "id": "derelict",
+          "name": "Derelict Station",
+          "mission": "derelict_station",
+          "where": "outer_moon"
+        },
+        {
+          "id": "wreck",
+          "name": "Wreck Field",
+          "mission": "wreck_ambush",
+          "where": "outer_space",
+          "chance": 0.6
+        },
+        {
+          "id": "fuel_depot",
+          "name": "Fuel Depot",
+          "mission": "fuel_depot",
+          "where": "outer_moon",
+          "chance": 0.8
+        }
+      ],
+      "story_anomalies": [
+        {
+          "id": "ice_cave",
+          "name": "Ice Cave Signal",
+          "mission": "ice_cave",
+          "story": "exotic_matter",
+          "where": "far",
+          "categories": [
+            "ice",
+            "rock"
+          ]
+        },
+        {
+          "id": "listening_post",
+          "name": "Front Listening Post",
+          "mission": "listening_post",
+          "story": "the_front_strikes",
+          "where": "near_den",
+          "faction": "separatists",
+          "moon": true
+        },
+        {
+          "id": "scavenger_nest",
+          "name": "Scavenger Nest",
+          "mission": "scavenger_nest",
+          "story": "strange_signals",
+          "where": "near_den",
+          "faction": "scavengers",
+          "categories": [
+            "belt",
+            "rock"
+          ]
+        }
+      ],
+      "jump_points": [
+        1,
+        1
+      ]
+    },
+    "homes": {
+      "patrol": {
+        "slot": 0,
+        "home_buildings": [
+          "colony",
+          "shipyard",
+          "defense_platform"
+        ],
+        "home_pop": 3
+      },
+      "veltari": {
+        "slot": 8,
+        "home_buildings": [
+          "colony",
+          "shipyard",
+          "defense_platform"
+        ],
+        "home_pop": 3
+      },
+      "kesh": {
+        "slot": 2,
+        "home_buildings": [
+          "colony",
+          "shipyard",
+          "defense_platform"
+        ],
+        "home_pop": 3
+      }
+    },
+    "minors": {
+      "traders": {
+        "home_buildings": [
+          "colony",
+          "trade_hub"
+        ],
+        "home_pop": 2
+      }
+    },
+    "dens": [
+      {
+        "faction": "scavengers",
+        "where": "outermost",
+        "description": "A Vrask lair: alien salvage-ships nest in the wreckage here, and slip through the gate to raid.",
+        "buildings": [
+          "outpost",
+          "defense_platform"
+        ]
+      },
+      {
+        "faction": "scavengers",
+        "where": "outermost",
+        "description": "A Vrask lair: alien salvage-ships nest in the wreckage here, and slip through the gate to raid.",
+        "buildings": [
+          "outpost",
+          "defense_platform"
+        ]
+      }
+    ],
+    "fleets": [
+      {
+        "name": "Home Guard",
+        "owner": "patrol",
+        "ships": [
+          {
+            "unit": "frigate",
+            "name": "Vigilant"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Kestrel"
+          }
+        ]
+      },
+      {
+        "name": "Foreman",
+        "owner": "patrol",
+        "ships": [
+          {
+            "unit": "constructor",
+            "name": "Foreman"
+          }
+        ]
+      },
+      {
+        "name": "Pioneer",
+        "owner": "patrol",
+        "ships": [
+          {
+            "unit": "colony_ship",
+            "name": "Pioneer"
+          }
+        ]
+      },
+      {
+        "name": "Concord Vanguard",
+        "owner": "veltari",
+        "ships": [
+          {
+            "unit": "frigate",
+            "name": "Serene Light"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Whisper"
+          }
+        ]
+      },
+      {
+        "name": "Patient Hands",
+        "owner": "veltari",
+        "ships": [
+          {
+            "unit": "constructor",
+            "name": "Patient Hands"
+          }
+        ]
+      },
+      {
+        "name": "First Light",
+        "owner": "veltari",
+        "ships": [
+          {
+            "unit": "colony_ship",
+            "name": "First Light"
+          }
+        ]
+      },
+      {
+        "name": "Dominion Warband",
+        "owner": "kesh",
+        "ships": [
+          {
+            "unit": "frigate",
+            "name": "Skullbreaker"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Bloodhound"
+          }
+        ]
+      },
+      {
+        "name": "Iron Mason",
+        "owner": "kesh",
+        "ships": [
+          {
+            "unit": "constructor",
+            "name": "Iron Mason"
+          }
+        ]
+      },
+      {
+        "name": "Broodship",
+        "owner": "kesh",
+        "ships": [
+          {
+            "unit": "colony_ship",
+            "name": "Broodship"
+          }
+        ]
+      },
+      {
+        "name": "Separatist Raiders",
+        "owner": "separatists",
+        "ships": [
+          {
+            "unit": "interceptor",
+            "name": "Defiance"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Liberty"
+          }
+        ]
+      },
+      {
+        "name": "Scavenger Pack",
+        "owner": "scavengers",
+        "ships": [
+          {
+            "unit": "interceptor",
+            "name": "Hrask"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Tikk"
+          }
+        ]
+      },
+      {
+        "name": "Merchant Guard",
+        "owner": "traders",
+        "ships": [
+          {
+            "unit": "frigate",
+            "name": "Ledger"
+          },
+          {
+            "unit": "frigate",
+            "name": "Tariff"
+          },
+          {
+            "unit": "interceptor",
+            "name": "Courier"
+          }
+        ]
+      }
+    ],
+    "heroes": [
+      {
+        "id": "reyes",
+        "name": "Cmdr. Ana Reyes",
+        "class": "vanguard",
+        "owner": "patrol",
+        "fleet": "Home Guard",
+        "traits": [
+          "veteran"
+        ],
+        "gear": {
+          "weapon": "shotgun",
+          "armor": "light_plating"
+        },
+        "loyalty": 70
+      },
+      {
+        "id": "ithrenne",
+        "name": "Sael Ithrenne",
+        "class": "technician",
+        "owner": "veltari",
+        "fleet": "Concord Vanguard",
+        "gear": {
+          "weapon": "assault_rifle",
+          "gadget": "medkit"
+        },
+        "loyalty": 60
+      },
+      {
+        "id": "drakh",
+        "name": "Warlord Drakh",
+        "class": "vanguard",
+        "owner": "kesh",
+        "fleet": "Dominion Warband",
+        "gear": {
+          "weapon": "shotgun",
+          "armor": "heavy_plating"
+        },
+        "loyalty": 60
+      }
+    ]
+  }
+}

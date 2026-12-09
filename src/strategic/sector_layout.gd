@@ -16,6 +16,10 @@ extends RefCounted
 ##   "homes": {faction id: {"slot": block index, "home_buildings", "home_pop", "homeworld_name"?, "star_name"?,
 ##             "prebuilt"?: a ready system (Act 1 carried over, ActTransition): {"map", "planets", "fleets",
 ##             "system", "star_name"} in the system's own layout coordinates, the region's size}},
+##   "home_system"?: extra system_generate keys for every major power's home system (not a prebuilt one):
+##             "dens" (added to the system's, e.g. a separatist stronghold), "anomalies", "story_anomalies"
+##             (placed per home, ids prefixed with the system, "for": that power: StoryRules reveals a
+##             site only to the power it is for),
 ##   "dens": [{"faction", "buildings", "description"}]: one barbarian/minor base each in a neutral system,
 ##   "minors": {faction id: {"home_buildings", "home_pop"}}: minor powers settle a neutral system,
 ##   "fleets": [fleet defs with "at": "home" (the owner's home system) | "den"], "heroes": [...]
@@ -49,6 +53,7 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 	var fleets: Array = []
 	var discoveries: Array = []
 	var anomalies: Array = []
+	var story_sites: Array = []
 	var systems: Array = []
 	var homes: Dictionary = gen.get("homes", {})
 	var minors: Dictionary = gen.get("minors", {})
@@ -63,6 +68,18 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 		if not by_slot.has(i):
 			neutral.append(i)
 	_shuffle(neutral, rng)
+	# Dens go first to the neutral systems beside the most home systems (a gate jump away), so every
+	# power has raiders within reach; the minor powers take what is left.
+	var homes_beside := func(i: int) -> int:
+		var n := 0
+		for j: int in by_slot:
+			if absi(i % cols - j % cols) + absi(i / cols - j / cols) == 1:
+				n += 1
+		return n
+	neutral.sort_custom(func(a: int, b: int) -> bool:
+		var na: int = homes_beside.call(a)
+		var nb: int = homes_beside.call(b)
+		return na > nb)
 	var den_at := {}    # slot -> den def
 	var minor_at := {}  # slot -> faction id
 	var k := 0
@@ -100,6 +117,13 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 			star_name = names.pop_back() if not names.is_empty() else "System %d" % (i + 1)
 		spec["star_name"] = star_name
 		spec["dens"] = [den_at[i]] if den_at.has(i) else []
+		var home_extra: Dictionary = gen.get("home_system", {}) if homes.has(owner) else {}
+		for key: String in home_extra:
+			if key == "dens":
+				spec["dens"].append_array((home_extra["dens"] as Array).duplicate(true))
+			else:
+				spec[key] = (home_extra[key] as Variant).duplicate(true) if home_extra[key] is Array or home_extra[key] is Dictionary \
+						else home_extra[key]
 		spec.erase("fleets")
 		spec.erase("heroes")
 		spec.erase("civilians")
@@ -132,6 +156,13 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 				else:
 					discoveries.append(item)
 				occupied[Vector2i(int(item["at"][0]), int(item["at"][1]))] = true
+		for site: Dictionary in sys.get("story_anomalies", []):
+			var placed := site.duplicate(true)
+			placed["at"] = [int(site["at"][0]) + origin.x, int(site["at"][1]) + origin.y]
+			placed["id"] = "%s_%s" % [sys_id, site.get("id", "site")]
+			placed["for"] = owner
+			story_sites.append(placed)
+			occupied[Vector2i(int(placed["at"][0]), int(placed["at"][1]))] = true
 		var carried_fleets: Array = sys.get("fleets", []) if not prebuilt.is_empty() else []
 		for f_def: Dictionary in carried_fleets:
 			var carried := f_def.duplicate(true)
@@ -166,6 +197,8 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 	out["planets"] = planets
 	out["discoveries"] = discoveries
 	out["anomalies"] = anomalies
+	if not story_sites.is_empty():
+		out["story_anomalies"] = story_sites
 	# Fleets: "home" -> beside the owner's homeworld; "den" -> beside the owner's base.
 	var grid := HexGrid.from_map(out["map"], data.galaxy_terrain)
 	for f_def: Dictionary in gen.get("fleets", []):

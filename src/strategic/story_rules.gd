@@ -23,14 +23,15 @@ extends RefCounted
 ##   "ending": {"title", "text"}   // shown when the act is won
 ## }
 ## Goals: {"type": "surveyed", "n"}, {"type": "developed", "n"} (bodies held besides the homeworld),
-## {"type": "colonies", "n"}, {"type": "extracting", "resource"}, {"type": "stock", "resource", "n"},
+## {"type": "colonies", "n"}, {"type": "systems", "n"} (star systems with a body held), {"type": "extracting", "resource"}, {"type": "stock", "resource", "n"},
 ## {"type": "tech", "tech"}, {"type": "flag", "flag", "n"?}, {"type": "any" | "all", "goals": [...]}.
 ## Rewards: any stockpiled resource, "research" (progress), "xp" (every hero of the faction),
 ## "items": [ids].
-## Campaign "story_anomalies" (SystemLayout places them): [{"id", "name", "mission", "at", "story": step id}]
+## Campaign "story_anomalies" (SystemLayout places them): [{"id", "name", "mission", "at", "story": step id,
+## "for"?: the only power it appears for (a sector places a set in every home system)}]
 ## appear on the map when that milestone starts.
 
-const GOALS := ["surveyed", "developed", "colonies", "extracting", "stock", "tech", "flag", "any", "all"]
+const GOALS := ["surveyed", "developed", "colonies", "systems", "extracting", "stock", "tech", "flag", "any", "all"]
 const ON_START := ["raid"]
 
 
@@ -149,7 +150,7 @@ static func _start(engine: GalaxyEngine, faction_id: String, i: int) -> void:
 			"index": i, "first": i == 0})
 	for a_def: Dictionary in engine.campaign.get("story_anomalies", []):
 		if a_def.get("story", "") == def.get("id", "") and not engine.state.anomalies.has(a_def["id"]) \
-				and not _revealed(engine, a_def["id"]):
+				and str(a_def.get("for", faction_id)) in ["", faction_id] and not _revealed(engine, a_def["id"]):
 			var cell := engine.state.grid.cell_from_layout(Vector2i(int(a_def["at"][0]), int(a_def["at"][1])))
 			engine.state.anomalies[a_def["id"]] = {"id": a_def["id"], "name": a_def.get("name", a_def["id"]),
 					"cell": cell, "mission": a_def["mission"]}
@@ -267,6 +268,11 @@ static func progress(engine: GalaxyEngine, faction_id: String, goal: Dictionary)
 					have += 1
 		"colonies":
 			have = EmpireRules.colony_count(engine, faction_id)
+		"systems":
+			var held := {}
+			for p in s.planets_of(faction_id):
+				held[p.system_id] = true
+			have = held.size()
 		"extracting":
 			need = 1
 			for p in s.planets_of(faction_id):

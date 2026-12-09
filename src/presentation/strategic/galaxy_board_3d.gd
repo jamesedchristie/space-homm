@@ -688,11 +688,13 @@ func fit(area: Rect2) -> void:
 	var hi := Vector3(-INF, 0, -INF)
 	var all_lo := Vector3(INF, 0, INF)
 	var all_hi := Vector3(-INF, 0, -INF)
+	# In a sector, frame the home system (every sun is charted, which would span the whole sector).
+	var home := engine.state.home_planet(player_faction) if engine.is_sector() else null
 	for c in engine.state.grid.cells():
 		var w := world(c)
 		all_lo = Vector3(minf(all_lo.x, w.x), 0, minf(all_lo.z, w.z))
 		all_hi = Vector3(maxf(all_hi.x, w.x), 0, maxf(all_hi.z, w.z))
-		if _explored.has(c):
+		if _explored.has(c) and (home == null or engine.system_at(c) == home.system_id):
 			lo = Vector3(minf(lo.x, w.x), 0, minf(lo.z, w.z))
 			hi = Vector3(maxf(hi.x, w.x), 0, maxf(hi.z, w.z))
 	if lo.x == INF:

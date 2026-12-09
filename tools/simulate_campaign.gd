@@ -99,10 +99,15 @@ func _initialize() -> void:
 						flags.append(k.trim_prefix("mission:"))
 				story = " m%d@%s%s" % [done.size(), ",".join(done.values().map(func(t: Variant) -> String: return str(t))),
 						(" [" + ",".join(flags) + "]") if not flags.is_empty() else ""]
-			line.append("%s t%d p%d s%d c%+d %s%s" % [id, engine.state.known_techs(id).size(), EmpireRules.total_population(engine, id),
-					engine.state.planets_of(id).size(), int(income["credits"]), " ".join(strat), story])
+			var stars := {}
+			for p in engine.state.planets_of(id):
+				stars[p.system_id] = true
+			line.append("%s t%d p%d s%d/%d c%+d %s%s" % [id, engine.state.known_techs(id).size(), EmpireRules.total_population(engine, id),
+					engine.state.planets_of(id).size(), stars.size(), int(income["credits"]), " ".join(strat), story])
 		if verbose:
 			print("  seed %2d: %-8s %-11s turn %3d | %s" % [first_seed + i, key, result["reason"], result["turns"], " | ".join(line)])
+			if not result["timeline"].is_empty():
+				print("           %s" % str(result["timeline"]))
 
 	print("Campaign '%s', %d runs in %d ms" % [campaign_id, runs, Time.get_ticks_msec() - started])
 	for key: String in wins:
