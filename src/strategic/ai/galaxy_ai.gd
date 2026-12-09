@@ -467,8 +467,8 @@ func _step_towards(engine: GalaxyEngine, fleet: Fleet, target: Vector2i) -> Vect
 		if d < best_dist:
 			best_dist = d
 			best_cell = c
-	# A gate here (relic or our own Jump Gate): jump if the far side is clearly closer than
-	# where the lanes get us this turn (a jump takes the whole turn).
+	# One of our Jump Gates here: jump if the far side is clearly closer than where we'd get
+	# this turn (a jump takes the whole turn).
 	for g: Vector2i in engine.gate_destinations(fleet.id):
 		var d: int = field.get(g, 1 << 30)
 		if d + 3 < best_dist:
@@ -804,8 +804,8 @@ func _building_sensible(engine: GalaxyEngine, planet: Planet, option: Dictionary
 		"defense_platform":
 			return engine.state.turn_number > 15
 		"jump_gate":
-			# On lane maps: a handful of gates, spread far apart, once the treasury allows.
-			if not engine.has_lanes() or int(engine.state.resources[faction_id].get("credits", 0)) < 200:
+			# A handful of gates, spread far apart, once the treasury allows.
+			if int(engine.state.resources[faction_id].get("credits", 0)) < 200:
 				return false
 			var gates := 0
 			for p: Planet in engine.state.planets_of(faction_id):

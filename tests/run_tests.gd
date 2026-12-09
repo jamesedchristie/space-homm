@@ -7,7 +7,7 @@ extends SceneTree
 
 
 func _initialize() -> void:
-	# Test-only campaigns: a single home system (solar_age) and a hand-made hyperlane map (the_drift).
+	# Test-only campaigns: a single home system (solar_age) and a hand-made multi-system map (the_drift).
 	DataRegistry.extra_campaign_dirs = ["res://tests/fixtures/campaigns"]
 	var filter := ""
 	var slow_ms := -1

@@ -94,7 +94,6 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 		p.star = p_def.get("star", SystemBuilder.random_star(p_data, s.rng))
 		p.bodies = SystemBuilder.bodies_from_def(p_data, p_def, p.name, s.rng)
 		p.description = p_def.get("description", "")
-		p.gate = "relic" if p_def.get("relic_gate", false) else str(p_def.get("gate", ""))
 		p.system_id = str(p_def.get("system", ""))
 		p.capital = p_def.get("capital", {}).duplicate(true)
 		for c_def: Dictionary in p_def.get("civilians", []):
@@ -170,8 +169,6 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 					var g: Array = sys["galaxy"]
 					if Vector2(float(g[0]), float(g[1])).distance_to(Vector2(float(here[0]), float(here[1]))) <= KNOW_RADIUS:
 						known[sys["id"]] = true
-	# Lane maps: the network is charted from the start (intel_level "charted"): systems and lanes are
-	# on everyone's map; who holds them and what is there needs scouting.
 	s.permadeath = def.get("permadeath", false)
 	for r: Dictionary in def.get("relations", []):
 		var pair: Array = r["factions"]
@@ -496,7 +493,7 @@ func visible_cells(faction_id: String) -> Dictionary:
 
 # --- Intel -------------------------------------------------------------------------
 ## What a faction knows of a system, from least to most:
-##   "charted"  - it exists: name, star, lanes (every system is on the map from the start)
+##   "charted"  - it exists: name, star (every system is on the map from the start)
 ##   "scanned"  - a ship or colony of yours has had it in sensor range: its bodies and developments,
 ##                and its owner as last seen (GalaxyState.intel)
 ##   "surveyed" - (campaigns with surveys) a ship has been at or next to it: deposits and traits
@@ -631,31 +628,18 @@ func split_targets(fleet_id: String) -> Array[Vector2i]:
 	return out
 
 
-# --- Hyperlanes and gates ----------------------------------------------------
+# --- Jump Gates --------------------------------------------------------------
 
-## Whether this campaign's systems are joined by hyperlanes (the generator's "lanes").
-func has_lanes() -> bool:
-	return campaign.has("lanes")
-
-
-## [[planet id, planet id], ...]: the hyperlanes (empty on open maps).
-func lanes() -> Array:
-	return campaign.get("lanes", [])
-
-
-## The kind of gate in a system: "relic" (an ancient gate, open to everyone), "jump" (a Jump Gate
-## its owner built) or "".
+## "jump" if the system has a Jump Gate its owner built, else "".
 func gate_kind(planet: Planet) -> String:
 	if planet == null:
 		return ""
-	if planet.gate == "relic":
-		return "relic"
 	return "jump" if "jump_gate" in planet.buildings else ""
 
 
-## Systems a fleet can jump to from the gate it is at: any other relic gate from a relic gate, any
-## other jump gate of the same owner from one of theirs. A jump takes the fleet's remaining moves (it
-## needs at least one); the far gate must be free (or hold a fleet of ours to join) and not hostile.
+## Systems a fleet can jump to from the Jump Gate it is at: any other Jump Gate of the same owner.
+## A jump takes the fleet's remaining moves (it needs at least one); the far gate must be free (or
+## hold a fleet of ours to join) and not hostile.
 func gate_destinations(fleet_id: String) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var fleet: Fleet = state.fleets.get(fleet_id)
@@ -663,10 +647,10 @@ func gate_destinations(fleet_id: String) -> Array[Vector2i]:
 		return out
 	var here := state.planet_at(fleet.cell)
 	var kind := gate_kind(here)
-	if kind.is_empty() or (kind == "jump" and here.owner != fleet.owner):
+	if kind.is_empty() or here.owner != fleet.owner:
 		return out
 	for p: Planet in state.planets.values():
-		if p == here or gate_kind(p) != kind or (kind == "jump" and p.owner != fleet.owner):
+		if p == here or gate_kind(p) != kind or p.owner != fleet.owner:
 			continue
 		if not p.owner.is_empty() and p.owner != fleet.owner and state.at_war(fleet.owner, p.owner):
 			continue

@@ -229,47 +229,7 @@ func _build_board() -> void:
 	BoardGeometry.mesh_node(_world, BoardGeometry.tile_material(true)).mesh = glass.commit()
 	BoardGeometry.mesh_node(_world, BoardGeometry.line_material(0.025 if _hq else 0.05)).mesh = BoardGeometry.grid_lines(polys, 0.005)
 	BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material()).mesh = BoardGeometry.commit(rift)
-	if engine.has_lanes():
-		_build_lanes()
 	_territory_mesh = BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material())
-
-
-## Hyperlanes: a soft glow round a thin bright core between the systems they join, with pulses
-## of traffic running along them (hyperlane.gdshader), drawn just above the cloud cover (the
-## network is charted from the start).
-func _build_lanes() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var y := FOG_HEIGHT + 0.03
-	var half := 0.16
-	var any := false
-	for lane: Array in engine.lanes():
-		var a: Planet = engine.state.planets.get(lane[0])
-		var b: Planet = engine.state.planets.get(lane[1])
-		if a == null or b == null:
-			continue
-		var pa := world(a.cell, y)
-		var pb := world(b.cell, y)
-		var trim := (pb - pa).normalized() * 0.55  # stop short of the systems themselves
-		pa += trim
-		pb -= trim
-		var length := pa.distance_to(pb)
-		var side := (pb - pa).cross(Vector3.UP).normalized() * half
-		var phase := float(hash(str(lane[0]) + str(lane[1])) % 1000) / 1000.0
-		var corners := [[pa - side, 0.0, 0.0], [pa + side, 1.0, 0.0], [pb + side, 1.0, length],
-				[pa - side, 0.0, 0.0], [pb + side, 1.0, length], [pb - side, 0.0, length]]
-		for v: Array in corners:
-			st.set_uv(Vector2(v[1], v[2]))
-			st.set_uv2(Vector2(length, phase))
-			st.add_vertex(v[0])
-		any = true
-	if not any:
-		return
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://src/presentation/shaders/hyperlane.gdshader")
-	var mi := BoardGeometry.mesh_node(_world, mat)
-	mi.mesh = st.commit()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Civ-style borders: each owned system claims its hex and the ring around it
@@ -316,12 +276,12 @@ func _draw_territory(visible_now: Dictionary = {}) -> void:
 			var ia := a + (world(c) - a) * 0.04
 			var ib := b + (world(c) - b) * 0.04
 			BoardGeometry.ribbon(buf, Vector3(ia.x, 0.008, ia.z), Vector3(ib.x, 0.008, ib.z), 0.035, Color(color.lightened(0.15), 0.75))
-	# Gates: a gold ring round a relic gate, a cyan one round a Jump Gate (above the cloud cover).
+	# Jump Gates: a cyan ring (above the cloud cover).
 	for p: Planet in engine.state.planets.values():
 		var kind := engine.gate_kind(p)
-		if kind.is_empty() or (kind == "jump" and str(known[p.id]) == "?"):
+		if kind.is_empty() or str(known[p.id]) == "?":
 			continue  # a Jump Gate shows once you've scouted the system
-		var ring_color := Color(1.0, 0.8, 0.35, 0.85) if kind == "relic" else Color(0.4, 0.95, 1.0, 0.85)
+		var ring_color := Color(0.4, 0.95, 1.0, 0.85)
 		var ring := BoardGeometry.disc(world(p.cell, FOG_HEIGHT + 0.04), 0.78, 24)
 		BoardGeometry.outline(buf, ring, FOG_HEIGHT + 0.04, 0.06, ring_color)
 		BoardGeometry.outline(buf, BoardGeometry.disc(world(p.cell, FOG_HEIGHT + 0.04), 0.9, 24), FOG_HEIGHT + 0.04, 0.16, Color(ring_color, 0.15))

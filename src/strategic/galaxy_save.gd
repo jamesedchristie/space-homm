@@ -37,7 +37,7 @@ static func to_dict(engine: GalaxyEngine, campaign_id: String) -> Dictionary:
 	var planets := []
 	for p: Planet in s.planets.values():
 		planets.append({"id": p.id, "name": p.name, "star": p.star, "cell": p.cell, "owner": p.owner,
-				"sensor": p.sensor, "gate": p.gate, "auto_build": p.auto_build, "system": p.system_id, "description": p.description, "bodies": p.bodies.duplicate(true),
+				"sensor": p.sensor, "auto_build": p.auto_build, "system": p.system_id, "description": p.description, "bodies": p.bodies.duplicate(true),
 				"queue": p.queue.duplicate(true), "backlog": p.backlog.duplicate(true), "megaprojects": p.megaprojects.duplicate(),
 				"civilians": p.civilians.duplicate(true), "blockade": p.blockade, "capital": p.capital.duplicate(true)})
 	var fleets := []
@@ -133,7 +133,6 @@ static func from_dict(data: DataRegistry, save: Dictionary) -> Dictionary:
 		p.owner = p_d["owner"]
 		p.sensor = p_d["sensor"]
 		p.description = p_d["description"]
-		p.gate = p_d.get("gate", "")
 		p.auto_build = p_d.get("auto_build", false)
 		p.system_id = p_d.get("system", "")
 		for b: Dictionary in p_d.get("bodies", []):

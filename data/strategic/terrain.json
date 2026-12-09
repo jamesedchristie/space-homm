@@ -47,7 +47,7 @@
   },
   "void": {
     "name": "Deep Void",
-    "description": "Empty space between the hyperlanes. Impassable: ships travel along lanes.",
+    "description": "Empty space between the stars. Impassable.",
     "passable": false,
     "color": "#020306"
   }

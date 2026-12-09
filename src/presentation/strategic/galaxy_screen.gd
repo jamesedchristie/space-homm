@@ -75,7 +75,7 @@ var _attention_key := ""
 var _attention_cache: Array = []
 var _auto_steps := 0
 var _reach: Dictionary = {}
-## Gate jump destinations of the selected fleet (relic gates, own Jump Gates).
+## Gate jump destinations of the selected fleet (its owner's Jump Gates).
 var _gate_cells: Array[Vector2i] = []
 var _attack_cells: Array[Vector2i] = []
 var _visible: Dictionary = {}
@@ -1147,8 +1147,7 @@ func _hint_text(human: bool, fleet: Fleet) -> String:
 			text = "Click: set course here, %d turn%s away (it flies on by itself each turn)" % [turns, "" if turns == 1 else "s"]
 	elif _hover != null and _hover in _gate_cells:
 		var far := engine.state.planet_at(_hover)
-		text = "Jump through the %s to %s (ends this fleet's move)" % [
-				"relic gate" if engine.gate_kind(far) == "relic" else "Jump Gate", far.name]
+		text = "Jump through the Jump Gate to %s (ends this fleet's move)" % far.name
 	elif _hover != null and _hover == fleet.cell and _own_system_under_fleet() != null:
 		text = ("Click again (or press S) to open %s" if engine.is_system_scale() else "Click again (or press S) to open the %s system") \
 				% _own_system_under_fleet().name
@@ -1647,15 +1646,9 @@ func _planet_card(planet: Planet) -> Dictionary:
 		card.erase("section")
 		card["rows"] = []
 		card["notes"].append({"text": "Uncharted territory: scout it to learn who holds it and what's there."})
-		match engine.gate_kind(planet):
-			"relic":
-				card["pills"].append({"text": "Relic gate", "color": Color(1.0, 0.8, 0.35), "tooltip": "Fleets here can jump to any other relic gate."})
 		return card
-	match engine.gate_kind(planet):
-		"relic":
-			card["pills"].append({"text": "Relic gate", "color": Color(1.0, 0.8, 0.35), "tooltip": "Fleets here can jump to any other relic gate."})
-		"jump":
-			card["pills"].append({"text": "Jump Gate", "color": Color(0.4, 0.95, 1.0), "tooltip": "Its owner's fleets jump between their Jump Gates."})
+	if engine.gate_kind(planet) == "jump":
+		card["pills"].append({"text": "Jump Gate", "color": Color(0.4, 0.95, 1.0), "tooltip": "Its owner's fleets jump between their Jump Gates."})
 	var defenses := EmpireRules.defense_units(engine, planet).size()
 	if defenses > 0:
 		card["pills"].append({"text": "%d gun%s" % [defenses, "" if defenses == 1 else "s"], "color": Palette.BAD,

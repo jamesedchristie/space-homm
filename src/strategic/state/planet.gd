@@ -14,8 +14,6 @@ var star := "yellow"
 ## Faction id, or "" if unclaimed.
 var owner := ""
 var sensor := 2
-## "relic" for an ancient relic gate (lane campaigns); jump gates are buildings ("jump_gate").
-var gate := ""
 ## Governor (Automation): when idle, the colony queues what the AI would build.
 var auto_build := false
 ## Sector campaigns: the star system this body belongs to (campaign "systems" id); "" elsewhere.
