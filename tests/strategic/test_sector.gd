@@ -98,6 +98,14 @@ func test_transits_are_hidden_without_intel() -> void:
 	var r := e.submit(JumpCommand.new("veltari", fleet.id, patrol_home))
 	assert_true(r.ok, r.error)
 	assert_false(e.can_see_fleet("patrol", fleet), "hidden in transit")
+	# Shortly before it arrives, patrol's gate wakes: something is coming, nobody knows what.
+	var arrive := int(fleet.transit["arrive"])
+	e.state.turn_number = arrive - GalaxyEngine.GATE_WAKE_TURNS - 1
+	assert_false(e.gate_activity("patrol").has(patrol_home), "too early to tell")
+	e.state.turn_number = arrive - GalaxyEngine.GATE_WAKE_TURNS
+	assert_eq(int(e.gate_activity("patrol").get(patrol_home, -1)), arrive, "the gate is waking")
+	assert_false(e.can_see_fleet("patrol", fleet), "but who it is stays hidden")
+	assert_false(e.gate_activity("kesh").has(patrol_home), "only those with a world there see it")
 	# Gate Monitoring: you see fleets heading for your systems.
 	e.state.research["patrol"]["known"].append("gate_monitoring")
 	assert_true(e.can_see_fleet("patrol", fleet), "incoming!")

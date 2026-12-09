@@ -1042,14 +1042,29 @@ func _refresh_attention(human: bool) -> void:
 		var mine_sys := {}
 		for p: Planet in engine.state.planets_of(f):
 			mine_sys[p.system_id] = true
+		var seen_coming := {}
 		for tf: Fleet in engine.state.fleets.values():
 			if not tf.in_transit() or tf.owner == f or not mine_sys.has(tf.transit["to"]) or not engine.can_see_fleet(f, tf):
 				continue
+			seen_coming[tf.transit["to"]] = true
 			var hostile := engine.state.at_war(f, tf.owner)
 			var sys_name: String = engine.system_def(tf.transit["to"]).get("name", "?")
 			items.append({"text": "%s %s (%d ships) reach %s on turn %d" % ["⚠" if hostile else "→", engine.state.faction(tf.owner)["name"],
 					tf.ship_total(), sys_name, int(tf.transit["arrive"])], "color": Palette.BAD if hostile else Palette.GOOD,
 					"action": func() -> void: _open_sector_map("")})
+		# A waking gate with nothing we can identify behind it: someone is coming, friend or foe.
+		var waking := engine.gate_activity(f)
+		for sys_id: String in waking:
+			if seen_coming.has(sys_id):
+				continue
+			var gates := engine.gates_of(sys_id)
+			var turns := int(waking[sys_id]) - engine.state.turn_number
+			items.append({"text": "◎ %s gate waking: ships %s" % [
+					engine.system_def(sys_id).get("name", "?"), "next turn" if turns <= 1 else "in %d turns" % turns],
+					"color": Palette.ACTIVE, "tooltip": "Ships are on their way through the gate: we can't tell whose, or how many. Research Gate Monitoring to know, and sooner.",
+					"action": func() -> void:
+						if not gates.is_empty():
+							board.focus_cell(gates[0])})
 	var idle: Array[Planet] = []
 	for p: Planet in engine.state.planets_of(f):
 		if not p.queue.is_empty() or not p.backlog.is_empty() or p.auto_build:

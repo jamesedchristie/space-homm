@@ -618,7 +618,7 @@
   },
   "gate_monitoring": {
     "name": "Gate Monitoring",
-    "description": "Listening posts on the jump gates: you are warned of fleets in transit towards your systems (who, how strong, when they arrive).",
+    "description": "Listening posts on the jump gates: you are warned of fleets in transit towards your systems for their whole trip (who, how strong, when they arrive), not just when the gate wakes.",
     "era": 2,
     "cost": 120,
     "scale": "system",

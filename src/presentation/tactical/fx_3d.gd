@@ -122,7 +122,7 @@ func _torpedo_arc(from: Vector3, to: Vector3, color: Color, index: int) -> void:
 	torp.material_override = _additive(color.lightened(0.4) * 1.5)
 	torp.position = from
 	add_child(torp)
-	_halo(torp, color.lightened(0.2) * 1.6, 1.0)
+	halo(torp, color.lightened(0.2) * 1.6, 1.0)
 	var trail := CPUParticles3D.new()
 	var mote := SphereMesh.new()
 	mote.radius = 0.045
@@ -238,8 +238,8 @@ func _fireball(at: Vector3, size: float, tint: Color) -> void:
 	var holder := Node3D.new()
 	holder.position = at
 	add_child(holder)
-	var hot := _halo(holder, Color(1.0, 0.95, 0.8) * 1.6, 1.1 * size)
-	var bloom := _halo(holder, tint * 2.2, 1.6 * size)
+	var hot := halo(holder, Color(1.0, 0.95, 0.8) * 1.6, 1.1 * size)
+	var bloom := halo(holder, tint * 2.2, 1.6 * size)
 	hot.scale = Vector3.ONE * 0.4
 	bloom.scale = Vector3.ONE * 0.5
 	var tw := create_tween().set_parallel()
@@ -323,7 +323,7 @@ func _bolt(from: Vector3, to: Vector3, color: Color, radius: float, speed: float
 	bolt.basis = _basis_along(to - from)
 	bolt.position = from
 	add_child(bolt)
-	_halo(bolt, color * 1.4, radius * 18.0)
+	halo(bolt, color * 1.4, radius * 18.0)
 	add_child(Trail3D.new(bolt, color * 0.8, radius * 2.5, 0.06))
 	var light := OmniLight3D.new()
 	light.light_color = color
@@ -374,7 +374,7 @@ func _flash(at: Vector3, radius: float, color: Color, energy: float = 3.0) -> vo
 	light.light_energy = energy
 	light.omni_range = radius * 10.0
 	ball.add_child(light)
-	var glow := _halo(ball, color, radius * 7.0)
+	var glow := halo(ball, color, radius * 7.0)
 	var tw := create_tween().set_parallel()
 	tw.tween_property(ball, "scale", Vector3.ONE * 2.2, 0.3).set_ease(Tween.EASE_OUT)
 	tw.tween_property(ball.material_override, "albedo_color", Color.BLACK, 0.35)
@@ -411,7 +411,8 @@ static func _basis_along(dir: Vector3) -> Basis:
 
 
 ## A soft round glow that always faces the camera, so a shot reads as light at any zoom.
-func _halo(parent: Node3D, color: Color, size: float) -> MeshInstance3D:
+## A soft additive glow, always facing the camera (also used by waking jump gates).
+static func halo(parent: Node3D, color: Color, size: float) -> MeshInstance3D:
 	if _glow_tex == null:
 		var g := Gradient.new()
 		g.offsets = PackedFloat32Array([0.0, 0.22, 0.55, 1.0])

@@ -135,6 +135,7 @@ func set_attention(items: Array[Dictionary]) -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.text = item["text"]
+		b.tooltip_text = item.get("tooltip", item["text"])  # clipped text: hover for all of it
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true
 		b.custom_minimum_size = Vector2(250, 26)

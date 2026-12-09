@@ -185,6 +185,12 @@ func _circle(buf: Dictionary, center: Vector3, r: float, width: float, color: Co
 
 # --- Jump points --------------------------------------------------------------
 
+## Something is coming through this system's gates (GalaxyEngine.gate_activity): they pulse.
+func set_waking(on: bool) -> void:
+	for g in gates:
+		JumpGate3D.set_waking(g, on)
+
+
 ## A dormant gate standing over its cell, facing the sun.
 func _gate(at: Vector3) -> void:
 	var gate := JumpGate3D.build(true, GATE_SIZE)

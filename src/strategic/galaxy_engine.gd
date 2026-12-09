@@ -2753,6 +2753,31 @@ func _learn_systems_near(faction_id: String, system_id: String) -> void:
 				emit({"type": GalaxyEvents.SYSTEM_CHARTED, "faction": faction_id, "system": s["id"]})
 
 
+## Turns before an arrival that a jump gate visibly wakes up: anyone holding a world in the
+## system sees it, though not who is coming or how many (Gate Monitoring tells them that, and earlier).
+const GATE_WAKE_TURNS := 2
+
+
+## Systems whose jump gate is waking for `viewer`: {system id: earliest arrival turn} for every fleet
+## (not the viewer's own) due within GATE_WAKE_TURNS at a system where the viewer holds a world.
+## Fleets the viewer can already see in transit are included too (their gate wakes all the same).
+func gate_activity(viewer: String) -> Dictionary:
+	var out := {}
+	if not is_sector():
+		return out
+	var mine := {}
+	for p in state.planets_of(viewer):
+		mine[p.system_id] = true
+	for f: Fleet in state.fleets.values():
+		if not f.in_transit() or f.owner == viewer:
+			continue
+		var to := str(f.transit.get("to", ""))
+		var arrive := int(f.transit.get("arrive", 0))
+		if mine.has(to) and arrive - state.turn_number <= GATE_WAKE_TURNS:
+			out[to] = mini(int(out.get(to, arrive)), arrive)
+	return out
+
+
 ## Whether `viewer` can see a fleet in transit: its own, an ally's (trade partner), any with
 ## transit_intel 2, or one heading for a system where the viewer holds something with transit_intel 1.
 func sees_transit(viewer: String, fleet: Fleet) -> bool:

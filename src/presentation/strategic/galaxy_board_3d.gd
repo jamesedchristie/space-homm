@@ -401,6 +401,9 @@ func _update_explored_mask(explored: Dictionary, visible_now: Dictionary) -> voi
 func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String) -> void:
 	_set_fog(explored, visible_now)
 	_draw_territory(visible_now)
+	var waking := engine.gate_activity(player_faction)
+	for sys_id: String in solars:
+		(solars[sys_id] as SolarSystem3D).set_waking(waking.has(sys_id))
 	for id: String in fleet_views.keys():
 		if not engine.state.fleets.has(id):
 			fleet_views[id].queue_free()

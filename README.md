@@ -99,9 +99,11 @@ One continuous game (**New game** on the title screen, `data/strategic/campaigns
   they will come to you. The sector is a 3x3 grid of star systems, each a full system map. There are no
   lanes: fly a fleet to its system's gate (**Fly to the gate** on its card), then **Jump to...** (**J**) any
   system you know of: it is in transit for a few turns (more the farther it goes) and comes out beside the
-  target's gate. **G** opens the galaxy view. Fleets in transit are invisible: research **Gate Monitoring**
-  to be warned of fleets heading for your systems (who, how many, when they arrive), and **Subspace
-  Tracking** to see every one. You always see your trade partners' fleets. In trouble, **ask for help**
+  target's gate. **G** opens the galaxy view. Fleets in transit are invisible, but two turns before
+  anyone comes through, the gate of a system where you hold a world **wakes**: it pulses blue and the
+  attention list warns you (not who, or how many). Research **Gate Monitoring** to see fleets heading for
+  your systems for their whole trip (who, how many, when they arrive), and **Subspace Tracking** to see
+  every one. You always see your trade partners' fleets. In trouble, **ask for help**
   (diplomacy): a friend joins your war and sends its strongest fleet to your home system for 15 turns.
 - **Winning.** By **conquest** (the last major power standing) or by **science**: research Ascension
   Theory and build the **Ascension Gate** megaproject, which everyone can see you building and which takes
