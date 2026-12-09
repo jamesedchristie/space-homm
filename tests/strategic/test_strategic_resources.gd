@@ -54,15 +54,15 @@ func test_rolls_are_deterministic_and_follow_the_body_type() -> void:
 	assert_false(counts["volcanic"].has("volatiles"))
 	assert_true(int(counts["terran"].get("rare_elements", 0)) + int(counts["terran"].get("volatiles", 0)) < 80, "garden worlds seldom")
 	# The engine rolls the same deposits for the same seed, and home systems stay fair.
-	var e1 := GalaxyEngine.from_campaign(_data, "random_sector", 5)
-	var e2 := GalaxyEngine.from_campaign(_data, "random_sector", 5)
+	var e1 := GalaxyEngine.from_campaign(_data, "new_game", 5)
+	var e2 := GalaxyEngine.from_campaign(_data, "new_game", 5)
 	var any := false
 	for id: String in e1.state.planets:
 		var p1: Planet = e1.state.planets[id]
 		for i in p1.bodies.size():
 			assert_eq(DepositRules.of(p1.bodies[i]), DepositRules.of(e2.state.planets[id].bodies[i]))
 			any = any or not DepositRules.of(p1.bodies[i]).is_empty()
-		if not p1.capital.is_empty() or not p1.owner.is_empty():
+		if p1 == e1.state.home_planet(p1.owner):
 			for b in p1.bodies:
 				assert_false(DepositRules.of(b).has("exotic_matter"), "no jackpots at home")
 				for k: String in DepositRules.of(b):
@@ -190,7 +190,6 @@ func test_strategic_costs_are_paid_or_name_whats_missing() -> void:
 	var scaled := EmpireRules.cost_of(e, _data.units["destroyer"]["strategic"]["cost"])
 	assert_eq(int(scaled["rare_elements"]), roundi(need * 0.5))
 	assert_eq(int(scaled["alloys"]), int(_data.units["destroyer"]["strategic"]["cost"]["alloys"]))
-	assert_eq(_data.campaigns["random_sector"].get("strategic_cost_mul", 1.0), 0.5)
 
 
 func test_major_powers_start_with_a_little() -> void:

@@ -174,8 +174,8 @@ func test_ai_campaign_is_deterministic() -> void:
 	# big map takes minutes; tools/simulate_campaign.gd and the campaign smoke
 	# test play whole games). Same seed, same game.
 	var data := DataRegistry.get_default()
-	var a := CampaignAutoRunner.run(GalaxyEngine.from_campaign(data, "random_sector", 2024), 600)
-	var b := CampaignAutoRunner.run(GalaxyEngine.from_campaign(data, "random_sector", 2024), 600)
+	var a := CampaignAutoRunner.run(GalaxyEngine.from_campaign(data, "new_game", 2024), 600)
+	var b := CampaignAutoRunner.run(GalaxyEngine.from_campaign(data, "new_game", 2024), 600)
 	assert_true(a["turns"] > 10, "the AI plays turns (got %d)" % a["turns"])
 	assert_eq(a, b, "same seed, same campaign")
 
@@ -251,14 +251,14 @@ func test_discovery_claimed_on_entry() -> void:
 
 func test_random_features_are_seeded() -> void:
 	var data := DataRegistry.get_default()
-	var a := GalaxyEngine.from_campaign(data, "the_drift", 77)
-	var b := GalaxyEngine.from_campaign(data, "the_drift", 77)
-	var c := GalaxyEngine.from_campaign(data, "the_drift", 78)
+	var a := GalaxyEngine.from_campaign(data, "new_game", 77)
+	var b := GalaxyEngine.from_campaign(data, "new_game", 77)
+	var c := GalaxyEngine.from_campaign(data, "new_game", 78)
 	var layout := func(e: GalaxyEngine) -> String:
 		var cells := e.state.discoveries.values().map(func(d: Dictionary) -> String: return "%s@%s" % [d["kind"], d["cell"]])
 		var traits := e.state.planets.values().map(func(p: Planet) -> String: return "%s:%s" % [p.id, p.bodies])
 		return str(cells) + str(traits)
-	assert_eq(a.state.discoveries.size(), 7)
+	assert_true(a.state.discoveries.size() > 9, "finds in every system")
 	assert_eq(layout.call(a), layout.call(b), "same seed, same sector")
 	assert_ne(layout.call(a), layout.call(c), "different seed, different finds")
 	for p: Planet in a.state.planets.values():

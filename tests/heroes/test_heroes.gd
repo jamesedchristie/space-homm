@@ -37,7 +37,7 @@ func test_xp_levels_up() -> void:
 
 
 func _drift() -> GalaxyEngine:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "the_drift", 5)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 5)
 	e.start()
 	return e
 
@@ -52,10 +52,10 @@ func _fleet_named(e: GalaxyEngine, fleet_name: String) -> Fleet:
 func test_campaign_heroes_loaded() -> void:
 	var e := _drift()
 	var reyes: Hero = e.state.heroes["reyes"]
-	assert_eq(reyes.fleet_id, _fleet_named(e, "1st Patrol").id)
-	assert_eq(_fleet_named(e, "1st Patrol").hero_id, "reyes")
-	assert_eq(e.state.heroes["okafor"].planet_id, "haven")
-	assert_eq(e.state.heroes["vorn"].level, 3)
+	assert_eq(reyes.fleet_id, _fleet_named(e, "Home Guard").id)
+	assert_eq(_fleet_named(e, "Home Guard").hero_id, "reyes")
+	assert_eq(e.state.heroes["drakh"].owner, "kesh")
+	assert_eq(_fleet_named(e, "Dominion Warband").hero_id, "drakh")
 	assert_true("frag_grenade" in e.state.inventory["patrol"])
 
 

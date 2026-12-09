@@ -10,8 +10,7 @@ signal quit_requested
 ## A standalone showcase battle (graphics comparison): scenario id.
 signal showcase_requested(scenario_id: String)
 
-## Every new game starts in the home system (Act 1), and goes on into the Reach (Act 2) once
-## Hyperdrive wakes the jump gate. Other campaign files are test fixtures, not offered here.
+## The one game mode: every power starts in its own home system of a sector joined by jump gates.
 const NEW_GAME := "new_game"
 
 var data: DataRegistry

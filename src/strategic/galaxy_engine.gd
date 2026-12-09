@@ -34,9 +34,7 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 	engine.state = s
 	s.seed_value = p_seed if p_seed != 0 else randi()
 	s.rng.seed = s.seed_value
-	if def.has("generate"):
-		def = GalaxyGenerator.generate(p_data, def, s.seed_value)
-	elif def.has("system_generate"):
+	if def.has("system_generate"):
 		def = SystemLayout.generate(p_data, def, s.seed_value)
 	elif def.has("sector_generate"):
 		def = SectorLayout.generate(p_data, def, s.seed_value)
@@ -121,7 +119,7 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 				"hull": int(ship_def.get("hull", unit_def["stats"]["max_hull"])),
 			})
 			if ship_def.get("auto", false):
-				fleet.ships[fleet.ships.size() - 1]["auto"] = true  # automation carried over (Act 2)
+				fleet.ships[fleet.ships.size() - 1]["auto"] = true  # automation carried over
 		s.fleets[fleet.id] = fleet
 		fleet_by_name[fleet.name] = fleet.id
 

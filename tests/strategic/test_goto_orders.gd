@@ -17,7 +17,7 @@ func _end_round(e: GalaxyEngine, player: String) -> void:
 
 
 func test_far_move_sets_a_course_and_arrives() -> void:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "random_sector", 5)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 5)
 	e.start()
 	var fleet: Fleet = null
 	for f: Fleet in e.state.fleets_of("patrol"):
@@ -53,7 +53,7 @@ func test_far_move_sets_a_course_and_arrives() -> void:
 
 
 func test_no_course_into_the_void() -> void:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "random_sector", 5)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 5)
 	e.start()
 	var fleet: Fleet = e.state.fleets_of("patrol")[0]
 	for c in e.state.grid.cells():

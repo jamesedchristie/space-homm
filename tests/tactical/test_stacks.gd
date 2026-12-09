@@ -53,7 +53,7 @@ func test_fleets_stack_ships_of_a_class() -> void:
 
 
 func test_battle_losses_come_back_as_smaller_stacks() -> void:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "random_sector", 3)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 3)
 	e.start()
 	var mine: Fleet = null
 	for f: Fleet in e.state.fleets_of("patrol"):

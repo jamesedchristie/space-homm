@@ -10,7 +10,7 @@ func before_each() -> void:
 
 
 func _engine() -> GalaxyEngine:
-	var e := GalaxyEngine.from_campaign(_data, "solar_age", 3)
+	var e := GalaxyEngine.from_campaign(_data, "new_game", 3)
 	e.start()
 	return e
 
@@ -59,7 +59,7 @@ func _where(e: GalaxyEngine, uid: String) -> Vector2i:
 func _far_site(e: GalaxyEngine, from: Vector2i) -> Planet:
 	var best: Planet = null
 	for p: Planet in e.state.planets.values():
-		if not p.owner.is_empty() or p.bodies.is_empty():
+		if not p.owner.is_empty() or p.bodies.is_empty() or p.system_id != e.state.home_planet("patrol").system_id:
 			continue
 		if SystemRules.default_job(e, "patrol", p.bodies[0]).is_empty():
 			continue
@@ -100,7 +100,8 @@ func test_colony_ship_order_founds_a_colony() -> void:
 				colony_uid = s["uid"]
 	var target: Planet = null
 	for p: Planet in e.state.planets.values():
-		if p.owner.is_empty() and not p.bodies.is_empty() and EmpireRules.is_habitable(e, p.bodies[0]):
+		if p.owner.is_empty() and not p.bodies.is_empty() and EmpireRules.is_habitable(e, p.bodies[0]) \
+				and p.system_id == e.state.home_planet("patrol").system_id:
 			target = p
 	assert_true(target != null, "Solar Age has a marginal world to settle")
 	var r := e.submit(OrderShipCommand.new("patrol", colony_uid, target.id, target.bodies[0]["id"], OrderShipCommand.FOUND))
@@ -119,7 +120,8 @@ func test_invalid_orders_are_refused() -> void:
 	var home := e.state.home_planet("patrol")
 	var habitable: Planet = null
 	for p: Planet in e.state.planets.values():
-		if p.owner.is_empty() and not p.bodies.is_empty() and EmpireRules.is_habitable(e, p.bodies[0]):
+		if p.owner.is_empty() and not p.bodies.is_empty() and EmpireRules.is_habitable(e, p.bodies[0]) \
+				and p.system_id == e.state.home_planet("patrol").system_id:
 			habitable = p
 	assert_false(e.submit(OrderShipCommand.new("patrol", ship["uid"], habitable.id, habitable.bodies[0]["id"],
 			OrderShipCommand.FOUND)).ok, "a constructor can't found colonies")
@@ -134,7 +136,7 @@ func test_manual_move_cancels_and_orders_are_saved() -> void:
 	var site := _far_site(e, _where(e, ship["uid"]))
 	e.submit(OrderShipCommand.new("patrol", ship["uid"], site.id, site.bodies[0]["id"]))
 	var fleet: Fleet = SystemRules.locate_ship(e, "patrol", ship["uid"])["fleet"]
-	var loaded := GalaxySave.from_dict(_data, GalaxySave.to_dict(e, "solar_age"))
+	var loaded := GalaxySave.from_dict(_data, GalaxySave.to_dict(e, "new_game"))
 	var e2: GalaxyEngine = loaded["engine"]
 	assert_eq(e2.state.fleets[fleet.id].order, fleet.order, "orders survive a save")
 	_next_player_turn(e)

@@ -2,12 +2,12 @@ extends SceneTree
 ## Balance tool for the strategic layer: plays a campaign AI-vs-AI many times
 ## (all battles auto-resolved) and prints win rates, how games end, length,
 ## and economy figures for the major powers.
-##   godot --headless --path . -s res://tools/simulate_campaign.gd -- --campaign=the_drift --runs=50
+##   godot --headless --path . -s res://tools/simulate_campaign.gd -- --campaign=new_game --runs=10
 ## Add --verbose for one line per run, --first=N to start at seed N (to split a big batch over processes).
 
 
 func _initialize() -> void:
-	var campaign_id := "the_drift"
+	var campaign_id := "new_game"
 	var runs := 30
 	var verbose := false
 	var first_seed := 1

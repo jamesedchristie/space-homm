@@ -15,7 +15,7 @@ func _run(e: GalaxyEngine, auto: Automation, faction: String) -> Array[GalaxyCom
 
 
 func test_governor_queues_a_build_when_idle() -> void:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "solar_age", 2)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 2)
 	e.start()
 	var home: Planet = e.state.planets_of("patrol")[0]
 	home.queue = {}
@@ -29,7 +29,7 @@ func test_governor_queues_a_build_when_idle() -> void:
 
 
 func test_automated_constructor_gets_to_work() -> void:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "solar_age", 2)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 2)
 	e.start()
 	var foreman: Fleet = null
 	for f: Fleet in e.state.fleets_of("patrol"):
@@ -66,7 +66,7 @@ func test_automated_constructor_gets_to_work() -> void:
 
 
 func test_auto_explore_heads_for_uncharted_space() -> void:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "random_sector", 3)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 3)
 	e.start()
 	var fleet: Fleet = null
 	for f: Fleet in e.state.fleets_of("patrol"):
@@ -83,14 +83,14 @@ func test_auto_explore_heads_for_uncharted_space() -> void:
 
 
 func test_automation_survives_a_save() -> void:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "random_sector", 3)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 3)
 	e.start()
 	var fleet: Fleet = e.state.fleets_of("patrol")[0]
 	fleet.auto = "explore"
 	fleet.ships[0]["auto"] = true
 	var p: Planet = e.state.planets.values()[0]
 	p.auto_build = true
-	var e2: GalaxyEngine = GalaxySave.from_dict(e.data, GalaxySave.to_dict(e, "random_sector"))["engine"]
+	var e2: GalaxyEngine = GalaxySave.from_dict(e.data, GalaxySave.to_dict(e, "new_game"))["engine"]
 	assert_eq(e2.state.fleets[fleet.id].auto, "explore")
 	assert_true(Automation.is_automated_ship(e2.state.fleets[fleet.id].ships[0]))
 	assert_true(e2.state.planets[p.id].auto_build)

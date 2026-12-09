@@ -5,7 +5,7 @@ extends SceneTree
 ## and at least one battle and one mission went through the battle screen
 ## (whoever wins: in The Drift scenario a loss ends with no winner).
 ##   godot --headless --path . -s res://tools/smoke_campaign.gd
-## Another campaign: -- --campaign=solar_age
+## Another campaign (a test fixture needs DataRegistry.extra_campaign_dirs): -- --campaign=<id>
 
 var _game: Node
 var _frames := 0

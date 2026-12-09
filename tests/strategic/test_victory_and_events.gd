@@ -134,14 +134,22 @@ func test_treaty_ending_can_be_switched_off() -> void:
 	assert_false(e.state.is_over, "peace alone doesn't end this campaign")
 
 
-func test_drift_scenario_keeps_its_objective_victory() -> void:
+func test_an_objective_scenario_keeps_its_objective_victory() -> void:
 	var data := DataRegistry.get_default()
-	var e := GalaxyEngine.from_campaign(data, "the_drift", 3)
-	assert_eq(VictoryRules.objective(e), "raiders")
+	var e := GalaxyEngine.from_campaign(data, _hunt_scavengers(data), 3)
+	assert_eq(VictoryRules.objective(e), "scavengers")
 	assert_false(VictoryRules.enabled(e, "science"))
 	assert_false(VictoryRules.enabled(e, "score"))
-	var random := GalaxyEngine.from_campaign(data, "random_sector", 3)
-	assert_true(VictoryRules.enabled(random, "science") and VictoryRules.enabled(random, "score"))
+	var plain := GalaxyEngine.from_campaign(data, "new_game", 3)
+	assert_true(VictoryRules.enabled(plain, "science") and VictoryRules.enabled(plain, "conquest"))
+	assert_false(VictoryRules.enabled(plain, "score"), "the new game has no turn-limit win")
+
+
+## The new game as a scenario: wipe out the Vrask.
+func _hunt_scavengers(data: DataRegistry) -> Dictionary:
+	var def: Dictionary = data.campaigns["new_game"].duplicate(true)
+	def["victory"] = {"eliminate": "scavengers"}
+	return def
 
 
 # --- Galactic events ----------------------------------------------------------
@@ -402,15 +410,15 @@ func test_ai_picks_sensible_choices() -> void:
 ## would otherwise loiter out of reach until the turn limit.
 func test_the_quarry_is_hunted_anywhere() -> void:
 	var data := DataRegistry.get_default()
-	var e := GalaxyEngine.from_campaign(data, "the_drift", 3)
+	var e := GalaxyEngine.from_campaign(data, _hunt_scavengers(data), 3)
 	var s := e.state
 	var hunter: Fleet = null
 	for f: Fleet in s.fleets_of("patrol"):
 		if hunter == null or f.strength(data) > hunter.strength(data):
 			hunter = f
 	var range := int(GalaxyAI.personality(e, "patrol", "hunt_range", GalaxyAI.HUNT_RANGE))
-	var raiders := s.fleets_of("raiders")
-	assert_true(raiders.size() > 0, "the raiders start with fleets")
+	var raiders := s.fleets_of("scavengers")
+	assert_true(raiders.size() > 0, "the Vrask start with fleets")
 	var prey: Fleet = raiders[0]
 	for f: Fleet in raiders:
 		if f != prey:

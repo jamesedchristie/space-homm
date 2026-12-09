@@ -69,6 +69,8 @@ var errors: PackedStringArray = []
 static var _generated_checks: Dictionary = {}
 
 static var _default: DataRegistry
+## Extra campaign folders (the test runner adds the test-only campaigns in tests/fixtures/campaigns).
+static var extra_campaign_dirs: PackedStringArray = []
 
 
 ## Shared registry loaded from res://data (loaded once, then cached).
@@ -98,6 +100,8 @@ func load_from(root: String) -> bool:
 	_load_keyed_file(root.path_join("strategic/discoveries.json"), discoveries)
 	_load_keyed_file(root.path_join("strategic/planet_traits.json"), planet_traits)
 	_load_dir(root.path_join("strategic/campaigns"), campaigns)
+	for dir in extra_campaign_dirs:
+		_load_dir(dir, campaigns)
 	_load_keyed_file(root.path_join("heroes/classes.json"), hero_classes)
 	_load_keyed_file(root.path_join("heroes/items.json"), items)
 	_load_keyed_file(root.path_join("heroes/traits.json"), traits)
@@ -181,7 +185,7 @@ func validate() -> PackedStringArray:
 				_err("discovery '%s': unknown event '%s'" % [id, r["event"]])
 	for id: String in campaigns:
 		# Generated sectors (and generated home systems): check what the generator makes from a couple of seeds.
-		if campaigns[id].has("generate") or campaigns[id].has("system_generate") or campaigns[id].has("sector_generate"):
+		if campaigns[id].has("system_generate") or campaigns[id].has("sector_generate"):
 			# Generating the big sector is slow and every registry load (tests
 			# make many) would repeat it: reuse the result for an identical template.
 			var key := str(hash(var_to_str(campaigns[id]))) + ":" + str(units.size()) + ":" + str(buildings.size())
@@ -192,9 +196,7 @@ func validate() -> PackedStringArray:
 			var before := errors.size()
 			for test_seed in [1, 2]:
 				var generated: Dictionary
-				if campaigns[id].has("generate"):
-					generated = GalaxyGenerator.generate(self, campaigns[id], test_seed)
-				elif campaigns[id].has("sector_generate"):
+				if campaigns[id].has("sector_generate"):
 					generated = SectorLayout.generate(self, campaigns[id], test_seed)
 				else:
 					generated = SystemLayout.generate(self, campaigns[id], test_seed)

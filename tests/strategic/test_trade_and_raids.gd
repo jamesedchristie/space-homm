@@ -3,7 +3,7 @@ extends TestCase
 
 
 func _sector() -> GalaxyEngine:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "random_sector", 2)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 2)
 	e.start()
 	return e
 
@@ -59,12 +59,11 @@ func test_raid_a_blockaded_system() -> void:
 	var s := e.state
 	var target: Planet = null
 	for p: Planet in s.planets.values():
-		if p.owner.is_empty() and p.bodies.size() >= 2:
+		if p.owner.is_empty() and not p.bodies.is_empty():
 			target = p
 			break
 	target.owner = "veltari"
-	target.add_building(target.bodies[0]["id"], "colony")
-	target.add_building(target.bodies[1]["id"], "mining_base")
+	target.add_building(target.bodies[0]["id"], "mining_base")  # a mining outpost (bodies are claimed one by one)
 	s.set_relation("patrol", "veltari", "war")
 	s.resources["veltari"]["credits"] = 300
 	var fleet: Fleet = null
@@ -82,7 +81,7 @@ func test_raid_a_blockaded_system() -> void:
 	assert_true(int(s.resources["patrol"]["credits"]) > credits, "loot")
 	assert_true(int(s.resources["veltari"]["credits"]) < 300)
 	assert_eq(fleet.moves_left, 0)
-	assert_true(EmpireRules.is_offline(e, target.bodies[1]), "the mine is knocked offline")
+	assert_true(EmpireRules.is_offline(e, target.bodies[0]), "the mine is knocked offline")
 	assert_eq(target.owner, "veltari", "a raid doesn't take the system")
 	fleet.moves_left = 2
 	assert_false(e.validate(RaidCommand.new("patrol", fleet.id)).is_empty(), "once per turn")
@@ -92,6 +91,6 @@ func test_pacts_and_raids_survive_a_save() -> void:
 	var e := _sector()
 	e.state.trade_pacts[GalaxyState.relation_key("veltari", "kesh")] = 3
 	e.state.raided["haven"] = 2
-	var e2: GalaxyEngine = GalaxySave.from_dict(e.data, GalaxySave.to_dict(e, "random_sector"))["engine"]
+	var e2: GalaxyEngine = GalaxySave.from_dict(e.data, GalaxySave.to_dict(e, "new_game"))["engine"]
 	assert_true(TradeRules.has_pact(e2.state, "kesh", "veltari"))
 	assert_eq(int(e2.state.raided["haven"]), 2)

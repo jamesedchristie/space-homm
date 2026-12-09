@@ -228,7 +228,7 @@ func test_immobile_units_cannot_move() -> void:
 
 func test_ai_runs_the_economy() -> void:
 	var data := DataRegistry.get_default()
-	var e := GalaxyEngine.from_campaign(data, "the_drift", 8)
+	var e := GalaxyEngine.from_campaign(data, "new_game", 8)
 	CampaignAutoRunner.run(e, 900)
 	var built := 0
 	for p: Planet in e.state.planets.values():

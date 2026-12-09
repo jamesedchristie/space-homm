@@ -15,7 +15,7 @@ and Mass Effect-style hero missions, all built on **one shared tactical engine**
   bonus in fleet battles) and lead away teams. Anomalies on the galaxy map launch missions:
   ground missions on a square grid with fog of war, dormant enemy groups, story choices,
   reinforcements and objectives. A failed mission turns into a rescue mission for captured heroes.
-  *The Drift* has two: the **Derelict Station** (reach the data core) and the **Silent Relay**
+  Two of them: the **Derelict Station** (reach the data core) and the **Silent Relay**
   (hold the relay room for 8 rounds against raider waves), each with its own rescue follow-up.
   Three more squad missions add variety: **Smuggler's Freighter** (board a cargo ship, fight
   through its holds, and choose between a hostage and the cargo), **Plague Lab** (a quarantined
@@ -31,15 +31,14 @@ and Mass Effect-style hero missions, all built on **one shared tactical engine**
   ships cost **upkeep**, the tech tree has 32 techs in three **eras**, five **megaprojects**
   (wonders) can be built, there are three ways to win (conquest, **science**, **score**) and
   twenty **galactic events** ask you to make choices.
-- **Act 1 prototype (in progress):** **Solar Age**, a campaign that plays entirely inside your
-  home star system at the dawn of your space age (see [Solar Age](#solar-age-act-1-prototype)), now with
-  **strategic resources** (volatiles, rare elements, exotic matter) dug from deposits on particular bodies.
-  Later acts open the galaxy: systems joined by hyperlanes, each one a map like this.
 - **Step 6 (done):** the system layer. Inside a star system you work on a **system map**:
   **Colony Ships** found colonies, **Constructors** build developments on the bodies, and nothing is
   claimed by flying a fleet in. Every system fights back, colonies need **Troop Transports** (or fall
-  into a **blockade**), and in *Random Sector* every power starts with a colony ship and must found its
-  capital.
+  into a **blockade**).
+- **Step 7 (in progress):** one continuous game. Every power starts at the dawn of its space age in its
+  own home system (see [Your home system](#your-home-system)), with **strategic resources** (volatiles,
+  rare elements, exotic matter) dug from deposits on particular bodies, and needs **Hyperdrive** to use
+  the jump gate to the rest of the sector.
 
 ## Running it
 
@@ -108,29 +107,6 @@ One continuous game (**New game** on the title screen, `data/strategic/campaigns
   Theory and build the **Ascension Gate** megaproject, which everyone can see you building and which takes
   30 turns, long enough for the others to gang up on you.
 
-Two older campaign files, **Random Sector** (one big hyperlane galaxy map) and **The Drift** (a short
-raider-hunt scenario), are no longer offered in the game: they stay in `data/strategic/campaigns/` because
-tests and the AI balance sims use them, and their notes below still describe how those maps work.
-
-- **Random Sector** (the main game): a new generated sector every game. You and two AI empires
-  (the Vel'tari Concord and the Kesh Dominion) compete for the stars; raiders prey on everyone;
-  the Free Traders deal with whoever treats them well. Enter a seed to replay a sector. Every major
-  power starts in its (still unclaimed) home system with its warfleet, a **Colony Ship** and a
-  **Constructor**: found your capital first (the attention list at the top left points you there).
-  The sector is a **hyperlane network**: systems are joined by lanes and ships travel only along them
-  (the dark between them is impassable void), so chokepoints and junctions matter. What you know of a system has
-  four **intel levels**, shown on its card: **charted** (every system and lane is on your star charts
-  from the start, but not who holds it), **scanned** (one of your ships or colonies has had it in sensor
-  range: its developments and its owner *as last seen*, with the turn), **surveyed** (a ship has been at or
-  next to it: deposits and traits) and **live** (in sensor range now). Systems you haven't scouted show no
-  owner colours on the map, and one that changed hands out of sight keeps its old colours until you look
-  again. Three ancient **relic gates** (gold
-  rings) link to each other: a fleet at one can jump to any other in one move (it ends the fleet's move).
-  Research **Gate Engineering** to build **Jump Gates** (cyan rings) in your colonies: your own railroad,
-  linking all your gates the same way. Hover a highlighted gate to see where a jump goes.
-- **The Drift (scenario)**: a short hand-made scenario: clear the raider dens out of the Drift. You
-  start with your home colony already founded.
-
 **Trade, raids and the market.** At peace, propose a **trade agreement** to a rival empire (Contact
 in the Empire panel): both of you earn credits every turn (more the bigger your partner) until one of
 you ends it or war breaks out; they sign once they like you enough. The **Free Traders** run a
@@ -150,7 +126,7 @@ and gets to work on arrival (a dotted course line shows where it's headed; movin
 
 **Automation.** Hand routine work to the AI from the selection card: **Automate** a Constructor or
 Colony Ship and it picks its own jobs and flies to them every turn (finishing one, it moves on to the
-next); **Auto-explore** sends a fleet to the nearest uncharted space (on the Solar Age map: the nearest
+next); **Auto-explore** sends a fleet to the nearest uncharted space (in a system: the nearest
 unsurveyed body), steering clear of fights it can't win; a colony's **Governor** queues its next build
 whenever it is idle. Automated units act at the start of your turn and drop out of "Next Fleet" and the
 attention list; switch them back from the same card.
@@ -207,11 +183,10 @@ commander, one row per ship (class chip, hull bar) or per body (development, dep
 the tooltips. On the system map only colonies (and enemy bases) carry full banners; mines, research
 stations and outposts show a small icon tag, with names when you hover or zoom in.
 
-### Solar Age (Act 1 prototype)
+### Your home system
 
-The game is becoming three acts: **Act 1** is your home star system at the start of your space age,
-Acts 2 and 3 a galaxy of systems joined by hyperlanes (later updates). *Solar Age* is Act 1: the whole
-map is one star system, generated from the seed.
+Every system of the sector is a full star system map, generated from the seed. Yours is where the game
+starts.
 
 - **The system.** The sun blazes in the middle (impassable, ringed by a corona that costs 3 moves).
   Around it, on circular orbits: two inner rocky worlds, your **homeworld** (a colony of 3 with a
@@ -231,7 +206,7 @@ map is one star system, generated from the seed.
   exotic matter in exactly one place, out in the contested dark next to a hostile base. Hyperdrive burns 16
   exotic matter and 30 volatiles, so you have to get out there, hold it and extract it.
 - **Hostiles.** The **Free Colonies Front** (human separatists) hold a fortified base on an outer moon and
-  the **Vrask Scavengers** (alien salvagers) a lair on the far side. Both send small raider packs that
+  the **Vrask Scavengers** (alien salvagers) raid through the jump gate from a lair in a neighbouring system. Both send small raider packs that
   plunder your outposts (credits stolen, a development wrecked) for as long as their bases stand. Storm a
   base to take it and its loot. They never negotiate.
 - **Finds.** Eight to ten things to fly out to: derelict probes, comets, rogue asteroids, an old station, a
@@ -243,19 +218,14 @@ map is one star system, generated from the seed.
 - **Orbital structures.** Around any body you hold, a Constructor can add one orbital structure beside its
   development: a **Solar Array** (+2 credits), an **Orbital Lab** (+2 research), a **Defense Satellite**
   (another gun) or, over a Mining Base, an **Ore Processor** (+2 alloys).
-- **Goal.** Research **Hyperdrive** (the final era of the tech tree: era gates still apply; it needs Exotic
-  Physics) to wake the dormant **jump points** at the edge of the map. It completes only with its exotic matter
-  and volatiles in store (until then the research waits at 100%, and the research chip says what's missing).
-  That ends Act 1 with a win; **Continue to Act 2** then takes your empire through the jump points into a
-  hyperlane galaxy (the Random Sector generator): your home system as it stands (colonies, developments,
-  deposits), your techs, part of your treasury, your fleets, civilian ships, commanders and items come along,
-  and the rival empires arrive just as far along. Losing everything is a defeat. 150 turns. The Empire panel's Victory tab shows
-  your road to Hyperdrive and the stock it needs.
+- **The gate.** Research **Hyperdrive** (the final era of the tech tree: era gates still apply; it needs Exotic
+  Physics) to use the **jump gate** at the edge of the map. It completes only with its exotic matter and
+  volatiles in store (until then the research waits at 100%, and the research chip says what's missing).
 - **Battles happen where the ships are.** The battle map is the local area round the fight, blown up:
   the worlds there become planet discs (impassable, they block line of sight), the sun's side is a wall of
   glare, the belt a band of asteroids and debris; you enter from the side you attacked from.
 
-- **Story.** Act 1 unfolds in milestones (first survey, first contact with each hostile, the exotic matter
+- **Story.** The early game unfolds in milestones (first survey, first contact with each hostile, the exotic matter
   find, ...) that bring events and three more squad missions: an **ice cave** under a frozen moon, a separatist
   **listening post**, and the Vrask **scavenger nest**. Separatist militia and officers, Vrask drones, warriors
   and broodmothers, and dormant precursor sentinels fight in them. The separatists are led by Marshal Idris
@@ -415,9 +385,8 @@ Wonders count towards score, announce themselves to everyone, and pass to whoeve
 **Ways to win.** *Conquest*: be the last major power (or finish the scenario's objective). *Science*:
 research Ascension Theory and complete the Ascension Gate: everyone is told when it is begun, so
 rivals can stop you by taking the system. *Score*: when the turn limit arrives the highest score wins.
-In **Random Sector** treaties alone no longer end the game (elsewhere, a war where everyone is at peace ends with the highest score winning). The Drift keeps its objective: destroy the
-raiders. AI warfleets hunt a scenario's quarry anywhere they can see it, not just within their usual
-hunt range, so its last fleets can't loiter out of reach until the turn limit.
+The new game has no score win and treaties alone don't end it. A scenario can set an objective instead
+(`"victory": {"eliminate": faction}`); AI warfleets hunt its quarry anywhere they can see it.
 
 **Galactic events.** Every few turns each major power may be offered an event (a solar flare, a refugee
 convoy, an outbreak, a market boom, a derelict signal, a mining strike, ...) with two or three choices
@@ -472,7 +441,7 @@ Squad missions play like XCOM with story beats like a tabletop RPG:
   The enemy knows this trick as well.
 - **Cover at a glance.** While you pick a move, every hex you can reach is tinted: **green** for full cover,
   **amber** for half cover, against every enemy you can see (one clear shot means no cover).
-- **Sabotage.** The **Separatist Fuel Depot** mission (Solar Age, and some systems of The Reach): blow its three
+- **Sabotage.** The **Separatist Fuel Depot** mission (some systems have one): blow its three
   fuel tanks, or take out the garrison.
 - **Overwatch** (1 AP, ends your turn): the first enemy that moves within range and sight
   takes a reaction shot (75% damage). Raiders use it too.

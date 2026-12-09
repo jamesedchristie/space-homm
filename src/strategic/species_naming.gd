@@ -41,17 +41,17 @@ static func apply(def: Dictionary, faction_id: String, species_id: String, data:
 	if names.is_empty():
 		return
 	_rename_home(def, faction_id, names)
-	var fleet_names := _rename_fleets(def, faction_id, names)
+	var fleet_names := _rename_fleets(def, faction_id, names, data)
 	_rename_heroes(def, faction_id, names, fleet_names)
 
 
 ## The container holding "fleets"/"heroes"/"planets" lists: the template's
-## "generate" (or "system_generate") block when there is one, else the definition itself.
+## "generate" (or "system_generate" / "sector_generate") block when there is one, else the definition itself.
 static func _lists(def: Dictionary, key: String) -> Array:
 	var out: Array = []
 	if def.has(key):
 		out.append(def[key])
-	for block: String in ["generate", "system_generate"]:
+	for block: String in ["generate", "system_generate", "sector_generate"]:
 		if def.get(block, {}).has(key):
 			out.append(def[block][key])
 	return out
@@ -90,8 +90,8 @@ static func _rename_planet(planet: Dictionary, home_name: String, names: Diction
 
 
 ## Returns {old fleet name: new fleet name}. Ships take names from the
-## species' ship_names in order.
-static func _rename_fleets(def: Dictionary, faction_id: String, names: Dictionary) -> Dictionary:
+## species' ship_names in order. Civilian fleets (a lone Constructor or Colony Ship) keep their names.
+static func _rename_fleets(def: Dictionary, faction_id: String, names: Dictionary, data: DataRegistry) -> Dictionary:
 	var fleet_names: Array = names.get("fleets", [])
 	var ship_names: Array = names.get("ship_names", [])
 	var map := {}
@@ -100,6 +100,8 @@ static func _rename_fleets(def: Dictionary, faction_id: String, names: Dictionar
 	for fleets: Array in _lists(def, "fleets"):
 		for f: Dictionary in fleets:
 			if f.get("owner", "") != faction_id:
+				continue
+			if (f.get("ships", []) as Array).all(func(sh: Dictionary) -> bool: return Fleet.is_civilian_unit(data, sh["unit"])):
 				continue
 			var old_name: String = f.get("name", "")
 			var new_name: String = old_name

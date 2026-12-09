@@ -3,7 +3,7 @@ extends TestCase
 
 
 func _engine() -> GalaxyEngine:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "solar_age", 2)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 2)
 	e.start()
 	return e
 

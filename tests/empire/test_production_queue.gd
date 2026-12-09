@@ -3,7 +3,7 @@ extends TestCase
 
 
 func _engine() -> GalaxyEngine:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "solar_age", 2)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 2)
 	e.start()
 	e.state.resources["patrol"]["credits"] = 2000
 	e.state.resources["patrol"]["alloys"] = 2000
@@ -114,5 +114,5 @@ func test_backlog_survives_a_save() -> void:
 	var e := _engine()
 	var home := _home(e)
 	e.submit(QueueBuildCommand.new("patrol", home.id, "unit", "corvette", "", 4, true))
-	var e2: GalaxyEngine = GalaxySave.from_dict(e.data, GalaxySave.to_dict(e, "solar_age"))["engine"]
+	var e2: GalaxyEngine = GalaxySave.from_dict(e.data, GalaxySave.to_dict(e, "new_game"))["engine"]
 	assert_eq(e2.state.planets[home.id].backlog, home.backlog)

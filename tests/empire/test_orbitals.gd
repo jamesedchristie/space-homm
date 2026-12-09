@@ -3,7 +3,7 @@ extends TestCase
 
 
 func _setup() -> Array:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "solar_age", 3)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", 3)
 	e.start()
 	e.state.resources["patrol"]["credits"] = 999
 	e.state.resources["patrol"]["alloys"] = 999

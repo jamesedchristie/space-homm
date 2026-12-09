@@ -1,6 +1,6 @@
 class_name SectorLayout
 extends RefCounted
-## Builds a SECTOR campaign (Act 2) from a template with a "sector_generate" block: several star
+## Builds a SECTOR campaign (the game) from a template with a "sector_generate" block: several star
 ## systems, each a full system map (SystemLayout), laid side by side on ONE hex grid with impassable
 ## void between them. Nothing flies across the void: ships travel between systems through the jump
 ## gates (JumpCommand), in transit for some turns. The galaxy itself is a set of points
@@ -13,10 +13,8 @@ extends RefCounted
 ##   "star_names": [names for the neutral systems],
 ##   "system": a system_generate spec used for every system (orbits, one marked "home"; jump_points;
 ##             discoveries; anomalies...). Neutral systems drop the "home" flag (their best world is free),
-##   "homes": {faction id: {"slot": block index, "home_buildings", "home_pop", "homeworld_name"?, "star_name"?,
-##             "prebuilt"?: a ready system (Act 1 carried over, ActTransition): {"map", "planets", "fleets",
-##             "system", "star_name"} in the system's own layout coordinates, the region's size}},
-##   "home_system"?: extra system_generate keys for every major power's home system (not a prebuilt one):
+##   "homes": {faction id: {"slot": block index, "home_buildings", "home_pop", "homeworld_name"?, "star_name"?}},
+##   "home_system"?: extra system_generate keys for every major power's home system:
 ##             "dens" (added to the system's, e.g. a separatist stronghold), "anomalies", "story_anomalies"
 ##             (placed per home, ids prefixed with the system, "for": that power: StoryRules reveals a
 ##             site only to the power it is for),
@@ -127,14 +125,8 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 		spec.erase("fleets")
 		spec.erase("heroes")
 		spec.erase("civilians")
-		var sys: Dictionary
-		var prebuilt: Dictionary = homes.get(owner, {}).get("prebuilt", {}) if homes.has(owner) else {}
-		if not prebuilt.is_empty():
-			sys = prebuilt.duplicate(true)
-			star_name = str(prebuilt.get("star_name", star_name))
-		else:
-			var sys_template := {"system_generate": spec, "factions": template.get("factions", [])}
-			sys = SystemLayout.generate(data, sys_template, seed_value * 31 + i * 7 + 1)
+		var sys_template := {"system_generate": spec, "factions": template.get("factions", [])}
+		var sys := SystemLayout.generate(data, sys_template, seed_value * 31 + i * 7 + 1)
 		var sys_id: String = star_name.to_snake_case()
 		# Offset everything into this system's block.
 		var sys_terrain: Dictionary = sys.get("map", {}).get("terrain", {})
@@ -163,12 +155,6 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 			placed["for"] = owner
 			story_sites.append(placed)
 			occupied[Vector2i(int(placed["at"][0]), int(placed["at"][1]))] = true
-		var carried_fleets: Array = sys.get("fleets", []) if not prebuilt.is_empty() else []
-		for f_def: Dictionary in carried_fleets:
-			var carried := f_def.duplicate(true)
-			carried["at"] = [int(f_def["at"][0]) + origin.x, int(f_def["at"][1]) + origin.y]
-			fleets.append(carried)
-			occupied[Vector2i(int(carried["at"][0]), int(carried["at"][1]))] = true
 		var info: Dictionary = sys.get("system", {}).duplicate(true)
 		if info.has("at"):
 			info["at"] = [int(info["at"][0]) + origin.x, int(info["at"][1]) + origin.y]

@@ -3,8 +3,11 @@ extends TestCase
 
 
 func _reach(seed_value: int = 3) -> GalaxyEngine:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "the_reach", seed_value)
+	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "new_game", seed_value)
 	e.start()
+	for f in e.state.factions:  # everyone has Hyperdrive here
+		if f.get("role", "major") == "major":
+			e.state.research[f["id"]]["known"].append("hyperdrive")
 	return e
 
 
@@ -113,7 +116,7 @@ func test_sector_survives_a_save() -> void:
 		if id != e.system_at(fleet.cell):
 			target = id
 	e.submit(JumpCommand.new("patrol", fleet.id, target))
-	var e2: GalaxyEngine = GalaxySave.from_dict(e.data, GalaxySave.to_dict(e, "the_reach"))["engine"]
+	var e2: GalaxyEngine = GalaxySave.from_dict(e.data, GalaxySave.to_dict(e, "new_game"))["engine"]
 	assert_eq(e2.state.fleets[fleet.id].transit, fleet.transit)
 	assert_eq(e2.state.known_systems, e.state.known_systems)
 	assert_eq(e2.state.planets.values()[0].system_id, e.state.planets.values()[0].system_id)

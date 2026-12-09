@@ -1,6 +1,6 @@
 class_name SectorMapView
 extends PanelContainer
-## The galaxy level of a sector campaign (Act 2): the star systems you know of, placed by their
+## The galaxy level of a sector campaign: the star systems you know of, placed by their
 ## galaxy coordinates, coloured by who you believe holds their worlds (intel), with the fleets in
 ## transit you can see (yours, allies', and others' once researched) and when they arrive.
 ## Normal mode: click a system to look at it (system_selected). Jump mode (a fleet at a gate):

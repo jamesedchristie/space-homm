@@ -93,11 +93,11 @@ func test_first_contact_fires_once_per_pair_and_is_saved() -> void:
 
 func test_met_round_trips_through_a_save() -> void:
 	var data := DataRegistry.get_default()
-	var e := GalaxyEngine.from_campaign(data, "random_sector", 4)
+	var e := GalaxyEngine.from_campaign(data, "new_game", 4)
 	e.start()
 	e.state.met["patrol|veltari"] = 3
 	e.state.peace_offers["veltari>patrol"] = {"from": "veltari", "to": "patrol", "turn": 3, "status": "pending"}
-	var save := GalaxySave.to_dict(e, "random_sector")
+	var save := GalaxySave.to_dict(e, "new_game")
 	var out := GalaxySave.from_dict(data, save)
 	assert_true(out.has("engine"), str(out.get("error", "")))
 	var e2: GalaxyEngine = out["engine"]

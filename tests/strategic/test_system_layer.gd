@@ -410,89 +410,11 @@ func test_plunder_keeps_the_owner_unless_nothing_is_left() -> void:
 
 # --- Starts and the AI ----------------------------------------------------------------------
 
-func test_colony_ship_start_in_random_sector() -> void:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "random_sector", 4)
-	e.start()
-	var majors := 0
-	for f in e.state.factions:
-		if f.get("role", "major") != "major":
-			continue
-		majors += 1
-		assert_true(e.state.planets_of(f["id"]).is_empty(), "%s owns nothing yet" % f["id"])
-		var capital: Planet = null
-		for p: Planet in e.state.planets.values():
-			if p.capital.get("faction", "") == f["id"]:
-				capital = p
-		assert_true(capital != null, "%s has a home system waiting" % f["id"])
-		assert_eq(capital.owner, "")
-		var roles := capital.civilians.map(func(c: Dictionary) -> String: return Fleet.role_of(e.data, c["unit"]))
-		assert_true("colony" in roles and "constructor" in roles, "a colony ship and a constructor")
-		assert_true(e.state.fleet_at(capital.cell) != null and e.state.fleet_at(capital.cell).owner == f["id"], "the warfleet is in the home system")
-	assert_eq(majors, 3)
-	for p: Planet in e.state.planets.values():
-		if p.owner == "raiders" or p.owner == "traders":
-			assert_false(p.colonies().is_empty(), "minor powers and raiders start owned")
-
-
 func test_the_drift_keeps_its_owned_start() -> void:
 	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "the_drift", 2)
 	e.start()
 	assert_eq(e.state.planets_of("patrol").size(), 1)
 	assert_true(e.state.planets["haven"].civilians.is_empty())
-
-
-func test_the_player_founds_the_capital_with_the_colony_ship() -> void:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "random_sector", 4)
-	e.start()
-	var home: Planet = null
-	for p: Planet in e.state.planets.values():
-		if p.capital.get("faction", "") == "patrol":
-			home = p
-	var ship := ""
-	for c in home.civilians:
-		if Fleet.role_of(e.data, c["unit"]) == "colony":
-			ship = c["uid"]
-	var target := SystemRules.colony_targets(e, home, "patrol")[0]
-	var result := e.submit(CivilianCommand.new("patrol", home.id, ship, CivilianCommand.FOUND, target["id"]))
-	assert_true(result.ok, result.error)
-	assert_eq(home.owner, "patrol")
-	assert_true(EmpireRules.has_shipyard(e, home), "the capital gets the campaign's capital buildings")
-	assert_eq(EmpireRules.pop(target), 3)
-	var events := _types(result.events)
-	assert_true(GalaxyEvents.COLONY_FOUNDED in events)
-
-
-func test_ai_founds_its_capital_on_turn_one_and_expands() -> void:
-	var e := GalaxyEngine.from_campaign(DataRegistry.get_default(), "random_sector", 7)
-	e.start()
-	var ai := GalaxyAI.new()
-	var guard := 0
-	var counts := {}
-	while e.state.turn_number < 31 and not e.state.is_over and guard < 20000:
-		guard += 1
-		if e.has_pending_battle():
-			e.auto_resolve_pending_battle()
-			continue
-		if e.has_pending_mission():
-			e.auto_resolve_pending_mission()
-			continue
-		var result := e.submit(ai.decide(e))
-		if not result.ok:
-			result = e.submit(EndFactionTurnCommand.new(e.current_faction_id()))
-		for ev in result.events:
-			counts[ev["type"]] = int(counts.get(ev["type"], 0)) + 1
-		if e.state.turn_number == 2 and e.state.current_faction_index == 0 and not counts.has("checked"):
-			counts["checked"] = 1
-			for f in e.state.factions:
-				if f.get("role", "major") == "major":
-					assert_eq(e.state.planets_of(f["id"]).size(), 1, "%s founded its capital on turn 1" % f["id"])
-	assert_true(int(counts.get(GalaxyEvents.JOB_COMPLETED, 0)) >= 6, "constructors develop bodies")
-	assert_true(int(counts.get(GalaxyEvents.COLONY_FOUNDED, 0)) >= 5, "colony ships settle new worlds")
-	var total := 0
-	for f in e.state.factions:
-		if f.get("role", "major") == "major":
-			total += e.state.planets_of(f["id"]).size()
-	assert_true(total >= 6, "the majors hold more than their capitals (%d systems)" % total)
 
 
 # --- Saving ---------------------------------------------------------------------------------

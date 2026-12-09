@@ -17,7 +17,7 @@ signal main_menu_requested
 signal load_requested(slot: String)
 
 
-@export var campaign_id := "the_drift"
+@export var campaign_id := "new_game"
 ## 0 picks a random seed each campaign.
 @export var rng_seed := 0
 ## Start a campaign on _ready (running this scene alone). Game turns it off.
@@ -61,7 +61,7 @@ var _last_autosave_turn := -1
 ## Ships picked for detaching (D); while non-empty, clicks place the new fleet.
 var _split_ships: Array[String] = []
 var _hover: Variant = null
-## A campaign definition to start instead of campaign_id once (Act 2, built from Act 1).
+## A campaign definition to start instead of campaign_id once.
 var campaign_override: Dictionary = {}
 ## Player automation (automated ships, auto-explore, governors) and a per-turn safety cap.
 var _automation := Automation.new()
@@ -915,26 +915,19 @@ func _game_over() -> void:
 		if not s.is_eliminated(f["id"]):
 			lines.append("%s: score %d" % [UiKit.color_tag(f["name"], Palette.team_color(f["team"])), EmpireRules.score(engine, f["id"])])
 	var ending: Dictionary = engine.campaign.get("story", {}).get("ending", {})
-	if not ending.is_empty() and s.winner == player_faction and s.victory_reason == VictoryRules.tech_reason(engine):
+	# The story's ending crowns its own win: the goal tech, or else the Ascension Gate.
+	var story_win := VictoryRules.tech_reason(engine) if not VictoryRules.tech_goal(engine).is_empty() else "science"
+	if not ending.is_empty() and s.winner == player_faction and s.victory_reason == story_win:
 		title = ending.get("title", title)
 		lines.insert(0, ending.get("text", ""))
 		lines.insert(1, "")
 	var options: Array[Dictionary] = [{"id": "new", "label": "New game"}, {"id": "menu", "label": "Main menu"}]
-	var act2 := not autoplay and ActTransition.can_continue(engine, player_faction)
-	if act2:
-		# Not an ending: the same game goes on through the jump gate.
-		options = [{"id": "act2", "label": "Through the gate"}]
 	hud.ask(title, "\n".join(lines), options)
 	var token := _token
 	var choice: String = await hud.dialog_choice
 	if token != _token:
 		return
-	if choice == "act2" and act2:
-		campaign_override = ActTransition.act2_campaign(data, engine, player_faction)
-		campaign_id = ActTransition.TEMPLATE
-		rng_seed = engine.state.turn_number * 7 + 11
-		start_campaign()
-	elif choice == "menu" and not main_menu_requested.get_connections().is_empty():
+	if choice == "menu" and not main_menu_requested.get_connections().is_empty():
 		main_menu_requested.emit()
 	else:
 		start_campaign()
@@ -1459,7 +1452,7 @@ func _civilian_actions(fleet: Fleet) -> Array:
 	return out
 
 
-# --- Sector campaigns (Act 2): the galaxy view and jumps -------------------------------
+# --- Sector campaigns: the galaxy view and jumps -------------------------------
 
 func _open_sector_map(fleet_id: String) -> void:
 	if engine == null or not engine.is_sector():
