@@ -11,8 +11,11 @@ and Mass Effect-style hero missions, all built on **one shared tactical engine**
   fleet to start a battle you can **Fight** (battle screen) or **Auto-resolve**. Hull
   damage carries over between battles.
 - **Step 3 (done):** heroes and the first mission. Named heroes with classes, levels, skills,
-  gear, traits, loyalty, injuries and optional permadeath. Heroes command fleets (a doctrine
-  bonus in fleet battles) and lead away teams. Anomalies on the galaxy map launch missions:
+  gear, traits, loyalty, injuries and optional permadeath. Heroes command fleets and lead away teams.
+  A commander gives every ship of the fleet a passive **doctrine** (Vanguard: less damage taken; Marksman:
+  more damage dealt; Technician: shields restored each turn), stronger from level 5, and the flagship a
+  once-per-battle **hero order**: *Hold the Line* (nearby ships take 40% less damage for 2 turns), *Focus
+  Fire* (a group of enemies takes 35% more for 3 turns) or *Emergency Repairs* (35 hull to nearby ships). Anomalies on the galaxy map launch missions:
   ground missions on a square grid with fog of war, dormant enemy groups, story choices,
   reinforcements and objectives. A failed mission turns into a rescue mission for captured heroes.
   Two of them: the **Derelict Station** (reach the data core) and the **Silent Relay**

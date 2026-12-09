@@ -830,8 +830,13 @@ func _battle_side(fleet: Fleet, faction_id: String, slots: Array, planet: Planet
 		for ship in fleet.ships:
 			if units.size() >= slots.size():
 				break
-			units.append({"unit": ship["unit"], "name": ship["name"], "at": slots[units.size()],
-					"hull": ship["hull"], "count": Fleet.count_of(ship), "ref": ship["uid"], "statuses": statuses})
+			var entry := {"unit": ship["unit"], "name": ship["name"], "at": slots[units.size()],
+					"hull": ship["hull"], "count": Fleet.count_of(ship), "ref": ship["uid"], "statuses": statuses}
+			# The flagship (the first warship) carries the commander's hero order.
+			if commander != null and units.is_empty() and not HeroBuilder.command_order(commander, data).is_empty():
+				entry["extra_abilities"] = [HeroBuilder.command_order(commander, data)]
+				entry["flagship"] = true
+			units.append(entry)
 	var names := PackedStringArray()
 	if fleet != null:
 		names.append(fleet.name if commander == null else "%s (%s)" % [fleet.name, commander.name])

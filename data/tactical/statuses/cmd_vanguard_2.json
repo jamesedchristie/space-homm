@@ -1,0 +1,12 @@
+{
+  "id": "cmd_vanguard_2",
+  "name": "Vanguard Doctrine II",
+  "description": "A veteran's line: ships take 18% less damage.",
+  "permanent": true,
+  "modifiers": {
+    "damage_taken": {
+      "mul": 0.82
+    }
+  },
+  "ai_value": 8
+}

@@ -1,0 +1,12 @@
+{
+  "id": "cmd_marksman_2",
+  "name": "Fire Control II",
+  "description": "A veteran's fire plan: ships deal 20% more damage.",
+  "permanent": true,
+  "modifiers": {
+    "damage_dealt": {
+      "mul": 1.2
+    }
+  },
+  "ai_value": 8
+}

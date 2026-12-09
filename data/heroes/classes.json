@@ -31,7 +31,9 @@
       "combat": 3,
       "command": 2,
       "tech": 0
-    }
+    },
+    "command_status_veteran": "cmd_vanguard_2",
+    "command_order": "hold_the_line"
   },
   "marksman": {
     "name": "Marksman",
@@ -65,7 +67,9 @@
       "combat": 2,
       "command": 1,
       "tech": 2
-    }
+    },
+    "command_status_veteran": "cmd_marksman_2",
+    "command_order": "focus_fire"
   },
   "technician": {
     "name": "Technician",
@@ -99,6 +103,8 @@
       "combat": 1,
       "command": 1,
       "tech": 4
-    }
+    },
+    "command_status_veteran": "cmd_technician_2",
+    "command_order": "emergency_repairs"
   }
 }

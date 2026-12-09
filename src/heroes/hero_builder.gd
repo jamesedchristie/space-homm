@@ -57,8 +57,22 @@ static func skills_at(cls: Dictionary, level: int) -> Array[String]:
 
 
 ## The status a hero's fleet gets in battle while the hero commands it.
+## A commander of this level or more brings the class's veteran doctrine.
+const VETERAN_LEVEL := 5
+
+
+## The fleet doctrine (a permanent status on every ship) of a commander: the class's
+## "command_status", or its stronger "command_status_veteran" from VETERAN_LEVEL.
 static func command_status(hero: Hero, data: DataRegistry) -> String:
-	return data.hero_classes.get(hero.class_id, {}).get("command_status", "")
+	var cls: Dictionary = data.hero_classes.get(hero.class_id, {})
+	if hero.level >= VETERAN_LEVEL and cls.has("command_status_veteran"):
+		return cls["command_status_veteran"]
+	return cls.get("command_status", "")
+
+
+## The commander's hero order: a once-per-battle ability its flagship carries ("" if none).
+static func command_order(hero: Hero, data: DataRegistry) -> String:
+	return data.hero_classes.get(hero.class_id, {}).get("command_order", "")
 
 
 static func _apply_modifiers(stats: Dictionary, modifiers: Dictionary) -> void:

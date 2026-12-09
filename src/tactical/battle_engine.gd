@@ -91,6 +91,10 @@ static func from_scenario(p_data: DataRegistry, scenario: Variant, p_seed: int =
 			u.count = maxi(int(entry.get("count", 1)), 1)
 			u.alert = not entry.get("dormant", false)
 			u.group = entry.get("group", "")
+			# Abilities the unit brings into this battle only, e.g. a commander's hero order.
+			for extra: String in entry.get("extra_abilities", []):
+				if p_data.abilities.has(extra) and not u.abilities.has(extra):
+					u.abilities.append(extra)
 			# Statuses present from the start, e.g. a fleet commander's doctrine.
 			for st: Dictionary in entry.get("statuses", []):
 				var status_def: Dictionary = p_data.statuses.get(st.get("status", ""), {})

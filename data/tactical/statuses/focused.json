@@ -1,0 +1,11 @@
+{
+  "id": "focused",
+  "name": "Focused",
+  "description": "Under focused fire: takes 35% more damage.",
+  "modifiers": {
+    "damage_taken": {
+      "mul": 1.35
+    }
+  },
+  "ai_value": -12
+}

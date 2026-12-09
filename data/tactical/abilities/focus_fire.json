@@ -1,0 +1,23 @@
+{
+  "id": "focus_fire",
+  "name": "Focus Fire",
+  "description": "Hero order (once per battle): every gun on one enemy and those beside it. They take 35% more damage for 3 turns.",
+  "ap_cost": 1,
+  "cooldown": 99,
+  "target": "enemy",
+  "range": [
+    1,
+    10
+  ],
+  "radius": 1,
+  "affects": "enemies",
+  "hero_order": true,
+  "effects": [
+    {
+      "type": "apply_status",
+      "status": "focused",
+      "duration": 3
+    }
+  ],
+  "fx": "beam"
+}

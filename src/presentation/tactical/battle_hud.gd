@@ -268,7 +268,11 @@ func set_abilities(entries: Array[Dictionary], interactive: bool) -> void:
 		name.clip_text = true
 		top.add_child(name)
 		var sub := "%d AP" % e["ap_cost"]
-		if e["cooldown"] > 0:
+		if e.get("hero_order", false) and e["cooldown"] > 0:
+			sub += "  ·  given"  # once per battle
+		elif e.get("hero_order", false):
+			sub += "  ·  hero order"
+		elif e["cooldown"] > 0:
 			sub += "  ·  ready in %d" % e["cooldown"]
 		elif not e["enabled"]:
 			sub += "  ·  " + str(e["reason"]).to_lower()

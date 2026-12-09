@@ -223,3 +223,29 @@ func test_commander_survives_fleet_loss() -> void:
 	assert_eq(hero.status, Hero.INJURED)
 	assert_eq(hero.planet_id, "home_a")
 	assert_eq(hero.fleet_id, "")
+
+
+func test_commander_order_and_veteran_doctrine() -> void:
+	var g := Fixtures.galaxy([["a", "test_fast_dummy", 2, 2], ["b", "test_dummy", 4, 2]],
+			{"heroes": [{"id": "cmd", "class": "vanguard", "owner": "a", "fleet": "a fleet 0"}]})
+	var f := g.state.fleets_of("a")[0]
+	g.submit(MoveFleetCommand.new("a", f.id, g.state.fleets_of("b")[0].cell))
+	var scenario := g.pending_battle_scenario()
+	var flagship: Dictionary = scenario["teams"][0]["units"][0]
+	assert_eq(flagship.get("extra_abilities", []), ["hold_the_line"], "the flagship carries the hero order")
+	var battle := BattleEngine.from_scenario(g.data, scenario)
+	var unit: BattleUnit = null
+	for u: BattleUnit in battle.state.units.values():
+		if u.team == 0:
+			unit = u
+	assert_true(unit.abilities.has("hold_the_line"))
+	# A veteran commander brings the stronger doctrine.
+	var hero: Hero = g.state.heroes["cmd"]
+	assert_eq(HeroBuilder.command_status(hero, g.data), "cmd_vanguard")
+	hero.level = HeroBuilder.VETERAN_LEVEL
+	assert_eq(HeroBuilder.command_status(hero, g.data), "cmd_vanguard_2")
+	for cls: String in g.data.hero_classes:
+		var c: Dictionary = g.data.hero_classes[cls]
+		if c.has("command_order"):
+			assert_true(g.data.abilities.has(c["command_order"]), "%s's order exists" % cls)
+			assert_true(g.data.statuses.has(c["command_status_veteran"]), "%s's veteran doctrine exists" % cls)

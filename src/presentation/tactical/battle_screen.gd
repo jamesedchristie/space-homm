@@ -589,7 +589,7 @@ func _ability_entries(unit: BattleUnit) -> Array[Dictionary]:
 			reason = "No targets in range"
 		out.append({
 			"id": id, "name": def.get("name", id), "ap_cost": int(def.get("ap_cost", 0)),
-			"cooldown": unit.cooldown_of(id), "enabled": reason.is_empty(), "reason": reason,
+			"cooldown": unit.cooldown_of(id), "enabled": reason.is_empty(), "reason": reason, "hero_order": def.get("hero_order", false),
 			"description": def.get("description", "") + _damage_line(def, unit), "selected": id == selected_ability, "hotkey": i + 1,
 		})
 	return out

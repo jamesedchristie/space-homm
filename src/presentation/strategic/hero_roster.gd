@@ -89,8 +89,7 @@ func _hero_card(engine: GalaxyEngine, hero: Hero, inv: Array, interactive: bool)
 	info.append_text("[b]%s[/b]  %s\n%s   ·   %s\n%s\nSkills: %s\nTraits: %s   ·   Loyalty %d\n%s" % [
 			hero.name, UiKit.color_tag("%s, level %d" % [cls.get("name", ""), hero.level], Palette.TEXT_DIM),
 			xp_text, _status_text(engine, hero),
-			UiKit.color_tag("Fleet doctrine (%s): %s" % [data.statuses.get(cls.get("command_status", ""), {}).get("name", "none"),
-				data.statuses.get(cls.get("command_status", ""), {}).get("description", "")], Palette.TEXT_DIM),
+			UiKit.color_tag(_command_text(data, hero, cls), Palette.TEXT_DIM),
 			", ".join(skills) if not skills.is_empty() else "none",
 			", ".join(traits) if not traits.is_empty() else "none", hero.loyalty,
 			_next_skill_text(data, hero, cls)])
@@ -184,3 +183,15 @@ func _next_skill_text(data: DataRegistry, hero: Hero, cls: Dictionary) -> String
 				names.append(data.abilities[ability_id].get("name", ability_id))
 			return UiKit.color_tag("Level %s unlocks: %s" % [lvl, ", ".join(names)], Palette.TEXT_DIM)
 	return ""
+
+
+## A commander's fleet doctrine (passive, stronger for a veteran) and hero order (once per battle).
+static func _command_text(data: DataRegistry, hero: Hero, cls: Dictionary) -> String:
+	var doctrine: Dictionary = data.statuses.get(HeroBuilder.command_status(hero, data), {})
+	var out := "Fleet doctrine (%s): %s" % [doctrine.get("name", "none"), doctrine.get("description", "")]
+	if hero.level < HeroBuilder.VETERAN_LEVEL and cls.has("command_status_veteran"):
+		out += " (stronger from level %d)" % HeroBuilder.VETERAN_LEVEL
+	var order: Dictionary = data.abilities.get(HeroBuilder.command_order(hero, data), {})
+	if not order.is_empty():
+		out += "\nHero order (%s): %s" % [order.get("name", ""), order.get("description", "")]
+	return out

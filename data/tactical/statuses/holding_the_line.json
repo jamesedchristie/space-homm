@@ -1,0 +1,11 @@
+{
+  "id": "holding_the_line",
+  "name": "Holding the Line",
+  "description": "Takes 40% less damage.",
+  "modifiers": {
+    "damage_taken": {
+      "mul": 0.6
+    }
+  },
+  "ai_value": 10
+}

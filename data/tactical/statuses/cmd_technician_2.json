@@ -1,0 +1,14 @@
+{
+  "id": "cmd_technician_2",
+  "name": "Damage Control II",
+  "description": "A veteran's crews: ships restore 12 shields each turn.",
+  "permanent": true,
+  "on_turn_start": [
+    {
+      "type": "heal",
+      "stat": "shields",
+      "amount": 12
+    }
+  ],
+  "ai_value": 8
+}

@@ -1365,11 +1365,15 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 	var commander := engine.state.commander_of(fleet)
 	if commander != null:
 		var cls: Dictionary = data.hero_classes[commander.class_id]
-		var doctrine: Dictionary = data.statuses.get(cls.get("command_status", ""), {})
+		var doctrine: Dictionary = data.statuses.get(HeroBuilder.command_status(commander, data), {})
+		var order: Dictionary = data.abilities.get(HeroBuilder.command_order(commander, data), {})
+		var tip := "%s: %s" % [doctrine.get("name", ""), doctrine.get("description", "")]
+		if not order.is_empty():
+			tip += "\nHero order, from the flagship: %s. %s" % [order.get("name", ""), order.get("description", "")]
 		card["pills"].append({"text": "%s · %s %d" % [commander.name, cls.get("name", ""), commander.level],
 				"color": Palette.GOOD if commander.is_ready() else Palette.BAD,
-				"tooltip": ("%s: %s" % [doctrine.get("name", ""), doctrine.get("description", "")]) if commander.is_ready()
-						else "Away (%s) until turn %d: no doctrine bonus." % [commander.status.replace("_", " "), commander.busy_until]})
+				"tooltip": tip if commander.is_ready()
+						else "Away (%s) until turn %d: no doctrine bonus or hero order." % [commander.status.replace("_", " "), commander.busy_until]})
 	elif mine and not fleet.is_civilian_only(data):
 		card["pills"].append({"text": "No commander", "color": Palette.TEXT_DIM, "tooltip": "Assign a hero at a system you own (Heroes, H)."})
 	card["section"] = "Ships"

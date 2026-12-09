@@ -1,0 +1,28 @@
+{
+  "id": "hold_the_line",
+  "name": "Hold the Line",
+  "description": "Hero order (once per battle): ships near the target close ranks, restoring 15 shields and taking 40% less damage for 2 turns.",
+  "ap_cost": 1,
+  "cooldown": 99,
+  "target": "friendly",
+  "range": [
+    0,
+    5
+  ],
+  "radius": 2,
+  "affects": "allies",
+  "hero_order": true,
+  "effects": [
+    {
+      "type": "heal",
+      "stat": "shields",
+      "amount": 15
+    },
+    {
+      "type": "apply_status",
+      "status": "holding_the_line",
+      "duration": 2
+    }
+  ],
+  "fx": "self"
+}

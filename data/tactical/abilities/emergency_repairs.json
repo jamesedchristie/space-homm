@@ -1,0 +1,23 @@
+{
+  "id": "emergency_repairs",
+  "name": "Emergency Repairs",
+  "description": "Hero order (once per battle): damage-control teams patch 35 hull on ships near the target.",
+  "ap_cost": 1,
+  "cooldown": 99,
+  "target": "friendly",
+  "range": [
+    0,
+    5
+  ],
+  "radius": 2,
+  "affects": "allies",
+  "hero_order": true,
+  "effects": [
+    {
+      "type": "heal",
+      "stat": "hull",
+      "amount": 35
+    }
+  ],
+  "fx": "self"
+}
