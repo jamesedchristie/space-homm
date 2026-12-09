@@ -898,6 +898,8 @@ func _game_over() -> void:
 		title = "Defeat"
 	elif s.winner == player_faction and not autoplay:
 		title = "Victory"
+	elif player_faction in s.co_winners and not autoplay:
+		title = "Joint victory"
 	elif s.winner != "" and not autoplay:
 		title = "Defeat"
 	elif s.winner != "":
@@ -907,10 +909,15 @@ func _game_over() -> void:
 	var endings := {"science": "by ascension: the Ascension Gate was completed", "score": "by score at the turn limit",
 			"objective": "the objective was met", "peace": "by treaty", "max_turns": "at the turn limit",
 			"act1": "Act 1 complete: Hyperdrive wakes the jump points, and the galaxy beyond awaits",
-			"tech": "by technology"}
+			"tech": "by technology", "alliance": "by alliance: the last powers standing were old friends"}
 	var how: String = "your empire has fallen" if player_out else endings.get(s.victory_reason,
 			"by conquest" if majors_left <= 1 else "by treaty")
 	var lines := PackedStringArray(["The campaign is over after %d turns (%s)." % [s.turn_number, how], ""])
+	if not s.co_winners.is_empty() and not s.winner.is_empty():
+		var names := PackedStringArray()
+		for id in [s.winner] + s.co_winners:
+			names.append("you" if id == player_faction and not autoplay else s.faction(id)["name"])
+		lines.insert(1, "A shared victory for the alliance: %s." % ", ".join(names))
 	for f in s.factions:
 		if not s.is_eliminated(f["id"]):
 			lines.append("%s: score %d" % [UiKit.color_tag(f["name"], Palette.team_color(f["team"])), EmpireRules.score(engine, f["id"])])
@@ -2146,6 +2153,22 @@ func _describe(e: Dictionary) -> String:
 				return ""
 			return UiKit.color_tag("%s offer a permanent trade route at %s (+%d credits a turn): see the list on the left" % [
 					s.faction(e["trader"])["name"], s.planets[e["planet"]].name, int(e["income"])], Palette.ACTIVE)
+		GalaxyEvents.ALLIANCE_SIGNED:
+			var mine: bool = player_faction in e["factions"]
+			return UiKit.color_tag("[b]Alliance: %s and %s[/b]%s" % [s.faction(e["factions"][0])["name"], s.faction(e["factions"][1])["name"],
+					". War on one is war on both; stay allied %d turns to share a victory" % DiplomacyRules.JOINT_VICTORY_TURNS if mine else ""],
+					Palette.GOOD if mine else Palette.TEXT_DIM)
+		GalaxyEvents.ALLIANCE_REFUSED:
+			if e["faction"] != player_faction:
+				return ""
+			return UiKit.color_tag("The %s decline an alliance: %s" % [s.faction(e["target"])["name"], e["reason"]], Palette.TEXT_DIM)
+		GalaxyEvents.ALLIANCE_ENDED:
+			return UiKit.color_tag("[b]The %s break their alliance with the %s[/b]" % [s.faction(e["faction"])["name"], s.faction(e["target"])["name"]],
+					Palette.BAD if player_faction in [e["faction"], e["target"]] else Palette.TEXT_DIM)
+		GalaxyEvents.ALLY_JOINED_WAR:
+			return UiKit.color_tag("[b]The %s honour their alliance with the %s and go to war against the %s[/b]" % [
+					s.faction(e["faction"])["name"], s.faction(e["for"])["name"], s.faction(e["against"])["name"]],
+					Palette.GOOD if e["for"] == player_faction else (Palette.BAD if e["against"] == player_faction else Palette.TEXT_DIM))
 		GalaxyEvents.TRADE_ENDED:
 			if player_faction not in e["factions"]:
 				return ""

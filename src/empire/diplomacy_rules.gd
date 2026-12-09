@@ -28,6 +28,8 @@ const OFFER_WEARY_TURNS := 10
 ## Offers lapse after this many turns; any offer blocks a new one for OFFER_COOLDOWN turns.
 const OFFER_TTL := 4
 const OFFER_COOLDOWN := 8
+## A rival this close to the Ascension Gate (science progress 0..1) is a threat to everyone else.
+const SCIENCE_ALARM := 0.7
 
 
 ## Aid (sector campaigns): an ally asked for help sends its strongest fleet for AID_TURNS turns and
@@ -36,6 +38,128 @@ const OFFER_COOLDOWN := 8
 const AID_OPINION := 25
 const AID_TURNS := 15
 const AID_COST_OPINION := -10
+
+## Temperament (campaigns with "temperaments": true): each AI-run major power rolls one at the start
+## of every game, so some rivals are easy neighbours and some are trouble. It sets the opinion they
+## start with of the other powers, how fast and how far time at peace alone builds their trust (past
+## drift_cap it takes gifts, convoys, aid or an alliance), how much stronger than
+## a rival they must be to start a war and from which turn, how far they must trust you to make peace,
+## and how far to ally with you.
+const TEMPERAMENTS := {
+	"peaceful": {"name": "Peaceful", "weight": 35, "opinion": 15, "drift": 2, "drift_cap": 60, "war_ratio": 4.0, "war_turn": 80, "hate_opinion": -60,
+			"peace_opinion": 0, "ally_opinion": 45,
+			"text": "Slow to anger and quick to forgive. They seldom start wars and make good allies."},
+	"pragmatic": {"name": "Pragmatic", "weight": 40, "opinion": 0, "drift": 1, "drift_cap": 40, "war_ratio": 2.5, "war_turn": 45, "hate_opinion": -40,
+			"peace_opinion": 10, "ally_opinion": 60,
+			"text": "They weigh every deal. They attack the weak and ally with friends who have earned it."},
+	"hostile": {"name": "Hostile", "weight": 25, "opinion": -15, "drift": 1, "drift_cap": 20, "war_ratio": 1.6, "war_turn": 30, "hate_opinion": -20,
+			"peace_opinion": 25, "ally_opinion": 75,
+			"text": "Expansionist and suspicious. They start wars early and need a lot of persuading to ally."},
+}
+
+## Alliances: two major powers at peace, trading, and trusting each other enough. Allies defend each
+## other (war on one is war on all of them), grow closer over time, and an alliance at least
+## JOINT_VICTORY_TURNS old shares a victory: if one ally wins, they all do.
+const JOINT_VICTORY_TURNS := 20
+const ALLY_DRIFT := 1
+## An AI breaks off an alliance when it likes its ally less than this.
+const ALLY_BREAK_OPINION := 20
+const BREAK_ALLIANCE_OPINION := -30
+
+
+## The temperament id of an AI faction ("" for player-run factions and campaigns without them).
+static func temperament(s: GalaxyState, faction_id: String) -> String:
+	return str(s.faction(faction_id).get("temperament", ""))
+
+
+## A temperament setting for `faction_id` (`default` when it has no temperament).
+static func temper(s: GalaxyState, faction_id: String, key: String, default: Variant) -> Variant:
+	var t := temperament(s, faction_id)
+	return TEMPERAMENTS[t][key] if TEMPERAMENTS.has(t) else default
+
+
+## Strength of `faction_id` and everyone allied with it: what attacking it means taking on.
+static func bloc_strength(engine: GalaxyEngine, faction_id: String) -> float:
+	var total := military_strength(engine, faction_id)
+	for a in allies_of(engine.state, faction_id):
+		total += military_strength(engine, a)
+	return total
+
+
+## Gives each AI-run major power a temperament (unless the campaign fixed one) and its starting
+## opinions. Seeded from the game, separately from the game's own random numbers.
+static func roll_temperaments(s: GalaxyState) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("temperament:%d" % s.seed_value)
+	var total := 0
+	for t: String in TEMPERAMENTS:
+		total += int(TEMPERAMENTS[t]["weight"])
+	for f: Dictionary in s.factions:
+		if f.get("role", "major") != "major" or f.get("controller", "") == "player":
+			continue
+		if not TEMPERAMENTS.has(str(f.get("temperament", ""))):
+			var roll := rng.randi_range(1, total)
+			for t: String in TEMPERAMENTS:
+				roll -= int(TEMPERAMENTS[t]["weight"])
+				if roll <= 0:
+					f["temperament"] = t
+					break
+		for g: Dictionary in s.factions:
+			if g != f and g.get("role", "major") == "major":
+				change_opinion(s, f["id"], g["id"], int(TEMPERAMENTS[f["temperament"]]["opinion"]))
+
+
+static func allied(s: GalaxyState, a: String, b: String) -> bool:
+	return s.alliances.has(GalaxyState.relation_key(a, b))
+
+
+## Turns `a` and `b` have been allied (-1 if they aren't).
+static func alliance_age(s: GalaxyState, a: String, b: String) -> int:
+	var key := GalaxyState.relation_key(a, b)
+	return s.turn_number - int(s.alliances[key]) if s.alliances.has(key) else -1
+
+
+## The factions allied with `faction_id`.
+static func allies_of(s: GalaxyState, faction_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for f: Dictionary in s.factions:
+		if f["id"] != faction_id and not s.is_eliminated(f["id"]) and allied(s, faction_id, f["id"]):
+			out.append(f["id"])
+	return out
+
+
+## Allies of long enough standing to share `faction_id`'s victory.
+static func victory_partners(s: GalaxyState, faction_id: String) -> Array[String]:
+	return allies_of(s, faction_id).filter(func(a: String) -> bool:
+		return alliance_age(s, faction_id, a) >= JOINT_VICTORY_TURNS)
+
+
+## The opinion `target` needs of `proposer` to ally with it.
+static func ally_opinion(s: GalaxyState, target: String) -> int:
+	return int(temper(s, target, "ally_opinion", 60))
+
+
+## Why `target` won't ally with `proposer` ("" if it will). Player-run targets decide for
+## themselves, so only the hard rules apply to them.
+static func alliance_refusal(engine: GalaxyEngine, target: String, proposer: String) -> String:
+	var s := engine.state
+	var t := s.faction(target)
+	if t.get("role", "major") != "major" or s.faction(proposer).get("role", "major") != "major":
+		return "Only the great powers make alliances"
+	if s.at_war(target, proposer):
+		return "Not while we are at war"
+	if allied(s, target, proposer):
+		return "We are already allies"
+	if not TradeRules.has_pact(s, target, proposer):
+		return "Trade with us first: allies start as partners"
+	for a in allies_of(s, target):
+		if s.at_war(proposer, a):
+			return "You are at war with our ally, the %s" % s.faction(a)["name"]
+	if t.get("controller", "") == "player":
+		return ""
+	if s.opinion(target, proposer) < ally_opinion(s, target):
+		return "We don't trust you enough yet (opinion %d, we want %d)" % [s.opinion(target, proposer), ally_opinion(s, target)]
+	return ""
 
 
 ## The enemy a request for help is against: the strongest power at war with the requester.
@@ -65,7 +189,8 @@ static func aid_refusal(engine: GalaxyEngine, helper: String, requester: String)
 		return "Help against ourselves?"
 	if TradeRules.has_pact(s, helper, enemy):
 		return "We trade with them: we won't fight them"
-	if s.opinion(helper, requester) < AID_OPINION and not TradeRules.has_pact(s, helper, requester):
+	if s.opinion(helper, requester) < AID_OPINION and not TradeRules.has_pact(s, helper, requester) \
+			and not allied(s, helper, requester):
 		return "We don't owe you that much (opinion %d, %d needed or a trade agreement)" % [s.opinion(helper, requester), AID_OPINION]
 	if military_strength(engine, helper) < military_strength(engine, enemy) * 0.4:
 		return "They would crush us"
@@ -102,10 +227,16 @@ static func peace_refusal(engine: GalaxyEngine, target: String, proposer: String
 	# A power well ahead on score is content once a war has dragged on: it takes the peace.
 	var content := s.turn_number - int(s.relation(target, proposer)["since"]) >= CONTENT_WAR_TURNS \
 			and float(EmpireRules.score(engine, target)) > float(EmpireRules.score(engine, proposer)) * CONTENT_SCORE_RATIO
-	if s.opinion(target, proposer) >= PEACE_OPINION or losing or content:
+	var need := int(temper(s, target, "peace_opinion", PEACE_OPINION))
+	# A rival about to finish the Ascension Gate gets no peace while there is a chance to stop it.
+	if t.get("controller", "") != "player" and s.faction(proposer).get("role", "major") == "major" \
+			and VictoryRules.enabled(engine, "science") and VictoryRules.science_progress(engine, proposer) >= SCIENCE_ALARM \
+			and not military_strength(engine, target) < military_strength(engine, proposer) * 0.4:
+		return "%s refuse: you are too close to the Ascension Gate." % t["name"]
+	if s.opinion(target, proposer) >= need or losing or content:
 		return ""
 	return "%s refuse: they don't trust you enough (opinion %d, need %d). Gifts help." % [
-			t["name"], s.opinion(target, proposer), PEACE_OPINION]
+			t["name"], s.opinion(target, proposer), need]
 
 
 static func offer_key(from_faction: String, to_faction: String) -> String:

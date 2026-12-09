@@ -26,6 +26,7 @@ extends RefCounted
 ## Personality: a campaign faction's "ai" entry can override attack_ratio,
 ## hunt_range, retreat_hull_ratio and war_ratio (how much stronger than a peaceful
 ## neighbour it must be before declaring war), e.g. cautious traders, reckless raiders.
+## A rolled temperament (DiplomacyRules.TEMPERAMENTS) sets its war and alliance habits instead.
 
 ## Attack only if our strength is at least this multiple of theirs (default).
 const ATTACK_RATIO := 0.9
@@ -1436,6 +1437,12 @@ func _diplomacy(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 				and VictoryRules.science_progress(engine, other) >= SCIENCE_ALARM
 		var runaway: bool = rival_major and other == leader and s.turn_number >= CONTAIN_MIN_TURN \
 				and float(EmpireRules.score(engine, other)) > float(my_score) * CONTAIN_RATIO
+		# Allies: stand by them, or break off once the friendship has soured.
+		if DiplomacyRules.allied(s, faction_id, other):
+			if s.opinion(faction_id, other) < DiplomacyRules.ALLY_BREAK_OPINION:
+				return DiplomacyCommand.new(faction_id, other, "break_alliance")
+			continue
+		var bloc := DiplomacyRules.bloc_strength(engine, other)
 		# A peace offer waiting for us (we are AI-driven, e.g. autoplay): take it unless crushing them.
 		if not DiplomacyRules.pending_offer(s, other, faction_id).is_empty():
 			var take := mine < theirs * 1.5 and not racing and not runaway
@@ -1450,7 +1457,7 @@ func _diplomacy(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 			if f["controller"] == "player" and not racing and not runaway \
 					and DiplomacyRules.wants_to_offer_peace(engine, faction_id, other):
 				return DiplomacyCommand.new(faction_id, other, "offer_peace")
-		elif s.opinion(faction_id, other) <= -40 and mine > theirs * 1.5:
+		elif s.opinion(faction_id, other) <= int(DiplomacyRules.temper(s, faction_id, "hate_opinion", -40)) and mine > bloc * 1.5:
 			return DiplomacyCommand.new(faction_id, other, "declare_war")
 		elif engine.is_sector() and rival_major and f["controller"] != "player" and not s.at_war(faction_id, other) \
 				and _needs_help(engine, faction_id, mine) and DiplomacyRules.aid_refusal(engine, other, faction_id).is_empty():
@@ -1460,14 +1467,27 @@ func _diplomacy(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 				and TradeRules.pact_refusal(engine, other, faction_id).is_empty() \
 				and s.opinion(faction_id, other) >= TradeRules.PACT_OPINION:
 			return DiplomacyCommand.new(faction_id, other, "propose_trade")
-		elif runaway and mine > theirs * 0.6 and s.turn_number - int(s.relation(faction_id, other)["since"]) >= 10:
+		elif rival_major and f["controller"] != "player" and not runaway and not racing \
+				and s.opinion(faction_id, other) >= DiplomacyRules.ally_opinion(s, faction_id) \
+				and DiplomacyRules.alliance_refusal(engine, other, faction_id).is_empty():
+			return DiplomacyCommand.new(faction_id, other, "propose_alliance")
+		elif runaway and mine > bloc * 0.6 and s.turn_number - int(s.relation(faction_id, other)["since"]) >= 10:
 			return DiplomacyCommand.new(faction_id, other, "declare_war")
-		elif rival_major and racing and mine > theirs * 0.5 and VictoryRules.science_progress(engine, faction_id) < SCIENCE_ALARM:
+		elif rival_major and racing and mine > bloc * 0.5 and VictoryRules.science_progress(engine, faction_id) < SCIENCE_ALARM:
 			return DiplomacyCommand.new(faction_id, other, "declare_war")
-		elif rival_major and s.turn_number >= WAR_MIN_TURN and mine > theirs * personality(engine, faction_id, "war_ratio", WAR_STRENGTH_RATIO) \
+		elif rival_major and s.turn_number >= int(DiplomacyRules.temper(s, faction_id, "war_turn", WAR_MIN_TURN)) \
+				and mine > bloc * _war_ratio(engine, faction_id) \
 				and s.turn_number - int(s.relation(faction_id, other)["since"]) >= 20:
 			return DiplomacyCommand.new(faction_id, other, "declare_war")
 	return null
+
+
+## How much stronger than a peaceful rival (and its allies) the AI must be to attack it.
+func _war_ratio(engine: GalaxyEngine, faction_id: String) -> float:
+	var t := DiplomacyRules.temperament(engine.state, faction_id)
+	if DiplomacyRules.TEMPERAMENTS.has(t):
+		return float(DiplomacyRules.TEMPERAMENTS[t]["war_ratio"])
+	return personality(engine, faction_id, "war_ratio", WAR_STRENGTH_RATIO)
 
 
 ## Losing a war against a clearly stronger enemy, with no help on the way yet.

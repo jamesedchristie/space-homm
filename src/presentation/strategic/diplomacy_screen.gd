@@ -264,6 +264,20 @@ func show_result(events: Array[Dictionary], error: String = "") -> void:
 					note = "They are sending %d ship(s): watch for their fleet in transit to your home system." % int(e["ships"])
 				elif e["type"] == GalaxyEvents.AID_REFUSED:
 					note = str(e.get("reason", ""))
+		"alliance":
+			key = "farewell"
+			mood = "grim"
+			for e in events:
+				if e["type"] == GalaxyEvents.ALLIANCE_SIGNED:
+					key = "peace_accepted"
+					mood = "pleased"
+					note = "Alliance signed. War on one of you is war on both; after %d turns allied you share any victory." % DiplomacyRules.JOINT_VICTORY_TURNS
+				elif e["type"] == GalaxyEvents.ALLIANCE_REFUSED:
+					note = str(e.get("reason", ""))
+		"break_alliance":
+			key = "offer_declined"
+			mood = "angry"
+			note = "The alliance is over."
 		"cancel_trade":
 			key = "offer_declined"
 			mood = "angry"
@@ -467,7 +481,21 @@ func _menu_choices(faction: Dictionary, credits: int) -> void:
 				_awaiting = "market"
 				command_requested.emit(MarketCommand.new(_player, k, 5)), _can_act and credits >= buy,
 				"" if _can_act else wait_tip)
-	if not war:
+	if not war and faction.get("role", "major") == "major" and s.faction(_player).get("role", "major") == "major":
+		if DiplomacyRules.allied(s, _player, _other):
+			_choice("Break our alliance.", func() -> void:
+				_awaiting = "break_alliance"
+				command_requested.emit(DiplomacyCommand.new(_player, _other, "break_alliance")), _can_act,
+				"They will not forgive it quickly (opinion %d)." % DiplomacyRules.BREAK_ALLIANCE_OPINION if _can_act else wait_tip)
+		elif faction.get("controller", "") != "player":
+			var why := DiplomacyRules.alliance_refusal(_engine, _other, _player)
+			_choice("Propose an alliance.", func() -> void:
+				_awaiting = "alliance"
+				command_requested.emit(DiplomacyCommand.new(_player, _other, "propose_alliance")), _can_act,
+				("Allies defend each other: war on one is war on both. After %d turns allied, if either of you wins, you both do. They need a trade agreement and opinion %d+." \
+						% [DiplomacyRules.JOINT_VICTORY_TURNS, DiplomacyRules.ally_opinion(s, _other)]
+					+ ("" if why.is_empty() else "\nLikely answer: " + why)) if _can_act else wait_tip)
+	if not war and not DiplomacyRules.allied(s, _player, _other):
 		_choice("Declare war.", ask_war, _can_act, "" if _can_act else wait_tip)
 	_choice("Farewell.", func() -> void: close())
 
@@ -475,12 +503,22 @@ func _menu_choices(faction: Dictionary, credits: int) -> void:
 func _refresh_status() -> void:
 	var s := _engine.state
 	var war := _at_war()
-	_relation_label.text = "AT WAR" if war else "AT PEACE"
+	var allied := DiplomacyRules.allied(s, _player, _other)
+	_relation_label.text = "AT WAR" if war else ("ALLIED" if allied else "AT PEACE")
 	_relation_label.add_theme_color_override("font_color", Palette.BAD if war else Palette.GOOD)
 	var opinion := s.opinion(_other, _player)
 	_opinion_bar.value = opinion
 	_opinion_fill.bg_color = Palette.BAD.lerp(Palette.GOOD, (opinion + 100) / 200.0)
 	_opinion_label.text = "Their opinion of you: %+d (%s)" % [opinion, opinion_word(opinion)]
+	var t := DiplomacyRules.temperament(s, _other)
+	if allied:
+		var age := DiplomacyRules.alliance_age(s, _player, _other)
+		_opinion_label.text += " · allied %d turn%s%s" % [age, "" if age == 1 else "s",
+				" (shared victory)" if age >= DiplomacyRules.JOINT_VICTORY_TURNS else ", shared victory at %d" % DiplomacyRules.JOINT_VICTORY_TURNS]
+	if DiplomacyRules.TEMPERAMENTS.has(t):
+		_opinion_label.text += " · " + DiplomacyRules.TEMPERAMENTS[t]["name"]
+		_opinion_label.tooltip_text = DiplomacyRules.TEMPERAMENTS[t]["text"]
+		_opinion_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_treasury_label.text = "Treasury: %d" % int(s.resources[_player].get("credits", 0))
 
 

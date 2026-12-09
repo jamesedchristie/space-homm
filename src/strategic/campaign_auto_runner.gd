@@ -40,6 +40,14 @@ static func run(engine: GalaxyEngine, max_commands: int = 5000, sample_turns: Ar
 		_count(counts, result.events)
 		_note_firsts(engine, timeline, result.events)
 		commands += 1
+	var tempers := {}
+	for f in engine.state.factions:
+		if not str(f.get("temperament", "")).is_empty():
+			tempers[f["id"]] = f["temperament"]
+	if not tempers.is_empty():
+		timeline["temperaments"] = tempers
+	if not engine.state.co_winners.is_empty():
+		timeline["co_winners"] = engine.state.co_winners
 	return {
 		"winner": engine.state.winner,
 		"reason": engine.state.victory_reason,
@@ -71,6 +79,32 @@ static func _note_firsts(engine: GalaxyEngine, timeline: Dictionary, events: Arr
 					key = "%s gate" % e.get("faction", "")
 		if not key.is_empty() and not timeline.has(key):
 			timeline[key] = engine.state.turn_number
+		# Diplomacy between the major powers, in order: "t57 kesh war veltari".
+		var pair: Array = []
+		var what := ""
+		match e["type"]:
+			GalaxyEvents.WAR_DECLARED:
+				pair = [e.get("faction", ""), e.get("target", "")]
+				what = "war"
+			GalaxyEvents.PEACE_SIGNED:
+				pair = e.get("factions", [])
+				what = "peace"
+			GalaxyEvents.TRADE_SIGNED:
+				pair = e.get("factions", [])
+				what = "trade"
+			GalaxyEvents.ALLIANCE_SIGNED:
+				pair = e.get("factions", [])
+				what = "ALLY"
+			GalaxyEvents.ALLIANCE_ENDED:
+				pair = [e.get("faction", ""), e.get("target", "")]
+				what = "breaks"
+			GalaxyEvents.ALLY_JOINED_WAR:
+				pair = [e.get("faction", ""), e.get("against", "")]
+				what = "joins-war"
+		if pair.size() == 2 and pair.all(func(f: String) -> bool:
+				return engine.state.faction(f).get("role", "major") == "major"):
+			var log: Array = timeline.get_or_add("diplomacy", [])
+			log.append("t%d %s %s %s" % [engine.state.turn_number, pair[0], what, pair[1]])
 
 
 static func _count(counts: Dictionary, events: Array[Dictionary]) -> void:

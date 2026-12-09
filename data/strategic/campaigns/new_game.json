@@ -12,6 +12,7 @@
     "score": false,
     "peace": false
   },
+  "temperaments": true,
   "random": {
     "planet_traits": 0.9
   },

@@ -108,9 +108,19 @@ One continuous game (**New game** on the title screen, `data/strategic/campaigns
   your systems for their whole trip (who, how many, when they arrive), and **Subspace Tracking** to see
   every one. You always see your trade partners' fleets. In trouble, **ask for help**
   (diplomacy): a friend joins your war and sends its strongest fleet to your home system for 15 turns.
-- **Winning.** By **conquest** (the last major power standing) or by **science**: research Ascension
-  Theory and build the **Ascension Gate** megaproject, which everyone can see you building and which takes
-  30 turns, long enough for the others to gang up on you.
+- **Rival temperaments.** Every game each rival empire rolls a temperament, shown on its diplomacy screen
+  (hover for details). **Peaceful** powers start friendly, seldom start wars and ally readily;
+  **Pragmatic** ones attack the weak and ally with friends who have earned it; **Hostile** ones start wars
+  early and are hard to win over. Time at peace builds trust only so far (a Hostile power's barely at
+  all): beyond that it takes gifts, trade convoys and help in their wars.
+- **Alliances.** Once you trade with an empire and it trusts you enough, **propose an alliance**.
+  Allies defend each other: declaring war on one brings in the others. The AI empires make alliances
+  among themselves too, so check who your target's friends are before you attack. Stay allied 20 turns
+  and you **share a victory**: if either of you wins, you both do.
+- **Winning.** By **conquest** (the last major power standing, or the last powers standing all
+  long-standing allies) or by **science**: research Ascension Theory and build the **Ascension Gate**
+  megaproject, which everyone can see you building and which takes 30 turns, long enough for the others
+  to gang up on you. Nobody makes peace with a power that close to ascending.
 
 **Trade, raids and the market.** At peace, propose a **trade agreement** to a rival empire (Contact
 in the Empire panel): both of you earn credits every turn (more the bigger your partner) until one of

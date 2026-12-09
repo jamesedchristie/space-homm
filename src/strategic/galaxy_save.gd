@@ -79,7 +79,7 @@ static func to_dict(engine: GalaxyEngine, campaign_id: String) -> Dictionary:
 			"seed_value": s.seed_value,
 			"rng_state": s.rng.state,
 			"is_over": s.is_over,
-			"winner": s.winner,
+			"winner": s.winner, "co_winners": s.co_winners.duplicate(),
 			"next_uid": s.next_uid,
 			"inventory": s.inventory.duplicate(true),
 			"anomalies": s.anomalies.duplicate(true),
@@ -91,7 +91,7 @@ static func to_dict(engine: GalaxyEngine, campaign_id: String) -> Dictionary:
 			"opinions": s.opinions.duplicate(true),
 			"met": s.met.duplicate(true),
 			"peace_offers": s.peace_offers.duplicate(true),
-			"trade_pacts": s.trade_pacts.duplicate(), "trade_visits": s.trade_visits.duplicate(true), "trade_routes": s.trade_routes.duplicate(true), "trade_offers": s.trade_offers.duplicate(true), "raided": s.raided.duplicate(), "intel": s.intel.duplicate(true), "known_systems": s.known_systems.duplicate(true), "aid": s.aid.duplicate(true),
+			"trade_pacts": s.trade_pacts.duplicate(), "alliances": s.alliances.duplicate(), "trade_visits": s.trade_visits.duplicate(true), "trade_routes": s.trade_routes.duplicate(true), "trade_offers": s.trade_offers.duplicate(true), "raided": s.raided.duplicate(), "intel": s.intel.duplicate(true), "known_systems": s.known_systems.duplicate(true), "aid": s.aid.duplicate(true),
 			"modifiers": s.modifiers.duplicate(true),
 			"event_log": s.event_log.duplicate(true),
 			"pending_event": s.pending_event.duplicate(true),
@@ -195,6 +195,7 @@ static func from_dict(data: DataRegistry, save: Dictionary) -> Dictionary:
 	s.rng.state = d["rng_state"]
 	s.is_over = d["is_over"]
 	s.winner = d["winner"]
+	s.co_winners = d.get("co_winners", [])
 	s.next_uid = d["next_uid"]
 	s.inventory = d["inventory"]
 	s.anomalies = d["anomalies"]
@@ -209,6 +210,7 @@ static func from_dict(data: DataRegistry, save: Dictionary) -> Dictionary:
 	s.opinions = d["opinions"]
 	s.peace_offers = d.get("peace_offers", {})
 	s.trade_pacts = d.get("trade_pacts", {})
+	s.alliances = d.get("alliances", {})
 	s.trade_visits = d.get("trade_visits", {})
 	s.trade_routes = d.get("trade_routes", {})
 	s.trade_offers = d.get("trade_offers", {})

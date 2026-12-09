@@ -26,6 +26,8 @@ var pending_battle: Dictionary = {}
 var is_over := false
 ## Winning faction id; "" for a draw or while running.
 var winner := ""
+## Allies who share the winner's victory (DiplomacyRules.victory_partners).
+var co_winners: Array = []
 ## Why the campaign ended: "elimination", "objective", "peace", "science", "score", "max_turns" or a tech
 ## victory's reason (e.g. "act1"); "" while running.
 var victory_reason := ""
@@ -68,6 +70,8 @@ var known_systems: Dictionary = {}
 var aid: Dictionary = {}
 ## Trade agreements between powers: relation key -> turn signed (TradeRules).
 var trade_pacts: Dictionary = {}
+## relation_key -> turn the alliance was signed (DiplomacyRules).
+var alliances: Dictionary = {}
 ## planet id -> turn it was last raided (one raid per system per turn).
 var raided: Dictionary = {}
 ## Visiting freighters, trade routes and route offers (TraderRules).
@@ -196,6 +200,7 @@ func set_relation(a: String, b: String, status: String) -> void:
 	relations[relation_key(a, b)] = {"status": status, "since": turn_number}
 	if status == "war":
 		trade_pacts.erase(relation_key(a, b))  # war ends any trade
+		alliances.erase(relation_key(a, b))
 
 
 func has_met(a: String, b: String) -> bool:

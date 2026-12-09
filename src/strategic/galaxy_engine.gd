@@ -175,6 +175,8 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 		s.set_relation(pair[0], pair[1], r.get("status", "war"))
 		DiplomacyRules.change_opinion(s, pair[0], pair[1], int(r.get("opinion", 0)))
 		DiplomacyRules.change_opinion(s, pair[1], pair[0], int(r.get("opinion", 0)))
+	if def.get("temperaments", false):
+		DiplomacyRules.roll_temperaments(s)
 	return engine
 
 
@@ -1563,6 +1565,8 @@ func _evacuate_heroes(planet: Planet, previous: String) -> void:
 
 func _begin_faction_turn() -> void:
 	var faction_id := current_faction_id()
+	if not state.alliances.is_empty():
+		_check_eliminations()  # an alliance may have just grown old enough to win together
 	_update_blockades()
 	_run_economy(faction_id)
 	_barbarian_spawns(faction_id)
@@ -1701,8 +1705,13 @@ func _run_economy(faction_id: String) -> void:
 	# Time at peace slowly builds trust.
 	for f in state.factions:
 		if f["id"] != faction_id and not state.is_eliminated(f["id"]) and not state.at_war(faction_id, f["id"]):
-			DiplomacyRules.change_opinion(state, faction_id, f["id"],
-					DiplomacyRules.PEACE_DRIFT + int(EmpireRules.modifier(self, faction_id, "opinion_drift")))
+			var cap := int(DiplomacyRules.temper(state, faction_id, "drift_cap", 100))
+			var now := state.opinion(faction_id, f["id"])
+			var drift := clampi(cap - now, 0, int(DiplomacyRules.temper(state, faction_id, "drift", DiplomacyRules.PEACE_DRIFT)))
+			drift += int(EmpireRules.modifier(self, faction_id, "opinion_drift"))
+			if DiplomacyRules.allied(state, faction_id, f["id"]):
+				drift += DiplomacyRules.ALLY_DRIFT
+			DiplomacyRules.change_opinion(state, faction_id, f["id"], drift)
 
 
 ## Population growth for a faction's colonies at the start of its turn.
@@ -2471,6 +2480,17 @@ func _validate_diplomacy(cmd: DiplomacyCommand) -> String:
 		"declare_war":
 			if state.at_war(cmd.faction_id, cmd.target):
 				return "You are already at war"
+			if DiplomacyRules.allied(state, cmd.faction_id, cmd.target):
+				return "You are allies: break the alliance first"
+		"propose_alliance":
+			var why := DiplomacyRules.alliance_refusal(self, cmd.target, cmd.faction_id)
+			if why in ["Only the great powers make alliances", "Not while we are at war", "We are already allies"]:
+				return why
+			if target["controller"] == "player":
+				return "%s are run by a player: they decide for themselves" % target["name"]
+		"break_alliance":
+			if not DiplomacyRules.allied(state, cmd.faction_id, cmd.target):
+				return "You are not allied with them"
 		"gift":
 			if int(state.resources[cmd.faction_id].get("credits", 0)) < DiplomacyRules.GIFT_CREDITS:
 				return "Not enough credits (need %d)" % DiplomacyRules.GIFT_CREDITS
@@ -2566,12 +2586,41 @@ func _do_diplomacy(cmd: DiplomacyCommand) -> void:
 			state.set_relation(cmd.faction_id, cmd.target, "war")
 			DiplomacyRules.change_opinion(state, cmd.target, cmd.faction_id, DiplomacyRules.WAR_DECLARED_OPINION)
 			emit({"type": GalaxyEvents.WAR_DECLARED, "faction": cmd.faction_id, "target": cmd.target})
+			_call_allies(cmd.target, cmd.faction_id)
+		"propose_alliance":
+			var refusal := DiplomacyRules.alliance_refusal(self, cmd.target, cmd.faction_id)
+			if refusal.is_empty():
+				state.alliances[GalaxyState.relation_key(cmd.faction_id, cmd.target)] = state.turn_number
+				emit({"type": GalaxyEvents.ALLIANCE_SIGNED, "factions": [cmd.faction_id, cmd.target]})
+				_check_eliminations()
+			else:
+				emit({"type": GalaxyEvents.ALLIANCE_REFUSED, "faction": cmd.faction_id, "target": cmd.target, "reason": refusal})
+		"break_alliance":
+			state.alliances.erase(GalaxyState.relation_key(cmd.faction_id, cmd.target))
+			DiplomacyRules.change_opinion(state, cmd.target, cmd.faction_id, DiplomacyRules.BREAK_ALLIANCE_OPINION)
+			emit({"type": GalaxyEvents.ALLIANCE_ENDED, "faction": cmd.faction_id, "target": cmd.target})
 		"gift":
 			state.resources[cmd.faction_id]["credits"] -= DiplomacyRules.GIFT_CREDITS
 			state.resources[cmd.target]["credits"] += DiplomacyRules.GIFT_CREDITS
 			DiplomacyRules.change_opinion(state, cmd.target, cmd.faction_id, DiplomacyRules.GIFT_OPINION)
 			emit({"type": GalaxyEvents.GIFT_SENT, "faction": cmd.faction_id, "target": cmd.target,
 					"credits": DiplomacyRules.GIFT_CREDITS})
+
+
+## A defensive alliance: everyone allied with `victim` joins its war against `aggressor`. An ally of
+## both sides stands by the victim and breaks with the aggressor.
+func _call_allies(victim: String, aggressor: String) -> void:
+	for ally in DiplomacyRules.allies_of(state, victim):
+		if ally == aggressor or state.at_war(ally, aggressor):
+			continue
+		if DiplomacyRules.allied(state, ally, aggressor):
+			emit({"type": GalaxyEvents.ALLIANCE_ENDED, "faction": ally, "target": aggressor})
+		if TradeRules.has_pact(state, ally, aggressor):
+			emit({"type": GalaxyEvents.TRADE_ENDED, "factions": [ally, aggressor]})
+		state.set_relation(ally, aggressor, "war")
+		DiplomacyRules.change_opinion(state, ally, aggressor, DiplomacyRules.WAR_DECLARED_OPINION)
+		emit({"type": GalaxyEvents.ALLY_JOINED_WAR, "faction": ally, "for": victim, "against": aggressor})
+		emit({"type": GalaxyEvents.WAR_DECLARED, "faction": ally, "target": aggressor})
 
 
 # --- Sector campaigns: star systems, jump gates and transit -------------------------
@@ -2919,6 +2968,19 @@ func _check_eliminations() -> void:
 	if remaining.size() <= 1:
 		_finish(remaining[0] if remaining.size() == 1 else "", "elimination")
 		return
+	# The last powers standing are all long-standing allies: they win together.
+	var bloc := true
+	for a in remaining:
+		for b in remaining:
+			if a < b and DiplomacyRules.alliance_age(state, a, b) < DiplomacyRules.JOINT_VICTORY_TURNS:
+				bloc = false
+	if bloc:
+		var lead := ""
+		for f in remaining:
+			if lead.is_empty() or EmpireRules.score(self, f) > EmpireRules.score(self, lead):
+				lead = f
+		_finish(lead, "alliance")
+		return
 	if not VictoryRules.enabled(self, "peace"):
 		return
 	for a in remaining:
@@ -2936,7 +2998,8 @@ func _finish(winner: String, reason: String) -> void:
 	state.is_over = true
 	state.winner = winner
 	state.victory_reason = reason
-	emit({"type": GalaxyEvents.CAMPAIGN_ENDED, "winner": winner, "reason": reason})
+	state.co_winners = DiplomacyRules.victory_partners(state, winner) if not winner.is_empty() else []
+	emit({"type": GalaxyEvents.CAMPAIGN_ENDED, "winner": winner, "reason": reason, "co_winners": state.co_winners})
 
 
 func _flush() -> Array[Dictionary]:

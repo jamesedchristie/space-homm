@@ -187,7 +187,7 @@ static func progress(engine: GalaxyEngine) -> Array[Dictionary]:
 	if not goal.is_empty():
 		conquest["text"] = "Not how this campaign is won: hold on to something, or it ends in defeat."
 	elif objective_id.is_empty():
-		conquest["text"] = "Be the last major power standing."
+		conquest["text"] = "Be the last major power standing, or stand together with allies of %d+ turns as the last powers left. Long-standing allies share any victory." % DiplomacyRules.JOINT_VICTORY_TURNS
 	else:
 		conquest["text"] = "Scenario objective: destroy %s." % s.faction(objective_id).get("name", objective_id)
 	var total_systems := maxi(s.planets.size(), 1)
