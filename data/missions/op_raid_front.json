@@ -1,0 +1,91 @@
+{
+  "type": "ground",
+  "squad_size": 4,
+  "marine_unit": "marine",
+  "duration": 2,
+  "max_rounds": 30,
+  "requires_hero": true,
+  "id": "op_raid_front",
+  "name": "Storm the Front's Base",
+  "map": "listening_post",
+  "recommended_level": 2,
+  "enemy_name": "Free Colonies Front",
+  "description": "The Front's base is dug into the ice. Your commander leads a team through the service tunnels to take it room by room: no more Front raiders will launch from here.",
+  "enemies": [
+    {
+      "unit": "separatist_militia",
+      "name": "Hall Sentry",
+      "at": [
+        8,
+        5
+      ],
+      "group": "hall"
+    },
+    {
+      "unit": "separatist_militia",
+      "name": "Off-shift Rifleman",
+      "at": [
+        7,
+        1
+      ],
+      "group": "barracks"
+    },
+    {
+      "unit": "separatist_militia",
+      "name": "Off-shift Rifleman",
+      "at": [
+        8,
+        0
+      ],
+      "group": "barracks"
+    },
+    {
+      "unit": "sentry_drone",
+      "name": "Comms Drone",
+      "at": [
+        14,
+        1
+      ],
+      "group": "comms"
+    },
+    {
+      "unit": "separatist_militia",
+      "name": "Generator Tech",
+      "at": [
+        7,
+        9
+      ],
+      "group": "generator"
+    },
+    {
+      "unit": "separatist_officer",
+      "name": "Cell Leader Okafor",
+      "at": [
+        14,
+        5
+      ],
+      "group": "core"
+    },
+    {
+      "unit": "separatist_militia",
+      "name": "Core Guard",
+      "at": [
+        15,
+        6
+      ],
+      "group": "core"
+    }
+  ],
+  "rewards": {
+    "xp": 60,
+    "credits": 60
+  },
+  "operation": {
+    "kind": "den",
+    "factions": [
+      "separatists"
+    ],
+    "label": "Storm the base",
+    "effect": "Take the base: its raiders stop coming, and its stores are yours."
+  }
+}

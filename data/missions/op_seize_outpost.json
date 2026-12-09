@@ -1,0 +1,54 @@
+{
+  "type": "ground",
+  "squad_size": 4,
+  "marine_unit": "marine",
+  "duration": 3,
+  "max_rounds": 20,
+  "requires_hero": true,
+  "id": "op_seize_outpost",
+  "name": "Seize the Outpost",
+  "map": "mining_outpost",
+  "recommended_level": 3,
+  "enemy_name": "Outpost Garrison",
+  "description": "A mining outpost with no colony behind it, just a garrison and the guns. Your commander's team lands in the control room and takes the station from the inside, guns and all, with nobody left to call for help.",
+  "enemies": [
+    {
+      "unit": "marine",
+      "name": "Garrison Trooper",
+      "at": [
+        0,
+        1
+      ],
+      "group": "yard",
+      "alert": true
+    },
+    {
+      "unit": "marine",
+      "name": "Garrison Trooper",
+      "at": [
+        13,
+        8
+      ],
+      "group": "yard",
+      "alert": true
+    },
+    {
+      "unit": "sentry_drone",
+      "name": "Sentry Drone",
+      "at": [
+        12,
+        0
+      ],
+      "group": "drones",
+      "alert": true
+    }
+  ],
+  "rewards": {
+    "xp": 40
+  },
+  "operation": {
+    "kind": "seize",
+    "label": "Seize the outpost",
+    "effect": "The system becomes yours, defenses and all, without a fight in orbit."
+  }
+}

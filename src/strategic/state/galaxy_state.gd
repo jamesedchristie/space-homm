@@ -70,6 +70,8 @@ var known_systems: Dictionary = {}
 var aid: Dictionary = {}
 ## Trade agreements between powers: relation key -> turn signed (TradeRules).
 var trade_pacts: Dictionary = {}
+## faction -> turn its next hero operation can launch (OperationRules.COOLDOWN).
+var op_ready: Dictionary = {}
 ## relation_key -> turn the alliance was signed (DiplomacyRules).
 var alliances: Dictionary = {}
 ## planet id -> turn it was last raided (one raid per system per turn).

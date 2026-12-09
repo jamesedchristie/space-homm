@@ -1468,6 +1468,11 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 					"label": ("Sell cargo at %s (+%d)" % [market.name, TraderRules.convoy_value(engine, player_faction, market) * TraderRules.freighters_in(engine, fleet)])
 						if market != null else "Sell cargo",
 					"tooltip": why_not if not why_not.is_empty() else "The freighters sell their cargo and are used up; any escort stays. The farther from home, the better the price."})
+		for op: Dictionary in OperationRules.options(engine, fleet):
+			var m: Dictionary = data.missions[op["mission"]]
+			card["actions"].push_front({"id": "op:%s:%s" % [op["mission"], op["planet"]], "label": op["label"],
+					"tooltip": "Hero operation: %s leads a squad in (a mission, recommended level %d).\n%s" % [
+						engine.mission_heroes(fleet)[0].name, int(m.get("recommended_level", 1)), op["effect"]]})
 		var blockaded := engine.state.planet_at(fleet.cell)
 		if blockaded != null and blockaded.blockade == player_faction:
 			var why := engine.raid_error(player_faction, fleet.id)
@@ -1563,6 +1568,8 @@ func _on_card_action(id: String) -> void:
 			_submit(RaidCommand.new(player_faction, selected_fleet))
 		"sell":
 			_submit(TradeConvoyCommand.new(player_faction, selected_fleet))
+		"op":
+			_submit(OperationCommand.new(player_faction, selected_fleet, parts[1], parts[2]))
 		"jump":
 			_open_sector_map(selected_fleet)
 		"to_gate":
@@ -1658,6 +1665,13 @@ func _planet_card(planet: Planet) -> Dictionary:
 		card["pills"].append({"text": "Trading port", "color": Palette.GOOD,
 				"tooltip": "Visiting traders sail from here. A Freighter sells its cargo here for half again more (+%d)." \
 						% TraderRules.convoy_value(engine, player_faction, planet)})
+	if not planet.owner.is_empty() and planet.owner != player_faction:
+		for m: Dictionary in OperationRules.missions(engine):
+			if OperationRules.target_error(engine, player_faction, m, planet).is_empty():
+				var wait := OperationRules.cooldown(engine, player_faction)
+				card["notes"].append({"text": "Hero operation: %s. %s Bring a fleet with a commander within 2 hexes of it.%s" % [
+						m["operation"]["label"], m["operation"]["effect"],
+						" (Your agents are regrouping: ready in %d turns.)" % wait if wait > 0 else ""]})
 	if engine.gate_kind(planet) == "jump":
 		card["pills"].append({"text": "Jump Gate", "color": Color(0.4, 0.95, 1.0), "tooltip": "Its owner's fleets jump between their Jump Gates."})
 	var defenses := EmpireRules.defense_units(engine, planet).size()
@@ -1744,6 +1758,9 @@ func _mission_briefing(fleet: Fleet, mission: Dictionary) -> String:
 		team.append("%d marine%s" % [marines, "s" if marines > 1 else ""])
 	var risk := "Heroes who fall will be [b]killed[/b] (permadeath)." if engine.state.permadeath \
 			else "Heroes who fall are injured on success, or captured if the mission fails (a rescue mission follows)."
+	var target := engine.pending_mission_target()
+	if target != null and not engine.state.permadeath:
+		risk = "Heroes who fall are injured: the fleet pulls the team out either way."
 	var lines := PackedStringArray([mission.get("description", ""), "",
 			"[b]Away team:[/b] " + ", ".join(team),
 			UiKit.color_tag("Recommended hero level: %d" % int(mission.get("recommended_level", 1)),
@@ -1751,6 +1768,9 @@ func _mission_briefing(fleet: Fleet, mission: Dictionary) -> String:
 			UiKit.color_tag("%s will be away for %d turns: %s loses its doctrine bonus meanwhile." % [
 				heroes[0].name if not heroes.is_empty() else "The team", int(mission.get("duration", 2)), fleet.name], Palette.TEXT_DIM),
 			UiKit.color_tag(risk, Palette.TEXT_DIM)])
+	if target != null:
+		lines.insert(1, UiKit.color_tag("[b]Target: %s[/b] (%s). On success: %s" % [target.name,
+				engine.state.faction(target.owner).get("name", "?"), mission["operation"]["effect"]], Palette.GOOD))
 	return "\n".join(lines)
 
 
@@ -1769,6 +1789,11 @@ func _mission_report(events: Array[Dictionary]) -> String:
 					lines.append("Loyalty %+d" % e["loyalty"])
 				if not e.get("loot_text", "").is_empty():
 					lines.append(UiKit.color_tag(e["loot_text"], Palette.TEXT_DIM))
+				var op: Dictionary = e.get("operation", {})
+				if op.has("captured"):
+					lines.append(UiKit.color_tag("[b]%s is yours[/b]" % engine.state.planets[op["captured"]].name, Palette.GOOD))
+				if op.has("tech"):
+					lines.append(UiKit.color_tag("[b]Stolen: %s[/b] (you know it now)" % data.techs[op["tech"]]["name"], Palette.GOOD))
 				for k in ["credits", "alloys"]:
 					if e.get(k, 0) != 0:
 						lines.append(UiKit.color_tag("+%d %s" % [e[k], k], Color(data.resources[k]["color"])))
@@ -1993,6 +2018,8 @@ func _describe(e: Dictionary) -> String:
 		GalaxyEvents.DEN_CLEARED:
 			if e["faction"] != player_faction:
 				return ""
+			if e["loot"].is_empty():
+				return UiKit.color_tag("   Raider den taken: no more raiders from %s" % s.planets[e["planet"]].name, Palette.GOOD)
 			return UiKit.color_tag("   Raider den cleared: ", Palette.GOOD) + _reward_text(e["loot"]) + UiKit.color_tag(" in loot", Palette.GOOD)
 		GalaxyEvents.DISCOVERY_FOUND:
 			if e["faction"] != player_faction:
@@ -2045,8 +2072,12 @@ func _describe(e: Dictionary) -> String:
 			return UiKit.color_tag("[b]Milestone reached:[/b] %s%s" % [StoryRules.steps(engine)[e["index"]].get("title", ""),
 					(" (" + ", ".join(gained) + ")") if not gained.is_empty() else ""], Palette.GOOD)
 		GalaxyEvents.TECH_RESEARCHED:
+			if e.has("stolen_from") and e["stolen_from"] == player_faction:
+				return UiKit.color_tag("[b]Spies of the %s stole %s from you[/b]" % [s.faction(e["faction"])["name"], data.techs[e["tech"]]["name"]], Palette.BAD)
 			if e["faction"] != player_faction:
 				return ""
+			if e.has("stolen_from"):
+				return UiKit.color_tag("Stolen from the %s: %s" % [s.faction(e["stolen_from"])["name"], data.techs[e["tech"]]["name"]], Color(data.resources["research"]["color"]))
 			return UiKit.color_tag("Research complete: %s" % data.techs[e["tech"]]["name"], Color(data.resources["research"]["color"]))
 		GalaxyEvents.RESEARCH_WAITING:
 			if e["faction"] != player_faction:

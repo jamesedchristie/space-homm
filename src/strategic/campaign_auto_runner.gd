@@ -25,11 +25,15 @@ static func run(engine: GalaxyEngine, max_commands: int = 5000, sample_turns: Ar
 					owned[f["id"]] = engine.state.planets_of(f["id"]).size()
 				samples[t] = owned
 		if engine.has_pending_battle():
-			_count(counts, engine.auto_resolve_pending_battle())
+			var battle_events := engine.auto_resolve_pending_battle()
+			_count(counts, battle_events)
+			_note_firsts(engine, timeline, battle_events)
 			battles += 1
 			continue
 		if engine.has_pending_mission():
-			_count(counts, engine.auto_resolve_pending_mission())
+			var mission_events := engine.auto_resolve_pending_mission()
+			_count(counts, mission_events)
+			_note_firsts(engine, timeline, mission_events)
 			missions += 1
 			continue
 		var cmd := ai.decide(engine)
@@ -79,6 +83,11 @@ static func _note_firsts(engine: GalaxyEngine, timeline: Dictionary, events: Arr
 					key = "%s gate" % e.get("faction", "")
 		if not key.is_empty() and not timeline.has(key):
 			timeline[key] = engine.state.turn_number
+		if e["type"] == GalaxyEvents.MISSION_RESOLVED and not str(e.get("planet", "")).is_empty():
+			var ops: Array = timeline.get_or_add("operations", [])
+			var who: Fleet = engine.state.fleets.get(e["fleet"])
+			ops.append("t%d %s %s %s" % [engine.state.turn_number, who.owner if who != null else "?", e["mission"],
+					"ok" if e["success"] else "failed"])
 		# Diplomacy between the major powers, in order: "t57 kesh war veltari".
 		var pair: Array = []
 		var what := ""

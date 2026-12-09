@@ -320,6 +320,10 @@ func submit(cmd: GalaxyCommand) -> CommandResult:
 		_do_raid(cmd)
 	elif cmd is TradeConvoyCommand:
 		TraderRules.deliver(self, state.fleets[cmd.fleet_id])
+	elif cmd is OperationCommand:
+		state.pending_mission = {"op": cmd.mission_id, "planet": cmd.planet_id, "fleet": cmd.fleet_id}
+		emit({"type": GalaxyEvents.MISSION_OFFERED, "anomaly": "", "fleet": cmd.fleet_id, "mission": cmd.mission_id,
+				"planet": cmd.planet_id})
 	elif cmd is SplitFleetCommand:
 		_do_split(cmd)
 	elif cmd is DiplomacyCommand:
@@ -424,6 +428,8 @@ func validate(cmd: GalaxyCommand) -> String:
 		return raid_error(cmd.faction_id, cmd.fleet_id)
 	elif cmd is TradeConvoyCommand:
 		return TraderRules.convoy_error(self, cmd.faction_id, cmd.fleet_id)
+	elif cmd is OperationCommand:
+		return OperationRules.error(self, cmd)
 	elif not cmd is EndFactionTurnCommand:
 		return "Unknown command"
 	return ""
@@ -967,8 +973,15 @@ func mission_heroes(fleet: Fleet) -> Array[Hero]:
 
 
 func pending_mission_def() -> Dictionary:
+	if state.pending_mission.has("op"):
+		return data.missions[state.pending_mission["op"]]
 	var anomaly: Dictionary = state.anomalies[state.pending_mission["anomaly"]]
 	return data.missions[anomaly["mission"]]
+
+
+## The system a pending hero operation targets (null for an anomaly's mission).
+func pending_mission_target() -> Planet:
+	return state.planets.get(state.pending_mission.get("planet", ""))
 
 
 func pending_mission_fleet() -> Fleet:
@@ -988,7 +1001,7 @@ func pending_mission_scenario() -> Dictionary:
 
 
 func decline_pending_mission() -> Array[Dictionary]:
-	emit({"type": GalaxyEvents.MISSION_DECLINED, "anomaly": state.pending_mission["anomaly"],
+	emit({"type": GalaxyEvents.MISSION_DECLINED, "anomaly": state.pending_mission.get("anomaly", ""),
 			"fleet": state.pending_mission["fleet"]})
 	state.pending_mission = {}
 	return _flush()
@@ -1005,9 +1018,10 @@ func auto_resolve_pending_mission() -> Array[Dictionary]:
 ## failure with captured heroes turns it into the follow-up rescue mission.
 func resolve_pending_mission(battle: BattleEngine) -> Array[Dictionary]:
 	var pm := state.pending_mission
-	var anomaly: Dictionary = state.anomalies[pm["anomaly"]]
+	var anomaly: Dictionary = state.anomalies.get(pm.get("anomaly", ""), {})
 	var fleet: Fleet = state.fleets[pm["fleet"]]
-	var mission: Dictionary = data.missions[anomaly["mission"]]
+	var mission := pending_mission_def()
+	var target := pending_mission_target()
 	var faction_id := fleet.owner
 	var success: bool = battle.state.winner == state.faction(faction_id)["team"]
 
@@ -1054,7 +1068,8 @@ func resolve_pending_mission(battle: BattleEngine) -> Array[Dictionary]:
 		elif state.permadeath:
 			_kill(hero)
 			outcomes[hero.id] = "killed"
-		elif success:
+		elif success or anomaly.is_empty():
+			# (A failed hero operation's team is dragged out by the fleet: hurt, not captured.)
 			hero.status = Hero.INJURED
 			hero.busy_until = state.turn_number + injury_turns
 			outcomes[hero.id] = "injured"
@@ -1076,12 +1091,20 @@ func resolve_pending_mission(battle: BattleEngine) -> Array[Dictionary]:
 	var revealed := _reveal_enemy_planets(faction_id, gains["intel"])
 	fleet.moves_left = 0
 
-	emit({"type": GalaxyEvents.MISSION_RESOLVED, "anomaly": anomaly["id"], "mission": mission["id"],
+	var op_result := {}
+	if target != null and success:
+		op_result = OperationRules.succeed(self, mission, target, fleet)
+	elif target != null:
+		OperationRules.fail(self, mission, target, fleet)
+	emit({"type": GalaxyEvents.MISSION_RESOLVED, "anomaly": anomaly.get("id", ""), "mission": mission["id"],
+			"planet": target.id if target != null else "", "operation": op_result,
 			"fleet": fleet.id, "success": success, "heroes": outcomes, "xp": xp, "items": items,
 			"loyalty": loyalty, "traits": new_traits, "credits": gains["credits"], "alloys": gains["alloys"],
 			"research": gains["research"], "strategic": strategic, "intel": revealed, "loot_text": loot_text})
 
-	if success:
+	if anomaly.is_empty():
+		pass  # a hero operation: no anomaly to clear
+	elif success:
 		if mission.get("rewards", {}).get("free_captives", false):
 			for h in state.heroes_of(faction_id):
 				if h.status == Hero.CAPTURED:
@@ -1506,12 +1529,13 @@ func _capture_planet(planet: Planet, fleet: Fleet) -> void:
 			if share > 0:
 				hoard[k] = int(hoard[k]) - share
 				loot[k] = int(loot.get(k, 0)) + share
-	if not loot.is_empty():
+	if not loot.is_empty() or state.faction(previous).get("role", "") == "barbarian":
 		var stock: Dictionary = state.resources[fleet.owner]
 		for k in DepositRules.stockpiled(data):
 			if loot.has(k):
 				stock[k] = int(stock.get(k, 0)) + int(loot[k])
-		emit({"type": GalaxyEvents.DEN_CLEARED, "planet": planet.id, "faction": fleet.owner, "loot": loot})
+		emit({"type": GalaxyEvents.DEN_CLEARED, "planet": planet.id, "faction": fleet.owner, "loot": loot,
+				"previous_owner": previous})
 	planet.owner = fleet.owner
 	planet.queue = {}
 	planet.backlog.clear()

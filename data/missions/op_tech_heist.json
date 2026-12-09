@@ -1,0 +1,125 @@
+{
+  "type": "ground",
+  "squad_size": 4,
+  "marine_unit": "marine",
+  "duration": 2,
+  "max_rounds": 30,
+  "requires_hero": true,
+  "id": "op_tech_heist",
+  "name": "Data Heist",
+  "map": "plague_lab",
+  "recommended_level": 2,
+  "enemy_name": "Station Security",
+  "description": "A research station of theirs holds files you'd pay a fortune for. Your commander's team slips aboard, cracks the vault and gets the data out through the far lock. At peace, they'll suspect you either way; get caught and it's a scandal.",
+  "enemies": [
+    {
+      "unit": "marine",
+      "name": "Security Trooper",
+      "at": [
+        9,
+        10
+      ],
+      "group": "hall"
+    },
+    {
+      "unit": "sentry_drone",
+      "name": "Sentry Drone",
+      "at": [
+        8,
+        5
+      ],
+      "group": "hall"
+    },
+    {
+      "unit": "marine",
+      "name": "Security Trooper",
+      "at": [
+        6,
+        6
+      ],
+      "group": "hall"
+    },
+    {
+      "unit": "marine",
+      "name": "Security Trooper",
+      "at": [
+        1,
+        2
+      ],
+      "group": "ward_a"
+    },
+    {
+      "unit": "sentry_drone",
+      "name": "Sentry Drone",
+      "at": [
+        2,
+        4
+      ],
+      "group": "ward_a"
+    },
+    {
+      "unit": "sentry_drone",
+      "name": "Sentry Drone",
+      "at": [
+        8,
+        1
+      ],
+      "group": "vault"
+    },
+    {
+      "unit": "marine",
+      "name": "Security Trooper",
+      "at": [
+        13,
+        1
+      ],
+      "group": "ward_b"
+    },
+    {
+      "unit": "sentry_drone",
+      "name": "Sentry Drone",
+      "at": [
+        14,
+        5
+      ],
+      "group": "ward_b"
+    },
+    {
+      "unit": "sentry_drone",
+      "name": "Sentry Drone",
+      "at": [
+        15,
+        2
+      ],
+      "group": "ward_b"
+    }
+  ],
+  "objectives": [
+    {
+      "type": "reach_cells",
+      "cells": [
+        [
+          15,
+          9
+        ],
+        [
+          15,
+          10
+        ],
+        [
+          15,
+          11
+        ]
+      ],
+      "description": "Get the data out through the far lock"
+    }
+  ],
+  "rewards": {
+    "xp": 50
+  },
+  "operation": {
+    "kind": "heist",
+    "label": "Steal their research",
+    "effect": "Steal a technology they know and you don't."
+  }
+}

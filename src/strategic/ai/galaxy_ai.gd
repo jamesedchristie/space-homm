@@ -74,6 +74,9 @@ const CONTAIN_MIN_TURN := 60
 ## A rival this close to the Ascension Gate (science progress 0..1) gets everyone's attention.
 const SCIENCE_ALARM := 0.7
 
+## A commander this seasoned crosses the gates to raid a raider den.
+const REMOTE_OP_LEVEL := 3
+
 ## Fleets of at most this many ships scout when they have nothing else to do.
 const SCOUT_SIZE := 2
 ## They look for unexplored space within this many systems.
@@ -148,6 +151,9 @@ func decide(engine: GalaxyEngine) -> GalaxyCommand:
 	var empire_cmd := _empire_command(engine, faction_id)
 	if empire_cmd != null:
 		return empire_cmd
+	var assign := _assign_hero(engine, faction_id)
+	if assign != null:
+		return assign
 	for fleet in engine.state.fleets_of(faction_id):
 		if _done.has(fleet.id) or fleet.moves_left <= 0 or engine.state.trade_visits.has(fleet.id):
 			continue  # (a visiting freighter flies itself: TraderRules)
@@ -161,6 +167,10 @@ func decide(engine: GalaxyEngine) -> GalaxyCommand:
 		if TraderRules.convoy_error(engine, faction_id, fleet.id).is_empty():
 			_done[fleet.id] = true
 			return TradeConvoyCommand.new(faction_id, fleet.id)
+		var op := _operation(engine, fleet)
+		if not op.is_empty():
+			_done[fleet.id] = true
+			return OperationCommand.new(faction_id, fleet.id, op["mission"], op["planet"])
 		_done[fleet.id] = true
 		_jump_wish.erase(fleet.id)
 		var dest := _civilian_destination(engine, fleet) if fleet.is_civilian_only(engine.data) \
@@ -188,6 +198,16 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 		var ally_home := s.home_planet(task["for"])
 		if ally_home != null and engine.system_at(fleet.cell) != ally_home.system_id:
 			return _step_towards(engine, fleet, ally_home.cell)
+
+	# 0a. A hero waiting without a command in this system: the strongest fleet without one fetches them.
+	var waiting := _idle_hero_planet(engine, fleet)
+	if waiting != null:
+		return _step_towards(engine, fleet, waiting.cell)
+
+	# 0b. A commander seasoned enough for a hero operation in this system: go and stand next to it.
+	var op_target := _operation_target(engine, fleet)
+	if op_target != null:
+		return _step_towards(engine, fleet, TraderRules._berth(engine, op_target, fleet))
 
 	# 1. Attack something we can beat.
 	var my_strength := fleet.strength(data)
@@ -1480,6 +1500,87 @@ func _diplomacy(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 				and s.turn_number - int(s.relation(faction_id, other)["since"]) >= 20:
 			return DiplomacyCommand.new(faction_id, other, "declare_war")
 	return null
+
+
+## Puts a hero who waits at a planet in command of a warfleet without a commander that is there.
+func _assign_hero(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
+	var s := engine.state
+	for h in s.heroes_of(faction_id):
+		if not h.fleet_id.is_empty() or not s.planets.has(h.planet_id):
+			continue
+		for f in s.fleets_of(faction_id):
+			if f.hero_id.is_empty() and not f.in_transit() and not f.is_civilian_only(engine.data) \
+					and f.cell == s.planets[h.planet_id].cell:
+				var cmd := AssignHeroCommand.new(faction_id, h.id, f.id)
+				if engine.validate(cmd).is_empty():
+					return cmd
+	return null
+
+
+## The planet of a hero waiting for a command in `fleet`'s system, if `fleet` is the strongest
+## warfleet there without a commander (it goes to pick them up), else null.
+func _idle_hero_planet(engine: GalaxyEngine, fleet: Fleet) -> Planet:
+	var s := engine.state
+	if not fleet.hero_id.is_empty() or fleet.is_civilian_only(engine.data) or s.faction(fleet.owner).get("role", "major") != "major":
+		return null
+	var here := engine.system_at(fleet.cell)
+	for h in s.heroes_of(fleet.owner):
+		var p: Planet = s.planets.get(h.planet_id)
+		if not h.fleet_id.is_empty() or p == null or p.system_id != here or not h.can_be_managed():
+			continue
+		for f in s.fleets_of(fleet.owner):
+			if f != fleet and f.hero_id.is_empty() and not f.in_transit() and not f.is_civilian_only(engine.data) \
+					and engine.system_at(f.cell) == here and f.strength(engine.data) > fleet.strength(engine.data):
+				return null
+		return p
+	return null
+
+
+## The nearest system worth a hero operation (see _operation), or null: in the fleet's own system,
+## or (a raider den, for a commander of level REMOTE_OP_LEVEL+) in any system it can reach.
+func _operation_target(engine: GalaxyEngine, fleet: Fleet) -> Planet:
+	var s := engine.state
+	var heroes := engine.mission_heroes(fleet)
+	if heroes.is_empty() or s.faction(fleet.owner).get("role", "major") != "major":
+		return null
+	var here := engine.system_at(fleet.cell)
+	var best: Planet = null
+	var best_d := 1 << 30
+	for p: Planet in s.planets.values():
+		if p.owner.is_empty() or p.owner == fleet.owner:
+			continue
+		var remote := p.system_id != here
+		if remote and (heroes[0].level < REMOTE_OP_LEVEL or s.faction(p.owner).get("role", "") != "barbarian" \
+				or not engine.reachable(fleet.owner, p.system_id, here)):
+			continue
+		for m in OperationRules.missions(engine):
+			if heroes[0].level < int(m.get("recommended_level", 1)) \
+					or not OperationRules.target_error(engine, fleet.owner, m, p).is_empty():
+				continue
+			if m["operation"]["kind"] == "heist" and not s.at_war(fleet.owner, p.owner) \
+					and DiplomacyRules.temperament(s, fleet.owner) != "hostile":
+				continue
+			var d := s.grid.distance(fleet.cell, p.cell) + (1000 if remote else 0)
+			if d < best_d:
+				best = p
+				best_d = d
+	return best
+
+
+## A hero operation worth trying from where the fleet is: its commander is seasoned enough, and a
+## heist at peace only for a hostile power (it sours the victim).
+func _operation(engine: GalaxyEngine, fleet: Fleet) -> Dictionary:
+	var heroes := engine.mission_heroes(fleet)
+	for op: Dictionary in OperationRules.options(engine, fleet):
+		var m: Dictionary = engine.data.missions[op["mission"]]
+		if heroes[0].level < int(m.get("recommended_level", 1)):
+			continue
+		var victim: String = engine.state.planets[op["planet"]].owner
+		if m["operation"]["kind"] == "heist" and not engine.state.at_war(fleet.owner, victim) \
+				and DiplomacyRules.temperament(engine.state, fleet.owner) != "hostile":
+			continue
+		return op
+	return {}
 
 
 ## How much stronger than a peaceful rival (and its allies) the AI must be to attack it.

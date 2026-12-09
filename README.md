@@ -122,6 +122,15 @@ One continuous game (**New game** on the title screen, `data/strategic/campaigns
   megaproject, which everyone can see you building and which takes 30 turns, long enough for the others
   to gang up on you. Nobody makes peace with a power that close to ascending.
 
+**Hero operations.** A fleet with a commander can send its commander's squad into a system within 2
+hexes: a squad mission (fight it yourself or auto-resolve) whose success changes the map. **Raid the
+nest / Storm the base**: take a raider den, so no more raiders come from it. **Steal their research**:
+take a technology a rival knows and you don't (at peace they'll suspect you; get caught and it's a
+scandal). **Seize the outpost**: take an enemy outpost (a system with no colony) from the inside,
+guns and all, without a fight in orbit. A failed operation's team comes back hurt, not captured. After
+any operation your agents need 10 turns before the next one. Targets show the option on their card;
+the AI mounts operations too.
+
 **Trade, raids and the market.** At peace, propose a **trade agreement** to a rival empire (Contact
 in the Empire panel): both of you earn credits every turn (more the bigger your partner) until one of
 you ends it or war breaks out; they sign once they like you enough. The **Free Traders** run a

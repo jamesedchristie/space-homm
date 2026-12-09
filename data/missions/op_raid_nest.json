@@ -1,0 +1,121 @@
+{
+  "type": "ground",
+  "squad_size": 4,
+  "marine_unit": "marine",
+  "duration": 2,
+  "max_rounds": 30,
+  "requires_hero": true,
+  "id": "op_raid_nest",
+  "name": "Raid the Nest",
+  "map": "scavenger_nest",
+  "recommended_level": 2,
+  "enemy_name": "Vrask Brood",
+  "description": "Your commander leads a strike team into the Vrask lair while the fleet holds orbit. Kill the broodmother and everything that guards her, and the nest is yours: no more raiders hatch here.",
+  "enemies": [
+    {
+      "unit": "vrask_drone",
+      "name": "Skitterer",
+      "at": [
+        7,
+        5
+      ],
+      "group": "tunnel",
+      "alert": true
+    },
+    {
+      "unit": "vrask_drone",
+      "name": "Skitterer",
+      "at": [
+        8,
+        6
+      ],
+      "group": "tunnel",
+      "alert": true
+    },
+    {
+      "unit": "vrask_warrior",
+      "name": "Vrask Forager",
+      "at": [
+        8,
+        1
+      ],
+      "group": "north"
+    },
+    {
+      "unit": "vrask_drone",
+      "name": "Skitterer",
+      "at": [
+        5,
+        9
+      ],
+      "group": "south"
+    },
+    {
+      "unit": "vrask_warrior",
+      "name": "Vrask Guard",
+      "at": [
+        12,
+        9
+      ],
+      "group": "south"
+    },
+    {
+      "unit": "vrask_broodmother",
+      "name": "Brood-Matron Hesk",
+      "at": [
+        13,
+        5
+      ],
+      "group": "hoard"
+    },
+    {
+      "unit": "vrask_warrior",
+      "name": "Hoard Guard",
+      "at": [
+        14,
+        7
+      ],
+      "group": "hoard"
+    },
+    {
+      "unit": "vrask_drone",
+      "name": "Skitterer",
+      "at": [
+        12,
+        3
+      ],
+      "group": "hoard"
+    },
+    {
+      "unit": "vrask_warrior",
+      "name": "Tunnel Lurker",
+      "at": [
+        10,
+        6
+      ],
+      "group": "tunnel",
+      "alert": true
+    },
+    {
+      "unit": "vrask_warrior",
+      "name": "Vrask Guard",
+      "at": [
+        13,
+        3
+      ],
+      "group": "hoard"
+    }
+  ],
+  "rewards": {
+    "xp": 60,
+    "alloys": 40
+  },
+  "operation": {
+    "kind": "den",
+    "factions": [
+      "scavengers"
+    ],
+    "label": "Raid the nest",
+    "effect": "Take the den: its raiders stop coming, and its hoard is yours."
+  }
+}

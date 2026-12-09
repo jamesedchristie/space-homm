@@ -94,8 +94,9 @@ static func note(engine: GalaxyEngine, e: Dictionary) -> void:
 				_flag(engine, winner, "beat:" + loser)
 		GalaxyEvents.DEN_CLEARED:
 			var p: Planet = s.planets.get(e.get("planet", ""))
-			if p != null and not p.owner.is_empty():
-				_flag(engine, e["faction"], "den:" + p.owner)
+			var was: String = e.get("previous_owner", p.owner if p != null else "")
+			if not was.is_empty():
+				_flag(engine, e["faction"], "den:" + was)
 		GalaxyEvents.MISSION_RESOLVED:
 			var fleet: Fleet = s.fleets.get(e.get("fleet", ""))
 			if fleet != null and e.get("success", false):
