@@ -25,6 +25,7 @@ func _ready() -> void:
 	var backdrop := SpaceBackdrop.new()
 	layer.add_child(backdrop)
 	backdrop.configure({"a": "#1a2e6b", "b": "#611f6b", "density": 0.6}, 9.0)
+	add_child(MenuScene3D.new())
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 18)
