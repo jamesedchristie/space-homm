@@ -15,6 +15,9 @@ extends Node3D
 const SHIP_ALTITUDE := 0.38
 ## Seconds of formation history the trailing craft follow.
 const HISTORY := 0.3
+## Battle ships are drawn this much bigger than their model's craft_size (and their
+## formations spread to match), so they read at the usual board zoom.
+const SHIP_SCALE := 1.4
 
 var unit_id := ""
 var display_name := ""
@@ -86,10 +89,15 @@ func setup(u: BattleUnit, data: DataRegistry, color: Color, style: String = "", 
 	var model_id := model_id_for(data, u.def, style, variant)
 	squadron = Squadron.size_of(u.def) if _is_ship and not _spins else 1
 	_craft_scale = float(visual.get("craft_size", float(visual.get("size", 1.0)) * (1.45 if _is_ship else 1.6)))
+	if _is_ship:
+		_craft_scale *= SHIP_SCALE
 	_model = Node3D.new()
 	_model.name = "Formation"
 	add_child(_model)
 	_slots = Squadron.slots(squadron)
+	if _is_ship:
+		for i in _slots.size():
+			_slots[i] *= Vector3(SHIP_SCALE * 0.9, 1.0, SHIP_SCALE * 0.9)
 	_lags = Squadron.lags(squadron)
 	var box := AABB()
 	for i in squadron:
@@ -127,7 +135,9 @@ func setup(u: BattleUnit, data: DataRegistry, color: Color, style: String = "", 
 			_add_tether(color)
 	var top := (box.position.y + box.size.y) * _craft_scale
 	if _is_ship:
-		label_height = altitude + maxf(top + 0.35, 0.6 if squadron > 1 else 0.75)
+		# Clear the far side of the formation too: seen from the battle camera's tilt it
+		# projects up the screen, under the name plate.
+		label_height = altitude + maxf(top + 0.35, 0.6 if squadron > 1 else 0.75) + _radius * 0.4
 	else:
 		label_height = 1.6
 	_t = randf() * TAU
