@@ -919,10 +919,11 @@ func _game_over() -> void:
 		title = ending.get("title", title)
 		lines.insert(0, ending.get("text", ""))
 		lines.insert(1, "")
-	var options: Array[Dictionary] = [{"id": "new", "label": "New campaign"}, {"id": "menu", "label": "Main menu"}]
+	var options: Array[Dictionary] = [{"id": "new", "label": "New game"}, {"id": "menu", "label": "Main menu"}]
 	var act2 := not autoplay and ActTransition.can_continue(engine, player_faction)
 	if act2:
-		options.push_front({"id": "act2", "label": "Continue to Act 2"})
+		# Not an ending: the same game goes on through the jump gate.
+		options = [{"id": "act2", "label": "Through the gate"}]
 	hud.ask(title, "\n".join(lines), options)
 	var token := _token
 	var choice: String = await hud.dialog_choice

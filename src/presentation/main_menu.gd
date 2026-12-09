@@ -1,6 +1,6 @@
 class_name MainMenu
 extends Control
-## Title screen: continue the latest save, start a new campaign (with
+## Title screen: continue the latest save, start a new game (with
 ## options), load a save, quit. Emits signals; Game does the work.
 
 ## options: {"campaign": id, "permadeath": bool, "seed": int (0 = random)}
@@ -9,6 +9,10 @@ signal load_requested(slot: String)
 signal quit_requested
 ## A standalone showcase battle (graphics comparison): scenario id.
 signal showcase_requested(scenario_id: String)
+
+## Every new game starts in the home system (Act 1), and goes on into the Reach (Act 2) once
+## Hyperdrive wakes the jump gate. Other campaign files are test fixtures, not offered here.
+const NEW_GAME := "solar_age"
 
 var data: DataRegistry
 var _pages: Control
@@ -67,7 +71,7 @@ func show_main() -> void:
 		b.tooltip_text = _describe(latest)
 		box.add_child(b)
 		box.add_child(_note(_describe(latest)))
-	box.add_child(_big_button("New campaign", show_new_campaign))
+	box.add_child(_big_button("New game", show_new_campaign))
 	var load_button := _big_button("Load game", show_load)
 	load_button.disabled = saves.is_empty()
 	box.add_child(load_button)
@@ -79,14 +83,9 @@ func show_main() -> void:
 
 func show_new_campaign() -> void:
 	var box := _page()
-	box.add_child(UiKit.header("New campaign", 18, Palette.ACTIVE))
-	var picker := OptionButton.new()
-	var ids: Array = data.campaigns.keys()
-	for id: String in ids:
-		picker.add_item(data.campaigns[id].get("name", id))
-	box.add_child(picker)
-	var description := _note("")
-	box.add_child(description)
+	box.add_child(UiKit.header("New game", 18, Palette.ACTIVE))
+	var def: Dictionary = data.campaigns.get(NEW_GAME, {})
+	box.add_child(_note(def.get("description", "")))
 	var species_row := HBoxContainer.new()
 	species_row.add_theme_constant_override("separation", 10)
 	species_row.add_child(UiKit.label("Play as", 14, Palette.TEXT))
@@ -112,17 +111,12 @@ func show_new_campaign() -> void:
 	seed_edit.custom_minimum_size = Vector2(140, 0)
 	seed_row.add_child(seed_edit)
 	box.add_child(seed_row)
-	var on_pick := func(index: int) -> void:
-		var def: Dictionary = data.campaigns[ids[index]]
-		description.text = def.get("description", "")
-		permadeath.button_pressed = def.get("permadeath", false)
-	picker.item_selected.connect(on_pick)
-	on_pick.call(0)
+	permadeath.button_pressed = def.get("permadeath", false)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	row.add_child(UiKit.button("Start", func() -> void:
-		new_campaign_requested.emit({"campaign": ids[picker.selected], "permadeath": permadeath.button_pressed,
+		new_campaign_requested.emit({"campaign": NEW_GAME, "permadeath": permadeath.button_pressed,
 				"species": species_ids[species_picker.selected],
 				"seed": int(seed_edit.text) if seed_edit.text.strip_edges().is_valid_int() else 0})))
 	row.add_child(UiKit.button("Back", show_main))

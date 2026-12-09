@@ -46,8 +46,8 @@ and Mass Effect-style hero missions, all built on **one shared tactical engine**
 1. Install **Godot 4.5** (standard build, not .NET): <https://godotengine.org/download>.
    On a Mac, drag it into Applications. It runs natively on Apple Silicon.
 2. Open Godot, click **Import**, and select this folder's `project.godot`.
-3. Press **F5** (or the ▶ button). On the title screen, pick **New campaign** (choose the
-   campaign, your species, permadeath and an optional seed), or **Continue** the latest save.
+3. Press **F5** (or the ▶ button). On the title screen, pick **New game** (choose your species,
+   permadeath and an optional seed), or **Continue** the latest save.
 
 **Settings** (title screen, or the in-game menu): fullscreen (also `F11` / `Alt+Enter`),
 volume, and whether the galaxy map and battles open in 3D or 2D. They're remembered between runs.
@@ -87,9 +87,12 @@ The 3D map opens on the area you've explored; zoom out with the wheel to see the
 Battle and mission offers show the **auto-resolve odds** (from a dozen simulated runs) so you
 can decide whether to fight it yourself.
 
-Three campaigns:
-- **Solar Age (Act 1 prototype)**: your home system, one body at a time (below).
-- **The Reach (Act 2 prototype)**, and what Solar Age continues into: a sector of star systems, each a full
+One game, in two acts (**New game** on the title screen):
+- **Act 1: the Solar Age**: you start with a home world in an uncharted system, a small fleet and a
+  commander. Survey and settle the system one body at a time, build up, research, and hold off the
+  separatists and alien raiders (below). Researching **Hyperdrive** wakes the system's ancient jump gate,
+  and the game goes straight on, through the gate, into Act 2.
+- **Act 2: the Reach**: a sector of star systems, each a full
   system map like Solar Age's. There are no lanes: ships travel between systems through the **jump gates**.
   Fly a fleet to its system's gate (**Fly to the gate** on its card), then **Jump to...** (**J**) any system you
   know of: it is in transit for a few turns (more the farther it goes) and comes out beside the target's gate.
@@ -100,6 +103,10 @@ Three campaigns:
   joins your war and sends its strongest fleet to your home system for 15 turns, and you can watch it come.
   Battles only ever happen inside systems. Continuing from Solar Age, your home system is the Act 1 system as
   you left it.
+Two older campaign files, **Random Sector** (one big hyperlane galaxy map) and **The Drift** (a short
+raider-hunt scenario), are no longer offered in the game: they stay in `data/strategic/campaigns/` because
+tests and the AI balance sims use them, and their notes below still describe how those maps work.
+
 - **Random Sector** (the main game): a new generated sector every game. You and two AI empires
   (the Vel'tari Concord and the Kesh Dominion) compete for the stars; raiders prey on everyone;
   the Free Traders deal with whoever treats them well. Enter a seed to replay a sector. Every major

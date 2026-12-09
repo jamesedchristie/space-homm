@@ -1,7 +1,7 @@
 {
   "id": "solar_age",
-  "name": "Solar Age",
-  "description": "Act 1 prototype: your home system at the dawn of your space age. Survey and settle the worlds around your sun, hold off separatists and alien scavengers, and research Hyperdrive.",
+  "name": "Act 1: The Solar Age",
+  "description": "Your people's space age begins in an uncharted home system, with a small fleet and a commander. Survey and settle the worlds around your sun, build up your economy, research, and hold off separatists and alien raiders. Research Hyperdrive to wake the ancient jump gate: then your fleets can jump to the systems beyond, where you settle new worlds, meet other powers, trade, and fight.",
   "scale": "system",
   "max_turns": 150,
   "events": true,

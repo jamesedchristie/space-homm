@@ -1,6 +1,6 @@
 {
   "id": "the_reach",
-  "name": "The Reach (Act 2 prototype)",
+  "name": "Act 2: The Reach",
   "description": "Act 2 prototype: several star systems, each a full system map, linked by jump gates. Jump to any system you know of; fleets in transit are hidden unless you can track them.",
   "scale": "system",
   "max_turns": 200,
