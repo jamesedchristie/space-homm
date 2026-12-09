@@ -53,7 +53,7 @@ func _ready() -> void:
 	camera.current = true
 	add_child(camera)
 
-	_world(Vector3(11.0, -6.8, -19.0), 5.6, "terran", 0.22, 3.0)
+	_world(Vector3(11.0, -6.8, -19.0), 5.6, "terran", 0.7, 3.0)
 	_world(Vector3(-12.5, 1.0, -26.0), 1.0, "barren", 0.0, 11.0)
 	var data := DataRegistry.get_default()
 	for f: Array in FLIGHTS:
@@ -88,6 +88,7 @@ func _world(center: Vector3, radius: float, kind: String, lights: float, seed_va
 	mat.set_shader_parameter("accent_color", Color(surface.get("accent", "#4f9a5a")))
 	mat.set_shader_parameter("atmosphere_color", Color(surface.get("atmosphere", "#7fc4ff")))
 	mat.set_shader_parameter("ice_caps", float(surface.get("ice_caps", 0.0)))
+	mat.set_shader_parameter("clouds", float(surface.get("clouds", 0.0)))
 	mat.set_shader_parameter("seed", seed_value)
 	mat.set_shader_parameter("city_lights", lights)
 	mat.set_shader_parameter("light_dir", TO_SUN.normalized())

@@ -287,6 +287,7 @@ func _add_body(b: Dictionary, data: DataRegistry, seed_value: int, radius: float
 	mat.set_shader_parameter("atmosphere_color", Color(surface.get("atmosphere", "#88aaff")))
 	mat.set_shader_parameter("bands", float(surface.get("bands", 0.0)))
 	mat.set_shader_parameter("ice_caps", float(surface.get("ice_caps", 0.0)))
+	mat.set_shader_parameter("clouds", float(surface.get("clouds", 0.0)))
 	mat.set_shader_parameter("seed", float(absi(seed_value) % 1000) / 37.0)
 	body.material_override = mat
 	_system.add_child(body)

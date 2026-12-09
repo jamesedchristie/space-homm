@@ -8,7 +8,7 @@
     "pop_cap": 8,
     "bonus": {"credits": 2},
     "deposits": {"chance": [0.15], "table": {"rare_elements": 1, "volatiles": 1}},
-    "surface": {"base": "#2c66a0", "accent": "#4f9a5a", "atmosphere": "#7fc4ff"}
+    "surface": {"base": "#2c66a0", "accent": "#4f9a5a", "atmosphere": "#7fc4ff", "clouds": 0.5}
   },
   "ocean": {
     "name": "Ocean World",
@@ -19,7 +19,7 @@
     "pop_cap": 8,
     "bonus": {"credits": 1, "research": 1},
     "deposits": {"chance": [0.5], "table": {"volatiles": 1}},
-    "surface": {"base": "#1c4c86", "accent": "#3f8fae", "atmosphere": "#8fd0ff"}
+    "surface": {"base": "#1c4c86", "accent": "#3f8fae", "atmosphere": "#8fd0ff", "clouds": 0.6}
   },
   "desert": {
     "name": "Desert World",

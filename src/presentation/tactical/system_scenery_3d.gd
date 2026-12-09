@@ -76,6 +76,7 @@ static func _planet(parent: Node3D, body: Dictionary, def: Dictionary, center: V
 	mat.set_shader_parameter("atmosphere_color", Color(surface.get("atmosphere", "#88aaff")))
 	mat.set_shader_parameter("bands", float(surface.get("bands", 0.0)))
 	mat.set_shader_parameter("ice_caps", float(surface.get("ice_caps", 0.0)))
+	mat.set_shader_parameter("clouds", float(surface.get("clouds", 0.0)))
 	mat.set_shader_parameter("seed", float(absi(hash(str(body["id"])) + rng_seed) % 1000) / 37.0)
 	mat.set_shader_parameter("city_lights", 1.0 if body.get("colony", false) else 0.0)
 	mat.set_shader_parameter("light_dir", to_star)
