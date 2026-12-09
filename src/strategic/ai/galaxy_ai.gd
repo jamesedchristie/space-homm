@@ -141,12 +141,15 @@ func decide(engine: GalaxyEngine) -> GalaxyCommand:
 		_needs.clear()
 	if not engine.state.pending_event.is_empty() and engine.state.pending_event["faction"] == faction_id:
 		return ResolveEventCommand.new(faction_id, choose_event_choice(engine))
+	var offer := TraderRules.pending_offer(engine, faction_id)
+	if not offer.is_empty():
+		return DiplomacyCommand.new(faction_id, offer["trader"], "accept_route")  # (when autoplaying a player)
 	var empire_cmd := _empire_command(engine, faction_id)
 	if empire_cmd != null:
 		return empire_cmd
 	for fleet in engine.state.fleets_of(faction_id):
-		if _done.has(fleet.id) or fleet.moves_left <= 0:
-			continue
+		if _done.has(fleet.id) or fleet.moves_left <= 0 or engine.state.trade_visits.has(fleet.id):
+			continue  # (a visiting freighter flies itself: TraderRules)
 		var detach := _detach_workers(engine, fleet)
 		if detach != null:
 			return detach

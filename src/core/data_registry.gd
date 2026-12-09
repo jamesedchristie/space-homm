@@ -324,8 +324,8 @@ func _validate_empire() -> void:
 		var req: String = strat.get("requires_tech", "")
 		if not req.is_empty() and not techs.has(req):
 			_err("unit '%s': unknown tech '%s'" % [id, req])
-		if strat.get("civilian", false) and strat.get("role", "") not in ["colony", "constructor", "transport"]:
-			_err("unit '%s': a civilian ship needs a role (colony, constructor or transport)" % id)
+		if strat.get("civilian", false) and strat.get("role", "") not in ["colony", "constructor", "transport", "trade"]:
+			_err("unit '%s': a civilian ship needs a role (colony, constructor, transport or trade)" % id)
 	var garrison_unit: String = economy.get("garrison", {}).get("unit", "")
 	if not garrison_unit.is_empty() and not units.has(garrison_unit):
 		_err("economy: unknown garrison unit '%s'" % garrison_unit)

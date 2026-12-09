@@ -1,0 +1,36 @@
+{
+  "id": "freighter",
+  "name": "Freighter",
+  "description": "A merchant freighter of a trading power. It comes through the jump gate to trade at your worlds, and raiders love it. Unarmed: keep the space lanes safe.",
+  "tags": [
+    "ship",
+    "medium",
+    "civilian"
+  ],
+  "class": "civilian",
+  "stats": {
+    "max_hull": 60,
+    "max_shields": 20,
+    "armor": 1,
+    "initiative": 2,
+    "max_ap": 3
+  },
+  "abilities": [
+    "brace_shields"
+  ],
+  "strategic": {
+    "civilian": true,
+    "role": "trade",
+    "speed": 3,
+    "sensor": 1,
+    "upkeep": 0
+  },
+  "visual": {
+    "placeholder": "frigate",
+    "sprite": "res://assets/kenney_space_shooter/ships/playerShip3_{team}.png",
+    "size": 1.0,
+    "model": "colony_ship",
+    "attack_style": "broadside",
+    "craft_size": 0.75
+  }
+}

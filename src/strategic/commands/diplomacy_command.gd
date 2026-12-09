@@ -4,6 +4,7 @@ extends GalaxyCommand
 ##         "declare_war", or "gift" (credits, improves the target's opinion).
 ## An AI faction offers a player-run one peace with "offer_peace"; the player answers
 ## with "accept_peace" or "refuse_peace" (target = the offerer).
+## A trader's route offer (TraderRules) is answered with "accept_route" or "refuse_route" (target = the trader).
 
 var target: String
 var action: String

@@ -70,6 +70,10 @@ var aid: Dictionary = {}
 var trade_pacts: Dictionary = {}
 ## planet id -> turn it was last raided (one raid per system per turn).
 var raided: Dictionary = {}
+## Visiting freighters, trade routes and route offers (TraderRules).
+var trade_visits: Dictionary = {}
+var trade_routes: Dictionary = {}
+var trade_offers: Dictionary = {}
 ## faction id -> [{"id", "name", "turns": int left, "effects": [tech-style effects]}]: temporary
 ## modifiers (from galactic events) that count like tech effects while they last.
 var modifiers: Dictionary = {}

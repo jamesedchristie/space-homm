@@ -933,6 +933,23 @@ func _game_over() -> void:
 		start_campaign()
 
 
+## Asks the player about a trader's route offer and answers it.
+func _answer_route_offer() -> void:
+	var offer := TraderRules.pending_offer(engine, player_faction)
+	if offer.is_empty():
+		return
+	var trader: String = offer["trader"]
+	hud.ask("Trade route", "%s offer a permanent trade route at %s: +%d credits a turn.\n\nTheir freighters will come and go through the gate. If raiders destroy one bound for us, the route is suspended for %d turns." % [
+			engine.state.faction(trader)["name"], engine.state.planets[offer["planet"]].name, int(offer["income"]),
+			int(TraderRules.spec(engine).get("suspend_turns", 12))],
+			[{"id": "yes", "label": "Accept"}, {"id": "no", "label": "Decline"}])
+	var token := _token
+	var choice: String = await hud.dialog_choice
+	if token != _token:
+		return
+	_submit(DiplomacyCommand.new(player_faction, trader, "accept_route" if choice == "yes" else "refuse_route"))
+
+
 # --- View sync ----------------------------------------------------------------
 
 ## Updates fog, fleet markers and planet owners from engine state.
@@ -1052,6 +1069,12 @@ func _refresh_attention(human: bool) -> void:
 			items.append({"text": "%s %s (%d ships) reach %s on turn %d" % ["⚠" if hostile else "→", engine.state.faction(tf.owner)["name"],
 					tf.ship_total(), sys_name, int(tf.transit["arrive"])], "color": Palette.BAD if hostile else Palette.GOOD,
 					"action": func() -> void: _open_sector_map("")})
+		var offer := TraderRules.pending_offer(engine, f)
+		if not offer.is_empty():
+			items.append({"text": "$ %s offer a trade route" % engine.state.faction(offer["trader"])["name"], "color": Palette.GOOD,
+					"tooltip": "A permanent route at %s: +%d credits a turn. Lose one of their freighters to raiders and it is suspended for a while." % [
+						engine.state.planets[offer["planet"]].name, int(offer["income"])],
+					"action": func() -> void: _answer_route_offer()})
 		# A waking gate with nothing we can identify behind it: someone is coming, friend or foe.
 		var waking := engine.gate_activity(f)
 		for sys_id: String in waking:
@@ -1391,7 +1414,7 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 			row["tag"] = {"strike": "strike", "escort": "escort", "capital": "capital", "station": "station"}.get(cls, def.get("name", ""))
 			row["tag_color"] = {"strike": Color("ff9a5a"), "escort": Color("6ad0ff"), "capital": Color("d8a8ff")}.get(cls, Palette.TEXT_DIM)
 		var role := Fleet.role_of(data, ship["unit"])
-		if role in ["colony", "constructor", "transport"]:
+		if role in ["colony", "constructor", "transport", "trade"]:
 			row["tag"] = def.get("name", role)
 			row["tag_color"] = Palette.GOOD
 		card["rows"].append(row)
@@ -2089,6 +2112,30 @@ func _describe(e: Dictionary) -> String:
 					TradeRules.pact_income(engine, player_faction, partner)], Palette.GOOD)
 		GalaxyEvents.TRADE_REFUSED:
 			return UiKit.color_tag(str(e["reason"]), Palette.TEXT_DIM) if e["faction"] == player_faction else ""
+		GalaxyEvents.TRADER_VISITED:
+			if e["host"] != player_faction:
+				return ""
+			var bought := "" if str(e.get("goods", "")).is_empty() else " and %d %s" % [int(e["amount"]),
+					"research" if e["goods"] == "research" else DepositRules.resource_name(data, e["goods"]).to_lower()]
+			return UiKit.color_tag("A %s freighter trades at %s: +%d credits%s" % [s.faction(e["trader"])["name"],
+					s.planets[e["planet"]].name, int(e["credits"]), bought], Palette.GOOD)
+		GalaxyEvents.TRADER_LOST:
+			if e["host"] != player_faction:
+				return ""
+			return UiKit.color_tag("[b]A %s freighter bound for %s was lost%s[/b]" % [s.faction(e["trader"])["name"],
+					s.planets[e["planet"]].name if s.planets.has(e["planet"]) else "us",
+					(": our trade route is suspended until turn %d" % int(e["until"])) if e.get("route_suspended", false)
+					else ". Keep the raiders off the space lanes"], Palette.BAD)
+		GalaxyEvents.TRADE_ROUTE_OPENED:
+			if e["host"] != player_faction:
+				return ""
+			return UiKit.color_tag("[b]Trade route with %s at %s: +%d credits a turn[/b]" % [s.faction(e["trader"])["name"],
+					s.planets[e["planet"]].name, int(e["income"])], Palette.GOOD)
+		GalaxyEvents.TRADE_ROUTE_OFFERED:
+			if e["host"] != player_faction:
+				return ""
+			return UiKit.color_tag("%s offer a permanent trade route at %s (+%d credits a turn): see the list on the left" % [
+					s.faction(e["trader"])["name"], s.planets[e["planet"]].name, int(e["income"])], Palette.ACTIVE)
 		GalaxyEvents.TRADE_ENDED:
 			if player_faction not in e["factions"]:
 				return ""

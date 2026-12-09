@@ -121,6 +121,15 @@ of waiting for a Troop Transport it can **Raid** (a button on its card) once a t
 strategic resources go into your stores and a development is knocked offline for two turns. The AI
 trades, sells its surpluses and raids too.
 
+**Visiting traders.** The Free Traders send **freighters** through the jump gates to the powers they
+are at peace with. A freighter flies to your best trading world, docks for a turn and pays: credits, more
+for worlds that draw traders (a **Trade Hub** most, a **Commerce Exchange**, colonies and shipyards too),
+plus the goods your buildings draw (mining bases bring ore traders who pay in alloys, research stations
+science traders who pay in research, refineries and ice mines volatiles, containment exotic matter).
+Sometimes they offer a **permanent trade route** (the list on the left): credits every turn, and their
+freighters keep coming. Raiders love freighters: lose one bound for you and your route is suspended for
+12 turns, so keep your space lanes clear. (Coming next: your own trade convoys to other systems.)
+
 **Civilian ships are units on the map.** Constructors and Colony Ships move like any fleet: clicking
 a world just flies them there. Nothing happens until you say so: the selected ship's card (right) has a
 button per job it can do where it stands (**Build Mining Base**, **Build Outpost**, **Found colony**;

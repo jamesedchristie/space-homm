@@ -1611,6 +1611,7 @@ func _begin_faction_turn() -> void:
 						"planet": planet.id if at_home else ""})
 	_update_explored()
 	emit({"type": GalaxyEvents.TURN_STARTED, "turn": state.turn_number, "faction": faction_id})
+	TraderRules.run(self, faction_id)  # a trading power's freighters come and go
 	# Civilian ships on standing orders travel on and set to work.
 	for fleet in state.fleets_of(faction_id):
 		if not fleet.order.is_empty() and state.fleets.has(fleet.id):
@@ -2494,6 +2495,9 @@ func _validate_diplomacy(cmd: DiplomacyCommand) -> String:
 		"cancel_trade":
 			if not TradeRules.has_pact(state, cmd.faction_id, cmd.target):
 				return "You have no trade agreement with them"
+		"accept_route", "refuse_route":
+			if TraderRules.pending_offer(self, cmd.faction_id).get("trader", "") != cmd.target:
+				return "No trade route offer from %s" % target["name"]
 		"request_aid":
 			if not is_sector():
 				return "Aid needs the jump gates (sector campaigns)"
@@ -2510,6 +2514,10 @@ func _validate_diplomacy(cmd: DiplomacyCommand) -> String:
 
 func _do_diplomacy(cmd: DiplomacyCommand) -> void:
 	match cmd.action:
+		"accept_route":
+			TraderRules.accept_offer(self, cmd.faction_id)
+		"refuse_route":
+			TraderRules.refuse_offer(self, cmd.faction_id)
 		"propose_peace":
 			var refusal := DiplomacyRules.peace_refusal(self, cmd.target, cmd.faction_id)
 			if refusal.is_empty():

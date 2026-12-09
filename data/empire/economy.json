@@ -42,5 +42,6 @@
   "market": {"_doc": "Credits per unit the Free Traders pay; buying costs twice that (TradeRules).", "volatiles": 4, "rare_elements": 5, "exotic_matter": 12},
   "raid": {"_doc": "A major power's raid on a system it blockades (RaidCommand): like a barbarian plunder spec.", "credits": 50, "strategic_share": 0.25, "strategic_max": 20, "offline_turns": 2},
   "megaproject_score": 150,
-  "pop_score": 8
+  "pop_score": 8,
+  "trader_visits": {"_doc": "Visiting traders (TraderRules): freighters of a trading power come through the gates to trade at the major powers' best worlds.", "chance": 0.08, "chance_per_attraction": 0.04, "chance_max": 0.5, "route_chance": 0.35, "attraction": {"colony": 1, "shipyard": 1, "trade_hub": 3, "commerce_exchange": 2, "orbital_habitat": 1}, "goods": {"mining_base": "alloys", "ore_processor": "alloys", "research_station": "research", "orbital_lab": "research", "academy": "research", "gas_refinery": "volatiles", "ice_mine": "volatiles", "exotic_containment": "exotic_matter"}, "goods_amount": {"alloys": 12, "research": 15, "volatiles": 5, "exotic_matter": 2}, "pay_credits": 12, "pay_per_attraction": 3, "dock_turns": 1, "offer_chance": 0.4, "offer_turns": 5, "route_income": 4, "route_per_attraction": 1, "suspend_turns": 12, "expire_turns": 20}
 }
