@@ -417,7 +417,7 @@ func _resolve_mission(token: int) -> void:
 		var briefing := _mission_briefing(fleet, mission)
 		hud.ask(mission.get("name", "Mission"), briefing,
 				[{"id": "launch", "label": "Launch mission"}, {"id": "auto", "label": "Auto-resolve"},
-				 {"id": "leave", "label": "Not now"}])
+				 {"id": "leave", "label": "Not now"}], Vector2(760, 470), _mission_strip(fleet, mission))
 		_show_odds(engine.pending_mission_scenario(), engine.state.faction(player_faction)["team"], briefing)
 		choice = await hud.dialog_choice
 		if token != _token:
@@ -437,7 +437,16 @@ func _resolve_mission(token: int) -> void:
 	await _play(events, token)
 	_refresh()
 	if ask_player and choice != "leave" and token == _token and not engine.state.is_over:
-		hud.ask("Mission report", _mission_report(events), [{"id": "ok", "label": "Continue"}])
+		var resolved: Dictionary = {}
+		for e in events:
+			if e["type"] == GalaxyEvents.MISSION_RESOLVED:
+				resolved = e
+				break
+		var title := "Mission report"
+		if not resolved.is_empty():
+			title = "Mission complete" if resolved["success"] else "Mission failed"
+		hud.ask(title, _mission_report(events), [{"id": "ok", "label": "Continue"}], Vector2(680, 380),
+				_mission_report_strip(resolved, fleet) if not resolved.is_empty() else null)
 		await hud.dialog_choice
 
 
@@ -1796,34 +1805,157 @@ func _planet_card(planet: Planet) -> Dictionary:
 
 
 func _mission_briefing(fleet: Fleet, mission: Dictionary) -> String:
-	var heroes := engine.mission_heroes(fleet)
-	var team := PackedStringArray()
-	for h in heroes:
-		team.append("%s (%s %d)" % [h.name, data.hero_classes[h.class_id].get("name", ""), h.level])
-	var marines := int(mission.get("squad_size", 4)) - heroes.size()
-	if marines > 0:
-		team.append("%d marine%s" % [marines, "s" if marines > 1 else ""])
-	var risk := "Heroes who fall will be [b]killed[/b] (permadeath)." if engine.state.permadeath \
-			else "Heroes who fall are injured on success, or captured if the mission fails (a rescue mission follows)."
+	var lines := PackedStringArray([mission.get("description", "")])
 	var target := engine.pending_mission_target()
-	if target != null and not engine.state.permadeath:
-		risk = "Heroes who fall are injured: the fleet pulls the team out either way."
-	var lines := PackedStringArray([mission.get("description", ""), "",
-			"[b]Away team:[/b] " + ", ".join(team),
-			UiKit.color_tag("Recommended hero level: %d" % int(mission.get("recommended_level", 1)),
-				Palette.BAD if not heroes.is_empty() and heroes[0].level < int(mission.get("recommended_level", 1)) else Palette.TEXT_DIM),
-			UiKit.color_tag("%s will be away for %d turns: %s loses its doctrine bonus meanwhile." % [
-				heroes[0].name if not heroes.is_empty() else "The team", int(mission.get("duration", 2)), fleet.name], Palette.TEXT_DIM),
-			UiKit.color_tag(risk, Palette.TEXT_DIM)])
 	if target != null:
-		lines.insert(1, UiKit.color_tag("[b]Target: %s[/b] (%s). On success: %s" % [target.name,
+		lines.append(UiKit.color_tag("[b]Target: %s[/b] (%s). On success: %s" % [target.name,
 				engine.state.faction(target.owner).get("name", "?"), mission["operation"]["effect"]], Palette.GOOD))
 	var prize := engine.pending_boarding_ship()
 	if not prize.is_empty():
 		var holder: Fleet = engine.state.fleets[engine.state.pending_mission["ship_fleet"]]
-		lines.insert(1, UiKit.color_tag("[b]Prize: %s[/b] (%s, %s). Take the bridge and she joins %s." % [prize["name"],
+		lines.append(UiKit.color_tag("[b]Prize: %s[/b] (%s, %s). Take the bridge and she joins %s." % [prize["name"],
 				data.units[prize["unit"]].get("name", prize["unit"]), engine.state.faction(holder.owner).get("name", "?"), fleet.name], Palette.GOOD))
-	return "\n".join(lines)
+	return "\n\n".join(lines)
+
+
+## The mission dialog's picture: the away team against the hostiles, then the stakes as chips.
+func _mission_strip(fleet: Fleet, mission: Dictionary) -> Control:
+	var faction := engine.state.faction(fleet.owner)
+	var style: String = faction.get("species", "")
+	var color := Palette.team_color(faction["team"])
+	var heroes := engine.mission_heroes(fleet)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+
+	# Away team: each hero with class and level, then the marines as one group.
+	var team_cells: Array[Control] = []
+	for h in heroes:
+		var def := HeroBuilder.unit_def(h, data)
+		var cls: String = data.hero_classes[h.class_id].get("name", "")
+		team_cells.append(_figure(Thumbnails.model(data, Unit3D.model_id_for(data, def, style), style, color, Vector2i(110, 110)),
+				h.name, "%s %d" % [cls, h.level], Palette.ACTIVE, "%s, level %d %s" % [h.name, h.level, cls]))
+	var marines := int(mission.get("squad_size", 4)) - heroes.size()
+	if marines > 0:
+		var marine: String = mission.get("marine_unit", "marine")
+		team_cells.append(_figure(Thumbnails.unit(data, marine, style, color, Vector2i(110, 110)),
+				data.units[marine].get("name", "Marine"), "%d×" % marines, Palette.TEXT_DIM, ""))
+	row.add_child(_figure_panel("%s away team" % fleet.name, color, team_cells))
+	var vs := UiKit.header("VS", 22, Palette.ACTIVE)
+	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(vs)
+
+	# Hostiles, grouped by kind.
+	var counts := {}
+	var order: Array[String] = []
+	for e: Dictionary in mission.get("enemies", []):
+		var unit_id: String = e.get("unit", "")
+		if not data.units.has(unit_id):
+			continue
+		if not counts.has(unit_id):
+			order.append(unit_id)
+		counts[unit_id] = int(counts.get(unit_id, 0)) + 1
+	var foe_cells: Array[Control] = []
+	for unit_id in order:
+		var def: Dictionary = data.units[unit_id]
+		foe_cells.append(_figure(Thumbnails.unit(data, unit_id, "", Palette.BAD, Vector2i(110, 110)), def.get("name", unit_id),
+				"%d×" % counts[unit_id], Palette.TEXT_DIM, def.get("description", "")))
+	if foe_cells.is_empty():
+		foe_cells.append(UiKit.label("Unknown", 13, Palette.TEXT_DIM))
+	row.add_child(_figure_panel(mission.get("enemy_name", "Hostiles"), Palette.BAD, foe_cells))
+
+	# The stakes: recommended level, time away, what happens to the fallen.
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 6)
+	chips.add_theme_constant_override("v_separation", 4)
+	var rec := int(mission.get("recommended_level", 1))
+	var under := not heroes.is_empty() and heroes[0].level < rec
+	chips.add_child(UiKit.icon_chip("growth", "Level %d recommended" % rec, Palette.BAD if under else Palette.TEXT_DIM,
+			"Your hero is below the recommended level." if under else "Recommended hero level", 12))
+	chips.add_child(UiKit.icon_chip("turns", "%d turns away" % int(mission.get("duration", 2)), Palette.TEXT_DIM,
+			"%s will be away for %d turns: %s loses its doctrine bonus meanwhile." % [
+				heroes[0].name if not heroes.is_empty() else "The team", int(mission.get("duration", 2)), fleet.name], 12))
+	var risk := "Heroes who fall will be killed (permadeath)." if engine.state.permadeath \
+			else "Heroes who fall are injured on success, or captured if the mission fails (a rescue mission follows)."
+	if engine.pending_mission_target() != null and not engine.state.permadeath:
+		risk = "Heroes who fall are injured: the fleet pulls the team out either way."
+	chips.add_child(UiKit.icon_chip("shield", "Permadeath" if engine.state.permadeath else "Fallen heroes survive",
+			Palette.BAD if engine.state.permadeath else Palette.TEXT_DIM, risk, 12))
+	box.add_child(chips)
+	return box
+
+
+## A figure in a mission strip: a picture over a name and a small caption.
+func _figure(tex: Texture2D, title: String, caption: String, caption_color: Color, tooltip: String) -> Control:
+	var cell := VBoxContainer.new()
+	cell.add_theme_constant_override("separation", 0)
+	cell.tooltip_text = tooltip
+	cell.mouse_filter = Control.MOUSE_FILTER_PASS
+	cell.add_child(UiKit.thumb(tex, Vector2(72, 72)))
+	var name_label := UiKit.label(title, 11, Palette.TEXT)
+	name_label.custom_minimum_size = Vector2(100, 0)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	cell.add_child(name_label)
+	var cap := UiKit.label(caption, 11, caption_color)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cell.add_child(cap)
+	return cell
+
+
+func _figure_panel(title: String, color: Color, cells: Array[Control]) -> Control:
+	var card := UiKit.panel(Color(color.darkened(0.8), 0.9), Color(color, 0.6))
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	card.add_child(box)
+	box.add_child(UiKit.label(title, 15, color))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	for c in cells:
+		flow.add_child(c)
+	box.add_child(flow)
+	return card
+
+
+## The mission report's picture: each hero with what became of them, then the rewards as chips.
+func _mission_report_strip(e: Dictionary, fleet: Fleet) -> Control:
+	var faction := engine.state.faction(player_faction)
+	var style: String = faction.get("species", "")
+	var color := Palette.team_color(faction["team"])
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	var cells: Array[Control] = []
+	for hero_id: String in e["heroes"]:
+		var h: Hero = engine.state.heroes[hero_id]
+		var fate := String(e["heroes"][hero_id])
+		var fig := _figure(Thumbnails.model(data, Unit3D.model_id_for(data, HeroBuilder.unit_def(h, data), style), style, color, Vector2i(110, 110)),
+				h.name, fate.capitalize(), Palette.GOOD if fate == "returned" else Palette.BAD, "%s: %s" % [h.name, fate])
+		cells.append(fig)
+	if not cells.is_empty():
+		var team_name := "%s away team" % fleet.name if fleet != null else "Away team"
+		box.add_child(_figure_panel(team_name, Palette.GOOD if e["success"] else Palette.BAD, cells))
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 6)
+	chips.add_theme_constant_override("v_separation", 4)
+	if int(e.get("xp", 0)) > 0:
+		chips.add_child(UiKit.icon_chip("growth", "+%d XP" % e["xp"], Palette.ACTIVE, "Experience for the heroes", 13))
+	if int(e.get("loyalty", 0)) != 0:
+		chips.add_child(UiKit.icon_chip("shield", "Loyalty %+d" % e["loyalty"], Palette.GOOD if e["loyalty"] > 0 else Palette.BAD, "", 13))
+	for k in ["credits", "alloys"]:
+		if int(e.get(k, 0)) != 0:
+			chips.add_child(UiKit.resource_chip(data, k, "%+d" % int(e[k]), "", 13))
+	for k: String in e.get("strategic", {}):
+		chips.add_child(UiKit.resource_chip(data, k, "%+d" % int(e["strategic"][k]), DepositRules.resource_name(data, k), 13))
+	if int(e.get("research", 0)) != 0:
+		chips.add_child(UiKit.resource_chip(data, "research", "%+d" % int(e["research"]), "Research progress", 13))
+	if chips.get_child_count() > 0:
+		box.add_child(chips)
+	return box
 
 
 func _mission_report(events: Array[Dictionary]) -> String:
@@ -1831,14 +1963,6 @@ func _mission_report(events: Array[Dictionary]) -> String:
 	for e in events:
 		match e["type"]:
 			GalaxyEvents.MISSION_RESOLVED:
-				lines.append(UiKit.color_tag("Mission complete", Palette.GOOD) if e["success"] else UiKit.color_tag("Mission failed", Palette.BAD))
-				lines.append("")
-				for hero_id: String in e["heroes"]:
-					lines.append("%s: %s" % [engine.state.heroes[hero_id].name, e["heroes"][hero_id]])
-				if e["xp"] > 0:
-					lines.append("+%d XP" % e["xp"])
-				if e["loyalty"] != 0:
-					lines.append("Loyalty %+d" % e["loyalty"])
 				if not e.get("loot_text", "").is_empty():
 					lines.append(UiKit.color_tag(e["loot_text"], Palette.TEXT_DIM))
 				var op: Dictionary = e.get("operation", {})
@@ -1848,14 +1972,6 @@ func _mission_report(events: Array[Dictionary]) -> String:
 					lines.append(UiKit.color_tag("[b]Captured: %s[/b] (%s) joins your fleet" % [op["ship"], data.units[op["unit"]].get("name", op["unit"])], Palette.GOOD))
 				if op.has("tech"):
 					lines.append(UiKit.color_tag("[b]Stolen: %s[/b] (you know it now)" % data.techs[op["tech"]]["name"], Palette.GOOD))
-				for k in ["credits", "alloys"]:
-					if e.get(k, 0) != 0:
-						lines.append(UiKit.color_tag("+%d %s" % [e[k], k], Color(data.resources[k]["color"])))
-				for k: String in e.get("strategic", {}):
-					lines.append(UiKit.color_tag("+%d %s" % [int(e["strategic"][k]), DepositRules.resource_name(data, k).to_lower()],
-							Color(data.resources[k]["color"])))
-				if e.get("research", 0) != 0:
-					lines.append(UiKit.color_tag("+%d research progress" % e["research"], Color(data.resources["research"]["color"])))
 				if not e.get("intel", []).is_empty():
 					lines.append("Intel: star charts around %s" % ", ".join(e["intel"]))
 				for item_id: String in e["items"]:
