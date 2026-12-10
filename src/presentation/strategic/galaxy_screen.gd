@@ -55,6 +55,8 @@ var _busy := false
 var _queued_contacts: Array[String] = []
 ## Peace offers already presented ("from>to@turn").
 var _offers_shown: Dictionary = {}
+## True while the opening events play, before the campaign briefing is shown.
+var _opening := false
 ## Story milestones whose briefing the player has seen (StoryRules).
 var _story_shown: Dictionary = {}
 var _last_autosave_turn := -1
@@ -173,7 +175,9 @@ func start_campaign() -> void:
 	if permadeath_override != null:
 		engine.state.permadeath = permadeath_override
 	_busy = true
+	_opening = true  # contacts made by the opening wait until after the campaign briefing
 	await _play(engine.start(), token)
+	_opening = false
 	if token != _token:
 		return
 	_fit_map()  # now that the starting area is explored
@@ -504,7 +508,17 @@ func _on_system_command(cmd: GalaxyCommand) -> void:
 	if not result.ok:
 		hud.set_hint(result.error)
 	else:
-		await _play(result.events, _token)
+		# Busy while it plays, so a second click can't slip a command in under the animation.
+		var token := _token
+		_busy = true
+		await _play(result.events, token)
+		if token != _token:
+			return
+		if engine.has_pending_battle() or engine.has_pending_mission() or engine.has_pending_event():
+			await _continue(token)
+			if token != _token:
+				return
+		_busy = false
 	_refresh_resources()
 	var shown := hud.system_view.shown_planet()
 	if not shown.is_empty():
@@ -675,7 +689,9 @@ func _play(events: Array[Dictionary], token: int) -> void:
 			GalaxyEvents.SYSTEM_PLUNDERED:
 				board.refresh_planet(e["planet"])
 				if _visible.has(engine.state.planets[e["planet"]].cell):
-					board.float_text_at_planet(e["planet"], "Plundered!", Palette.BAD)
+					var hit := "Wrecked!" if e.get("razed", false) or not str(e.get("building", "")).is_empty() \
+							else ("Offline %d turns" % int(e["offline"]) if int(e.get("offline", 0)) > 0 else "Plundered!")
+					board.float_text_at_planet(e["planet"], hit, Palette.BAD)
 			GalaxyEvents.COLONY_FOUNDED, GalaxyEvents.JOB_COMPLETED:
 				board.refresh_planet(e["planet"])
 				if e["faction"] == player_faction and _visible.has(engine.state.planets[e["planet"]].cell):
@@ -736,7 +752,7 @@ func _play(events: Array[Dictionary], token: int) -> void:
 			GalaxyEvents.FIRST_CONTACT:
 				var met := _contact_partner(e["factions"])
 				if not met.is_empty() and not autoplay:
-					if engine.current_faction_id() == player_faction:
+					if engine.current_faction_id() == player_faction and not _opening:
 						await _show_diplomacy(met, "first_contact")
 					else:
 						_queued_contacts.append(met)
@@ -2020,7 +2036,7 @@ func _describe(e: Dictionary) -> String:
 			if not e["building"].is_empty():
 				losses.append("%s wrecked" % data.buildings[e["building"]]["name"])
 			if e.get("razed", true):
-				losses.append("the system is lost")
+				losses.append("nothing is left, so it is no longer yours (a Constructor can rebuild there)")
 			return UiKit.color_tag("   Raiders plundered %s: %s" % [s.planets[e["planet"]].name, ", ".join(losses)], Palette.BAD)
 		GalaxyEvents.SHIP_CAPTURED:
 			if e["faction"] == player_faction:

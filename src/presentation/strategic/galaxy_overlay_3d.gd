@@ -115,7 +115,10 @@ func _draw_order_lines() -> void:
 		var dir := (to - from) / maxf(length, 1.0)
 		var t := fmod(Time.get_ticks_msec() / 60.0, 14.0)
 		var d := t
-		while d < length - 6.0:
+		# A point just off the camera plane projects absurdly far away: cap the dashes so such a
+		# line can't stall the frame (a few hundred dashes cover any on-screen stretch).
+		var end := minf(length, 6000.0) - 6.0
+		while d < end:
 			draw_line(from + dir * d, from + dir * minf(d + 7.0, length), Color(Palette.ACTIVE, 0.65), 2.0, true)
 			d += 14.0
 		draw_arc(to, 9.0, 0.0, TAU, 24, Color(Palette.ACTIVE, 0.85), 2.0, true)

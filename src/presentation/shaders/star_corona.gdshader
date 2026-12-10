@@ -1,7 +1,7 @@
 // A star's corona: a camera-facing quad with a soft radial glow and faint,
 // slowly turning rays. Additive, so it only brightens.
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform vec4 corona_color : source_color = vec4(1.0, 0.8, 0.5, 1.0);
 uniform float intensity = 1.0;

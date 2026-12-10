@@ -1,8 +1,9 @@
 class_name BoardCamera3D
 extends Node3D
 ## Camera rig for 2.5D boards: looks down at `pivot` from `pitch`, orbiting
-## by `yaw` at `distance`. Mouse wheel zooms, middle-drag or arrow keys pan,
-## right-drag or the rotate keys turn the view. fit() frames a board inside the
+## by `yaw` at `distance`. Mouse wheel, trackpad pinch or +/- zoom; middle-drag,
+## two-finger trackpad drag or arrow keys pan; right-drag or the rotate keys turn
+## the view, and right-drag or Page Up/Down tilt it. fit() frames a board inside the
 ## part of the screen the HUD leaves free.
 
 var camera: Camera3D
@@ -17,6 +18,9 @@ var rotate_right_key := KEY_E
 
 var _area := Rect2()
 var _base_offset := Vector2.ZERO
+const MIN_PITCH := deg_to_rad(22.0)
+const MAX_PITCH := deg_to_rad(85.0)
+
 var _panning := false
 var _rotating := false
 
@@ -107,9 +111,17 @@ func handle_input(event: InputEvent) -> bool:
 		if _rotating and event.relative != Vector2.ZERO:
 			# Sideways turns the view, up/down tilts it.
 			yaw -= event.relative.x * 0.008
-			pitch = clampf(pitch + event.relative.y * 0.005, deg_to_rad(22.0), deg_to_rad(80.0))
+			pitch = clampf(pitch + event.relative.y * 0.005, MIN_PITCH, MAX_PITCH)
 			update()
 			return true
+	elif event is InputEventMagnifyGesture:
+		# Trackpad pinch (macOS): spread to zoom in.
+		_zoom(1.0 / maxf(event.factor, 0.01))
+		return true
+	elif event is InputEventPanGesture:
+		# Two-finger trackpad drag: pan the board.
+		_pan(event.delta * distance * 0.012)
+		return true
 	elif event is InputEventKey and event.pressed:
 		match event.keycode:
 			rotate_left_key:
@@ -130,7 +142,30 @@ func handle_input(event: InputEvent) -> bool:
 			KEY_DOWN:
 				_pan(Vector2(0, 0.8))
 				return true
+			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+				_zoom(0.85)
+				return true
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				_zoom(1.0 / 0.85)
+				return true
+			KEY_PAGEUP:
+				_tilt(deg_to_rad(8.0))
+				return true
+			KEY_PAGEDOWN:
+				_tilt(deg_to_rad(-8.0))
+				return true
 	return false
+
+
+func _zoom(factor: float) -> void:
+	distance = clampf(distance * factor, min_distance, max_distance)
+	update()
+
+
+## Positive looks more steeply down on the board.
+func _tilt(by: float) -> void:
+	pitch = clampf(pitch + by, MIN_PITCH, MAX_PITCH)
+	update()
 
 
 func shake(strength: float) -> void:

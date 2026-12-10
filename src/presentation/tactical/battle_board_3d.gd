@@ -9,8 +9,8 @@ extends BattleBoard
 ## Grid pixel coordinates (TacticalGrid.to_pixel) map to the XZ plane:
 ## world = Vector3(px.x, 0, px.y) * SCALE, so one hex is ~1 unit across its radius.
 ##
-## Camera (BoardCamera3D): mouse wheel zooms, Q/E or right-drag rotate,
-## middle-drag or arrow keys pan.
+## Camera (BoardCamera3D): wheel, pinch or +/- zoom; Q/E or right-drag rotate;
+## right-drag or Page Up/Down tilt; middle-drag, two-finger drag or arrow keys pan.
 
 const SCALE := 1.0 / GridMapView.CELL_SIZE
 const DECK_HEIGHT := 0.06
@@ -133,8 +133,8 @@ func _build_environment() -> void:
 	BoardGeometry.build_environment(_world, _floor != "deck" or _deck_hq, "deck" if _floor == "deck" else "battle", _mood)
 	_rig = BoardCamera3D.new()
 	if _floor != "deck":
-		# Space: a lower view so ships at different heights read as a 3D formation.
-		_rig.pitch = deg_to_rad(40.0)
+		# Space: a little lower than a deck, so ships at different heights read as a 3D formation.
+		_rig.pitch = deg_to_rad(50.0)
 	_world.add_child(_rig)
 	camera = _rig.camera
 

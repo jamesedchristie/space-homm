@@ -1,7 +1,7 @@
 // Engine exhaust: an additive cone that fades from a hot core at the nozzle
 // to nothing at the tip, flickering slightly. UV.y runs along the cone.
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
 uniform vec4 core_color : source_color = vec4(1.0, 0.95, 0.8, 1.0);
 uniform vec4 tail_color : source_color = vec4(1.0, 0.45, 0.12, 1.0);

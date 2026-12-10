@@ -251,6 +251,7 @@ static func additive_material(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.disable_fog = true  # fog added over an additive quad shows as a bright box
 	m.albedo_color = color
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m

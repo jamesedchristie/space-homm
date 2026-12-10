@@ -57,7 +57,7 @@
         "hunt_range": 7
       },
       "barbarian": {
-        "spawn_every": 7,
+        "spawn_every": 7, "first_spawn": 14, "raid_from": 10,
         "max_fleets": 4,
         "fleet": [
           "interceptor",
@@ -91,7 +91,7 @@
         "hunt_range": 8
       },
       "barbarian": {
-        "spawn_every": 8,
+        "spawn_every": 8, "first_spawn": 16, "raid_from": 10,
         "max_fleets": 4,
         "fleet": [
           "interceptor"

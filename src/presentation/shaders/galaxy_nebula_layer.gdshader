@@ -4,7 +4,7 @@
 // (R nebula, G ion storm, B asteroid dust); the explored mask hides what you
 // haven't charted.
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform sampler2D terrain_mask : filter_linear, repeat_disable;
 uniform sampler2D explored_mask : filter_linear, repeat_disable;

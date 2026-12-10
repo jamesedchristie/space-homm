@@ -1887,13 +1887,13 @@ func _plunder(planet: Planet, fleet: Fleet, spec_override: Dictionary = {}) -> v
 			if b["buildings"].is_empty() or "colony" in b["buildings"]:
 				continue
 			if EmpireRules.is_offline(self, b):
-				wrecked = b["buildings"][b["buildings"].size() - 1]  # hit again while down: wrecked for good
+				wrecked = b["buildings"].pop_back()  # hit again while down: wrecked for good (on this body)
 				b.erase("offline_until")
 			else:
 				offline = int(spec.get("offline_turns", 3))
 				b["offline_until"] = state.turn_number + offline
 			break
-	if not wrecked.is_empty():
+	if spec.is_empty() and not wrecked.is_empty():
 		planet.remove_building(wrecked)
 	planet.queue = {}
 	var razed := planet.buildings.is_empty()
@@ -1911,15 +1911,16 @@ func _plunder(planet: Planet, fleet: Fleet, spec_override: Dictionary = {}) -> v
 
 
 ## Barbarian dens (systems a barbarian faction holds) launch a new raider
-## fleet every `spawn_every` turns while the faction has fewer than
-## `max_fleets` fleets.
+## fleet every `spawn_every` turns (from turn `first_spawn`) while the faction
+## has fewer than `max_fleets` fleets.
 func _barbarian_spawns(faction_id: String) -> void:
 	var f := state.faction(faction_id)
 	var spec: Dictionary = f.get("barbarian", {})
 	if f.get("role", "") != "barbarian" or spec.is_empty():
 		return
 	var every := int(spec.get("spawn_every", 4))
-	if state.turn_number % every != 0:
+	# "first_spawn": a grace period before the first new wave, so the opening isn't one raid after another.
+	if state.turn_number % every != 0 or state.turn_number < int(spec.get("first_spawn", 0)):
 		return
 	for den in state.planets_of(faction_id):
 		if state.fleets_of(faction_id).size() >= int(spec.get("max_fleets", 4)):

@@ -455,7 +455,7 @@ func _build() -> void:
 	actions.add_child(_hint_label)
 	var foot := HBoxContainer.new()
 	actions.add_child(foot)
-	var keys := _label("1-4 abilities · Tab next target · Space fire / end turn · Right-click cancel · L log · A autoplay · V 2D/3D", 11, Palette.TEXT_DIM)
+	var keys := _label("1-4 abilities · Tab next target · Space fire / end turn · Right-click cancel · L log · A autoplay · V 2D/3D\nCamera: wheel/pinch or +/- zoom · right-drag or Q/E turn · right-drag or PgUp/PgDn tilt · arrows pan", 11, Palette.TEXT_DIM)
 	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	keys.clip_text = true
 	foot.add_child(keys)

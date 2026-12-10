@@ -361,6 +361,9 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 			candidates.append(p)
 		# Barbarians strike within their hunting range; farther targets they leave alone.
 		if role == "barbarian":
+			# "raid_from": the opening turns are quiet; raiders only start hitting systems from then on.
+			if s.turn_number < int(s.faction(fleet.owner).get("barbarian", {}).get("raid_from", 0)):
+				candidates.clear()
 			# In a sector they also jump out to raid systems a short trip away (Gate Monitoring sees them coming).
 			var here_sys := engine.system_at(fleet.cell)
 			candidates = candidates.filter(func(p: Planet) -> bool:
