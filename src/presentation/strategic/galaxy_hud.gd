@@ -41,6 +41,8 @@ var _card: SelectionCard
 var _card_key := ""
 var _log: RichTextLabel
 var _hint: Label
+var _keys: HBoxContainer
+var _keys_shown: Array = []
 var _dialog: DialogPanel
 ## Hero management overlay (shown by the galaxy screen).
 var roster: HeroRoster
@@ -234,8 +236,37 @@ func show_card(card: Dictionary) -> void:
 	_card.show_card(card)
 
 
-func set_hint(text: String) -> void:
+func set_hint(text: String, keys: Array = []) -> void:
 	_hint.text = text
+	_hint.tooltip_text = text
+	if keys == _keys_shown:
+		return
+	_keys_shown = keys.duplicate()
+	for c in _keys.get_children():
+		c.queue_free()
+	for k: Array in keys:
+		_keys.add_child(keycap(k[0], k[1]))
+
+
+## A key and what it does: a small keycap chip and a dim word ("[Z] skip").
+static func keycap(key: String, action: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	var cap := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.2, 0.3)
+	sb.border_color = Color(0.4, 0.48, 0.62)
+	sb.set_border_width_all(1)
+	sb.border_width_bottom = 2
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 5
+	sb.content_margin_right = 5
+	cap.add_theme_stylebox_override("panel", sb)
+	cap.add_child(UiKit.label(key, 11, Palette.TEXT))
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(cap)
+	row.add_child(UiKit.label(action, 12, Palette.TEXT_DIM))
+	return row
 
 
 func log_line(bbcode: String) -> void:
@@ -248,9 +279,11 @@ func clear_log() -> void:
 
 ## Shows a modal dialog. choices: [{"id": String, "label": String}].
 ## Await `dialog_choice` for the answer. size: dialog size in pixels.
-func ask(title: String, body_bbcode: String, choices: Array[Dictionary], size := Vector2(520, 330)) -> void:
+func ask(title: String, body_bbcode: String, choices: Array[Dictionary], size := Vector2(520, 330), visual: Control = null) -> void:
 	_dialog.place(size.x, size.y)
 	_dialog.ask(title, body_bbcode, choices)
+	if visual != null:
+		_dialog.set_visual(visual)
 
 
 func is_dialog_open() -> bool:
@@ -368,9 +401,17 @@ func _build() -> void:
 	var bottom := UiKit.panel()
 	UiKit.anchor(bottom, 0, 1, 1, 1, 0, -BOTTOM_H, -RIGHT_W, 0)
 	add_child(bottom)
+	var bottom_row := HBoxContainer.new()
+	bottom_row.add_theme_constant_override("separation", 12)
+	bottom.add_child(bottom_row)
 	_hint = UiKit.label("", 13, Palette.TEXT)
 	_hint.clip_text = true
-	bottom.add_child(_hint)
+	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom_row.add_child(_hint)
+	_keys = HBoxContainer.new()
+	_keys.add_theme_constant_override("separation", 10)
+	bottom_row.add_child(_keys)
 
 	roster = HeroRoster.new()
 	UiKit.anchor(roster, 0, 0, 1, 1, 40, TOP_H + 16, -RIGHT_W - 40, -BOTTOM_H - 16)

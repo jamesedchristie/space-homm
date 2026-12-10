@@ -10,6 +10,7 @@ signal choice_made(choice_id: String)
 var _title: Label
 var _body: RichTextLabel
 var _buttons: HBoxContainer
+var _visual: VBoxContainer  # an optional picture row between the title and the body (set_visual)
 
 
 func _init() -> void:
@@ -30,6 +31,9 @@ func _init() -> void:
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_title)
+	_visual = VBoxContainer.new()
+	_visual.visible = false
+	box.add_child(_visual)
 	_body = UiKit.rich_text(13)
 	_body.scroll_following = false
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -48,6 +52,7 @@ func place(width: float, height: float) -> void:
 ## choices: [{"id": String, "label": String, "disabled"?: bool, "tooltip"?: String}]
 func ask(title: String, body_bbcode: String, choices: Array[Dictionary]) -> void:
 	_title.text = title
+	set_visual(null)
 	_body.clear()
 	_body.append_text(body_bbcode)
 	for c in _buttons.get_children():
@@ -61,6 +66,16 @@ func ask(title: String, body_bbcode: String, choices: Array[Dictionary]) -> void
 		button.tooltip_text = choice.get("tooltip", "")
 		_buttons.add_child(button)
 	visible = true
+
+
+## Shows a control (e.g. the ships of both sides) between the title and the body; null clears it.
+## ask() clears it, so call this after ask().
+func set_visual(c: Control) -> void:
+	for old in _visual.get_children():
+		old.queue_free()
+	_visual.visible = c != null
+	if c != null:
+		_visual.add_child(c)
 
 
 ## Replaces the body text of the open dialog (e.g. a live estimate).

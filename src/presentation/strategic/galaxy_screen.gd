@@ -373,7 +373,8 @@ func _resolve_battle(token: int) -> void:
 	if ask_player:
 		var preview := _battle_preview(b, attacker, defender)
 		hud.ask("Battle %s" % engine.location_phrase(b["cell"]), preview,
-				[{"id": "fight", "label": "Fight"}, {"id": "auto", "label": "Auto-resolve"}])
+				[{"id": "fight", "label": "Fight"}, {"id": "auto", "label": "Auto-resolve"}], Vector2(700, 470),
+				_versus_strip(attacker, defender, engine.state.planet_at(b["cell"])))
 		_show_odds(engine.pending_battle_scenario(), engine.state.faction(player_faction)["team"], preview)
 		var choice: String = await hud.dialog_choice
 		if token != _token:
@@ -391,7 +392,16 @@ func _resolve_battle(token: int) -> void:
 		events = engine.auto_resolve_pending_battle()
 	await _play(events, token)
 	if ask_player and token == _token and not engine.state.is_over:
-		hud.ask("Battle report", _battle_report(events), [{"id": "ok", "label": "Continue"}])
+		var resolved: Dictionary = {}
+		for e in events:
+			if e["type"] == GalaxyEvents.BATTLE_RESOLVED:
+				resolved = e
+				break
+		var title := "Battle report"
+		if not resolved.is_empty():
+			title = "Victory" if resolved["winner"] == player_faction else ("Draw" if resolved["winner"] == "" else "Defeat")
+		hud.ask(title, _battle_report(events), [{"id": "ok", "label": "Continue"}], Vector2(700, 340),
+				_report_strip(resolved) if not resolved.is_empty() else null)
 		await hud.dialog_choice
 
 
@@ -1040,7 +1050,7 @@ func _refresh() -> void:
 		hud.show_card(_planet_card(s.planets[selected_planet]))
 	else:
 		hud.show_card({"title": "Nothing selected", "notes": [{"text": "Click a fleet or a system. Tab: next fleet that can move."}]})
-	hud.set_hint(_hint_text(human, fleet if mine else null))
+	hud.set_hint(_hint_text(human, fleet if mine else null), _hint_keys(human, fleet if mine else null))
 	_refresh_attention(human)
 
 
@@ -1148,6 +1158,18 @@ func _refresh_attention(human: bool) -> void:
 	hud.set_attention(items)
 
 
+## The keyboard shortcuts shown as keycaps on the right of the hint bar.
+func _hint_keys(human: bool, fleet: Fleet) -> Array:
+	if engine.state.is_over or not human or not _order_hint().is_empty():
+		return []
+	if fleet == null:
+		return [["Space", "next"], ["Shift+Space", "end turn"], ["C", "colonies"], ["G", "galaxy"], ["Q/R", "rotate"]]
+	var keys: Array = [["Space", "next"], ["Z", "skip"], ["D", "detach"], ["B", "build"], ["F", "found"], ["Shift+Click", "merge"]]
+	if _own_system_under_fleet() != null:
+		keys.append(["S", "open"])
+	return keys
+
+
 func _hint_text(human: bool, fleet: Fleet) -> String:
 	if engine.state.is_over:
 		return "The campaign is over."
@@ -1159,7 +1181,7 @@ func _hint_text(human: bool, fleet: Fleet) -> String:
 	if not order_text.is_empty():
 		text = order_text
 	elif fleet == null:
-		text = "Space: next thing waiting for you (ends the turn when nothing is). Shift+Space: end turn. C: colonies. G: galaxy. Wheel: zoom, Q/R: rotate."
+		text = "Click a fleet or a system."
 	elif not _split_ships.is_empty():
 		text = "Click a highlighted neighbouring system for the detached ships. Esc or right-click cancels."
 	elif _hover != null and _reach.has(_hover) and engine.state.fleet_at(_hover) != null \
@@ -1186,9 +1208,7 @@ func _hint_text(human: bool, fleet: Fleet) -> String:
 		text = ("Click again (or press S) to open %s" if engine.is_system_scale() else "Click again (or press S) to open the %s system") \
 				% _own_system_under_fleet().name
 	else:
-		text = "%s: click to move (anywhere: it sets a course). Space: next waiting · Z: skip · Shift-click a fleet: merge · D: detach · B: build · F: found." % fleet.name
-		if _own_system_under_fleet() != null:
-			text += " S: open this body." if engine.is_system_scale() else " S: open this system."
+		text = "%s: click anywhere to move (far away sets a course)" % fleet.name
 	if _hover != null:
 		var planet := engine.state.planet_at(_hover)
 		if planet != null and engine.is_system_scale():
@@ -1893,19 +1913,108 @@ func _battle_preview(b: Dictionary, attacker: Fleet, defender: Fleet) -> String:
 	for fleet in [attacker, defender]:
 		var cmdr := engine.state.active_commander(fleet)
 		if cmdr != null:
-			lines.append(UiKit.color_tag("%s commands %s: %s" % [cmdr.name, (fleet as Fleet).name,
-					data.statuses[HeroBuilder.command_status(cmdr, data)].get("description", "")], Palette.TEXT_DIM))
+			lines.append(UiKit.color_tag("%s commands %s (%s)" % [cmdr.name, (fleet as Fleet).name,
+					data.statuses[HeroBuilder.command_status(cmdr, data)].get("name", "")], Palette.TEXT_DIM))
 	if b.get("ambush", false) or attacker.owner != player_faction and defender.owner == player_faction:
 		lines.append(UiKit.color_tag("Enemy contact!", Palette.BAD))
-	for fleet in [attacker, defender]:
-		var ships := PackedStringArray()
-		for ship in (fleet as Fleet).ships:
-			ships.append("%s (%d hull)" % [ship["name"], ship["hull"]])
-		lines.append("[b]%s[/b]: %s" % [_fleet_name(fleet), ", ".join(ships)])
 	var map_name: String = BattleEngine.map_def_for(data, engine.pending_battle_scenario()).get("name", "")
 	lines.append("")
 	lines.append(UiKit.color_tag("Battlefield: %s. Damage to hulls carries over after the battle." % map_name, Palette.TEXT_DIM))
 	return "\n".join(lines)
+
+
+## Both sides of a coming battle as pictures: each fleet's ships (with hull bars) and, at a defended
+## system, its gun platforms, with "VS" between.
+func _versus_strip(attacker: Fleet, defender: Fleet, planet: Planet) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(_side_panel(attacker, null))
+	var vs := UiKit.header("VS", 22, Palette.ACTIVE)
+	vs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(vs)
+	var guarded := planet if planet != null and not EmpireRules.defense_units(engine, planet).is_empty() \
+			and (defender == null or planet.owner == defender.owner) else null
+	row.add_child(_side_panel(defender, guarded))
+	return row
+
+
+## The battle report's picture: each side's survivors (hull bars) and the names of the ships it lost.
+func _report_strip(e: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	for side: Array in [[e["attacker"], e["attacker_name"]], [e["defender"], e["defender_name"]]]:
+		var fleet: Fleet = engine.state.fleets.get(side[0])
+		var card: Control
+		if fleet != null and not fleet.ships.is_empty():
+			card = _side_panel(fleet, null)
+		else:
+			card = UiKit.panel(Color(0.12, 0.05, 0.06, 0.9), Color(Palette.BAD, 0.6))
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var vb := VBoxContainer.new()
+			vb.add_child(UiKit.label(side[1], 15, Palette.TEXT_DIM))
+			var planet_side := String(side[0]).is_empty()
+			vb.add_child(UiKit.label("%d defense platform(s) destroyed" % int(e.get("platforms_lost", 0)) if planet_side else "No survivors", 13, Palette.BAD))
+			card.add_child(vb)
+			if planet_side:
+				row.add_child(card)
+				continue
+		var lost: Array = e["losses"].get(side[0], [])
+		var box := card.get_child(0) as VBoxContainer
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 4)
+		flow.add_theme_constant_override("v_separation", 4)
+		if lost.is_empty():
+			flow.add_child(UiKit.pill("No losses", Palette.GOOD, "", 11))
+		for name: String in lost:
+			flow.add_child(UiKit.pill("✕ " + name, Palette.BAD, "Destroyed", 11))
+		box.add_child(flow)
+		row.add_child(card)
+	return row
+
+
+func _side_panel(fleet: Fleet, planet: Planet) -> Control:
+	var owner_id := fleet.owner if fleet != null else planet.owner
+	var faction := engine.state.faction(owner_id)
+	var color := Palette.team_color(faction.get("team", 0))
+	var card := UiKit.panel(Color(color.darkened(0.8), 0.9), Color(color, 0.6))
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	card.add_child(box)
+	box.add_child(UiKit.label(fleet.name if fleet != null else planet.name, 15, color))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	box.add_child(flow)
+	var style: String = faction.get("species", "")
+	if fleet != null:
+		for ship in fleet.ships:
+			var def: Dictionary = data.units[ship["unit"]]
+			var n := Fleet.count_of(ship)
+			var max_hull := int(def["stats"]["max_hull"]) * n
+			var cell := VBoxContainer.new()
+			cell.add_theme_constant_override("separation", 1)
+			cell.tooltip_text = "%s (%s)\nHull %d / %d" % [ship["name"], def.get("name", ""), int(Fleet.entry_hull(data, ship)), max_hull]
+			cell.mouse_filter = Control.MOUSE_FILTER_PASS
+			cell.add_child(UiKit.thumb(Thumbnails.unit(data, ship["unit"], style, color, Vector2i(120, 76)), Vector2(70, 44)))
+			var bar := SelectionCard._Bar.new()
+			var frac := Fleet.entry_hull(data, ship) / maxf(float(max_hull), 1.0)
+			bar.frac = frac
+			bar.color = Palette.HULL if frac > 0.5 else Palette.BAD
+			bar.custom_minimum_size = Vector2(70, 5)
+			cell.add_child(bar)
+			if n > 1:
+				cell.add_child(UiKit.label("%d×" % n, 11, Palette.TEXT_DIM))
+			flow.add_child(cell)
+	if planet != null:
+		var guns := EmpireRules.defense_units(engine, planet).size()
+		var cell := VBoxContainer.new()
+		cell.tooltip_text = "%d orbital gun%s" % [guns, "" if guns == 1 else "s"]
+		cell.mouse_filter = Control.MOUSE_FILTER_PASS
+		cell.add_child(UiKit.thumb(Thumbnails.building(data, "defense_platform", style, color, Vector2i(120, 76)), Vector2(70, 44)))
+		cell.add_child(UiKit.label("%d× guns" % guns, 11, Palette.TEXT_DIM))
+		flow.add_child(cell)
+	return card
 
 
 ## What winning an assault on a system gets the attacker.
@@ -1921,16 +2030,10 @@ func _battle_report(events: Array[Dictionary]) -> String:
 	for e in events:
 		if e["type"] != GalaxyEvents.BATTLE_RESOLVED:
 			continue
-		var winner: String = e["winner"]
-		var headline := "Draw: both fleets withdraw"
-		if winner == player_faction:
-			headline = UiKit.color_tag("Victory", Palette.GOOD)
-		elif winner != "":
-			headline = UiKit.color_tag("Defeat", Palette.BAD)
-		var lines := PackedStringArray([headline, ""])
-		for side: Array in [[e["attacker"], e["attacker_name"]], [e["defender"], e["defender_name"]]]:
-			var lost: Array = e["losses"].get(side[0], [])
-			lines.append("%s lost %s" % [side[1], ", ".join(lost) if not lost.is_empty() else "nothing"])
+		var lines := PackedStringArray()
+		if e["winner"] == "":
+			lines.append("Both fleets withdraw.")
+		lines.append(UiKit.color_tag("After %d round%s." % [int(e.get("rounds", 0)), "" if int(e.get("rounds", 0)) == 1 else "s"], Palette.TEXT_DIM))
 		if e.get("platforms_lost", 0) > 0:
 			lines.append("%d defense platform(s) destroyed" % e["platforms_lost"])
 		for ev in events:

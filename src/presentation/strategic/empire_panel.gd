@@ -264,118 +264,275 @@ func _build_research(engine: GalaxyEngine, faction_id: String, interactive: bool
 
 # --- Diplomacy ----------------------------------------------------------------
 
+const ROLE_PILLS := {
+	"major": ["Major power", "Competes for victory."],
+	"minor": ["Minor power", "Neutral traders who don't compete for victory. At peace they pay trade income to friends (opinion 30+: +3, 60+: +6 credits)."],
+	"barbarian": ["Raiders", "They raid and plunder, never negotiate and can't win. Their dens launch new raiders; clearing one pays loot."],
+}
+
 func _build_diplomacy(engine: GalaxyEngine, faction_id: String, interactive: bool) -> void:
 	var list := _lists[2]
 	var s := engine.state
-	var mine: Dictionary = engine.data.species.get(s.faction(faction_id).get("species", ""), {})
+	# Your own species and trade income as chips; the rules live in a tooltip.
+	var top := HFlowContainer.new()
+	top.add_theme_constant_override("h_separation", 6)
+	top.add_theme_constant_override("v_separation", 4)
+	var me := s.faction(faction_id)
+	var mine: Dictionary = engine.data.species.get(me.get("species", ""), {})
 	if not mine.is_empty():
-		list.add_child(_text("You are [b]%s[/b]: %s" % [mine["name"], UiKit.color_tag(mine.get("bonus_text", ""), Palette.ACTIVE)]))
-	list.add_child(_text(UiKit.color_tag("At peace, fleets can't attack each other or take each other's systems. "
-			+ "Only major powers compete for victory: the game ends when one is left, or when none are at war "
-			+ "(highest score wins). Minor powers pay trade income to friends at peace (opinion 30+: +3, 60+: +6 credits).", Palette.TEXT_DIM)))
+		top.add_child(UiKit.pill(mine["name"], Palette.team_color(me["team"]), "Your species", 13))
+		_bonus_chips(top, mine, Palette.ACTIVE)
 	var trade := EmpireRules.trade_income(engine, faction_id)
 	if trade > 0:
-		list.add_child(_text(UiKit.color_tag("Trade income: +%d credits per turn" % trade, Palette.GOOD)))
+		top.add_child(UiKit.resource_chip(engine.data, "credits", "+%d trade" % trade, "Trade income from minor powers, per turn"))
+	var rules := UiKit.label("How diplomacy works ⓘ", 12, Palette.TEXT_DIM)
+	rules.mouse_filter = Control.MOUSE_FILTER_PASS
+	rules.tooltip_text = "At peace, fleets can't attack each other or take each other's systems.\n" \
+			+ "Only major powers compete for victory: the game ends when one is left,\nor when none are at war (highest score wins).\n" \
+			+ "Minor powers pay trade income to friends at peace (opinion 30+: +3, 60+: +6 credits)."
+	top.add_child(rules)
+	list.add_child(top)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_child(grid)
 	for f in s.factions:
-		var other: String = f["id"]
-		if other == faction_id:
-			continue
-		var card := UiKit.panel(Color(0.08, 0.1, 0.16, 0.95))
-		var box := VBoxContainer.new()
-		card.add_child(box)
-		var color := Palette.team_color(f["team"])
-		if s.is_eliminated(other):
-			box.add_child(_text("%s: eliminated" % UiKit.color_tag(f["name"], color)))
-			list.add_child(card)
-			continue
-		var war := s.at_war(faction_id, other)
-		var sp: Dictionary = engine.data.species.get(f.get("species", ""), {})
-		var role_text: String = {"barbarian": "Barbarians: they raid and plunder, never negotiate and can't win. Their dens launch new raiders; clearing one pays loot.",
-				"minor": "Minor power: neutral traders who don't compete for victory." + (" They run the market: contact them to buy and sell strategic resources." if f.get("market", false) else "")}.get(f.get("role", "major"), "Major power")
-		box.add_child(_text("[b]%s[/b]   %s   ·   their opinion of you: %d   ·   score %d\n%s%s" % [
-				UiKit.color_tag(f["name"], color),
-				UiKit.color_tag("WAR", Palette.BAD) if war else UiKit.color_tag("PEACE", Palette.GOOD),
-				s.opinion(other, faction_id), EmpireRules.score(engine, other),
-				UiKit.color_tag(role_text, Palette.TEXT_DIM),
-				("\n" + UiKit.color_tag("%s: %s" % [sp["name"], sp.get("bonus_text", "")], Palette.TEXT_DIM)) if not sp.is_empty() else ""]))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var met := s.has_met(faction_id, other)
-		var contact := UiKit.button("Contact", func() -> void: contact_requested.emit(other))
-		contact.disabled = not met
-		contact.tooltip_text = "Speak with their leader" if met else "You haven't met them yet: find one of their fleets or systems first."
-		row.add_child(contact)
+		if f["id"] != faction_id:
+			grid.add_child(_faction_card(engine, faction_id, f, interactive))
+
+
+func _faction_card(engine: GalaxyEngine, faction_id: String, f: Dictionary, interactive: bool) -> Control:
+	var s := engine.state
+	var other: String = f["id"]
+	var color := Palette.team_color(f["team"])
+	var gone := s.is_eliminated(other)
+	var card := UiKit.panel(Color(0.08, 0.1, 0.16, 0.95), Color(color, 0.5) if not gone else Palette.PANEL_BORDER)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	card.add_child(row)
+	var pic := UiKit.thumb(_faction_ship(engine, f), Vector2(120, 80))
+	if gone:
+		pic.modulate = Color(1, 1, 1, 0.3)
+	row.add_child(pic)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 5)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(box)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	var name_label := UiKit.label(f["name"], 16, color if not gone else Palette.TEXT_DIM)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head.add_child(name_label)
+	box.add_child(head)
+	if gone:
+		head.add_child(UiKit.pill("Eliminated", Palette.TEXT_DIM))
+		return card
+	var war := s.at_war(faction_id, other)
+	head.add_child(UiKit.pill("WAR" if war else "PEACE", Palette.BAD if war else Palette.GOOD))
+	var tags := HFlowContainer.new()
+	tags.add_theme_constant_override("h_separation", 5)
+	tags.add_theme_constant_override("v_separation", 4)
+	var role: Array = ROLE_PILLS.get(f.get("role", "major"), ROLE_PILLS["major"])
+	tags.add_child(UiKit.pill(role[0], Palette.TEXT_DIM, role[1], 11))
+	if f.get("market", false):
+		tags.add_child(UiKit.icon_chip("credits", "Market", Palette.ACTIVE, "They run the market: contact them to buy and sell strategic resources.", 11))
+	if f.get("role", "major") == "major":
+		tags.add_child(UiKit.icon_chip("megaproject", str(EmpireRules.score(engine, other)), Palette.TEXT, "Score", 11))
+	var sp: Dictionary = engine.data.species.get(f.get("species", ""), {})
+	if not sp.is_empty():
+		_bonus_chips(tags, sp, Palette.TEXT_DIM, 11)
+	box.add_child(tags)
+	# Opinion: a red-to-green bar with the number and its word.
+	var opinion := s.opinion(other, faction_id)
+	var mood := HBoxContainer.new()
+	mood.add_theme_constant_override("separation", 6)
+	mood.add_child(UiKit.label("Opinion", 11, Palette.TEXT_DIM))
+	var bar := ProgressBar.new()
+	bar.min_value = -100
+	bar.max_value = 100
+	bar.value = opinion
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(110, 8)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var fill := StyleBoxFlat.new()
+	fill.set_corner_radius_all(3)
+	fill.bg_color = Palette.BAD.lerp(Palette.GOOD, (opinion + 100) / 200.0)
+	bar.add_theme_stylebox_override("fill", fill)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.1, 0.12, 0.18)
+	bg.set_corner_radius_all(3)
+	bar.add_theme_stylebox_override("background", bg)
+	mood.add_child(bar)
+	mood.add_child(UiKit.label("%+d %s" % [opinion, DiplomacyScreen.opinion_word(opinion)], 12, fill.bg_color.lerp(Color.WHITE, 0.3)))
+	box.add_child(mood)
+	var buttons := HFlowContainer.new()
+	buttons.add_theme_constant_override("h_separation", 6)
+	buttons.add_theme_constant_override("v_separation", 4)
+	var met := s.has_met(faction_id, other)
+	var contact := UiKit.button("Contact", func() -> void: contact_requested.emit(other))
+	contact.disabled = not met
+	contact.tooltip_text = "Speak with their leader" if met else "You haven't met them yet: find one of their fleets or systems first."
+	buttons.add_child(contact)
+	if war and not f.get("always_hostile", false) and f["controller"] != "player":
 		var peace := UiKit.button("Propose peace", func() -> void:
 			command_requested.emit(DiplomacyCommand.new(faction_id, other, "propose_peace")))
-		peace.disabled = not interactive or not war or f.get("always_hostile", false) or f["controller"] == "player"
-		row.add_child(peace)
+		peace.disabled = not interactive
+		buttons.add_child(peace)
+	if not war:
 		var declare := UiKit.button("Declare war", func() -> void:
 			command_requested.emit(DiplomacyCommand.new(faction_id, other, "declare_war")))
-		declare.disabled = not interactive or war
-		row.add_child(declare)
-		var gift := UiKit.button("Gift %d credits" % DiplomacyRules.GIFT_CREDITS, func() -> void:
-			command_requested.emit(DiplomacyCommand.new(faction_id, other, "gift")))
-		gift.disabled = not interactive or int(s.resources[faction_id]["credits"]) < DiplomacyRules.GIFT_CREDITS
-		row.add_child(gift)
-		box.add_child(row)
-		list.add_child(card)
+		declare.disabled = not interactive
+		buttons.add_child(declare)
+	var gift := UiKit.button("Gift %d credits" % DiplomacyRules.GIFT_CREDITS, func() -> void:
+		command_requested.emit(DiplomacyCommand.new(faction_id, other, "gift")))
+	gift.tooltip_text = "Give them %d credits to improve their opinion of you" % DiplomacyRules.GIFT_CREDITS
+	gift.disabled = not interactive or int(s.resources[faction_id]["credits"]) < DiplomacyRules.GIFT_CREDITS
+	buttons.add_child(gift)
+	box.add_child(buttons)
+	return card
+
+
+## A species' bonus text ("+10% credits. Ships: +1 sensor range. Squads: Mark Target.") as one chip per sentence.
+static func _bonus_chips(flow: Control, species: Dictionary, color: Color, font_size: int = 12) -> void:
+	for part in String(species.get("bonus_text", "")).split(".", false):
+		var t := part.strip_edges()
+		if not t.is_empty():
+			flow.add_child(UiKit.pill(t, color, "%s trait" % species.get("name", ""), font_size))
+
+
+## A picture for a faction: its biggest ship in service, in its own colours and style.
+static func _faction_ship(engine: GalaxyEngine, f: Dictionary) -> Texture2D:
+	var best := ""
+	var best_hull := -1
+	for fleet: Fleet in engine.state.fleets.values():
+		if fleet.owner != f["id"]:
+			continue
+		for ship: Dictionary in fleet.ships:
+			var hull := int(engine.data.units.get(ship["unit"], {}).get("stats", {}).get("max_hull", 0))
+			if hull > best_hull:
+				best_hull = hull
+				best = ship["unit"]
+	if best.is_empty():
+		best = "destroyer"
+	var style: String = f.get("species", "")
+	var def: Dictionary = engine.data.units.get(best, {})
+	return Thumbnails.model(engine.data, Unit3D.model_id_for(engine.data, def, style, Fleet.model_variant(f)), style,
+			Palette.team_color(f["team"]), Vector2i(180, 120))
 
 
 # --- Victory ------------------------------------------------------------------
 
+const VICTORY_GLYPHS := {"tech": "science", "conquest": "weapon", "science": "gate", "score": "megaproject"}
+
 func _build_victory(engine: GalaxyEngine, faction_id: String) -> void:
 	var list := _lists[3]
 	var s := engine.state
-	list.add_child(_text(UiKit.color_tag("Every way this campaign can be won, and how close each major power is. The first to meet a condition wins; you can still stop a rival's Ascension Gate by conquering the system it is built in.", Palette.TEXT_DIM)))
 	if StoryRules.enabled(engine):
-		# The campaign's story milestones (StoryRules): done, current, still to come.
-		var lines := PackedStringArray(["[b]Milestones[/b]"])
-		for m: Dictionary in StoryRules.overview(engine, faction_id):
-			var def: Dictionary = m["def"]
-			match m["state"]:
-				"done":
-					lines.append(UiKit.color_tag("✔ " + def.get("title", ""), Palette.GOOD))
-				"active":
-					lines.append(UiKit.color_tag("◆ %s: %s" % [def.get("title", ""), StoryRules.objective_text(engine, faction_id, def)], Palette.ACTIVE))
-				"waiting":
-					lines.append(UiKit.color_tag("◇ %s (soon)" % def.get("title", ""), Palette.TEXT_DIM))
-				_:
-					lines.append(UiKit.color_tag("○ ???", Palette.TEXT_DIM))
-		var story_card := UiKit.panel(Color(0.08, 0.1, 0.16, 0.95))
-		story_card.add_child(_text("\n".join(lines)))
-		list.add_child(story_card)
+		list.add_child(_milestone_track(engine, faction_id))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_child(grid)
 	for entry: Dictionary in VictoryRules.progress(engine):
-		var card := UiKit.panel(Color(0.08, 0.1, 0.16, 0.95))
+		var enabled: bool = entry["enabled"]
+		var accent := Palette.ACTIVE if enabled else Palette.TEXT_DIM
+		var card := UiKit.panel(Color(0.08, 0.1, 0.16, 0.95), Color(accent, 0.45))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.tooltip_text = entry["text"]
 		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 4)
+		box.add_theme_constant_override("separation", 6)
 		card.add_child(box)
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 8)
+		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		head.add_child(UiKit.glyph(VICTORY_GLYPHS.get(entry["id"], "megaproject"), accent, 24))
+		var title := UiKit.header(entry["name"], 18, accent)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(title)
 		var leader: String = entry["leader"]
-		var lead_text := ""
-		if not leader.is_empty():
+		if enabled and not leader.is_empty():
 			var lf := s.faction(leader)
-			lead_text = "   leader: " + UiKit.color_tag(lf["name"] + (" (you)" if leader == faction_id else ""), Palette.team_color(lf["team"]))
-		box.add_child(_text("[b]%s[/b]%s\n%s" % [entry["name"], lead_text if entry["enabled"] else "", UiKit.color_tag(entry["text"], Palette.TEXT_DIM)]))
+			head.add_child(UiKit.pill("Leader: " + ("you" if leader == faction_id else lf["name"]), Palette.team_color(lf["team"])))
+		box.add_child(head)
+		var blurb := UiKit.label(entry["text"], 12, Palette.TEXT_DIM)
+		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(blurb)
 		for row_data: Dictionary in entry["rows"]:
 			var f := s.faction(row_data["faction"])
+			var tc := Palette.team_color(f["team"])
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 8)
-			var name_label := UiKit.label(f["name"] + (" (you)" if f["id"] == faction_id else ""), 13, Palette.team_color(f["team"]))
-			name_label.custom_minimum_size = Vector2(170, 0)
+			row.tooltip_text = row_data["text"]
+			row.mouse_filter = Control.MOUSE_FILTER_PASS
+			var name_label := UiKit.label(f["name"] + (" (you)" if f["id"] == faction_id else ""), 13, tc)
+			name_label.custom_minimum_size = Vector2(150, 0)
+			name_label.clip_text = true
+			name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			row.add_child(name_label)
 			var bar := ProgressBar.new()
 			bar.min_value = 0.0
 			bar.max_value = 1.0
 			bar.value = float(row_data["value"])
 			bar.show_percentage = false
-			bar.custom_minimum_size = Vector2(160, 14)
+			bar.custom_minimum_size = Vector2(120, 10)
+			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var fill := StyleBoxFlat.new()
+			fill.bg_color = tc
+			fill.set_corner_radius_all(3)
+			bar.add_theme_stylebox_override("fill", fill)
+			var bg := StyleBoxFlat.new()
+			bg.bg_color = Color(0.1, 0.12, 0.18)
+			bg.set_corner_radius_all(3)
+			bar.add_theme_stylebox_override("background", bg)
 			row.add_child(bar)
-			var detail := UiKit.label(row_data["text"], 12, Palette.TEXT_DIM)
-			detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			row.add_child(detail)
+			row.add_child(UiKit.label("%d%%" % roundi(float(row_data["value"]) * 100.0), 12, Palette.TEXT_DIM))
 			box.add_child(row)
-		list.add_child(card)
+		grid.add_child(card)
+
+
+## The campaign's story milestones as a row of steps: done, current, still to come.
+func _milestone_track(engine: GalaxyEngine, faction_id: String) -> Control:
+	var card := UiKit.panel(Color(0.08, 0.1, 0.16, 0.95))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	card.add_child(box)
+	box.add_child(UiKit.header("Milestones", 16, Palette.ACTIVE))
+	var track := HBoxContainer.new()
+	track.add_theme_constant_override("separation", 4)
+	box.add_child(track)
+	var current := ""
+	var items: Array = StoryRules.overview(engine, faction_id)
+	for i in items.size():
+		var m: Dictionary = items[i]
+		var def: Dictionary = m["def"]
+		var state: String = m["state"]
+		var col: Color = {"done": Palette.GOOD, "active": Palette.ACTIVE, "waiting": Palette.TEXT_DIM}.get(state, Color(Palette.TEXT_DIM, 0.5))
+		var step := UiKit.pill({"done": "✔", "active": "◆", "waiting": "◇"}.get(state, "?"), col,
+				def.get("title", "") if state != "hidden" and state in ["done", "active", "waiting"] else "Still to be discovered", 14)
+		step.custom_minimum_size = Vector2(34, 0)
+		track.add_child(step)
+		if i < items.size() - 1:
+			var line := ColorRect.new()
+			line.color = Color(col, 0.5) if state == "done" else Color(Palette.TEXT_DIM, 0.25)
+			line.custom_minimum_size = Vector2(0, 2)
+			line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			track.add_child(line)
+		if state == "active":
+			current = "[b]%s[/b]   %s" % [UiKit.color_tag(def.get("title", ""), Palette.ACTIVE), StoryRules.objective_text(engine, faction_id, def)]
+	if not current.is_empty():
+		box.add_child(_text(current))
+	return card
 
 
 # --- Helpers ------------------------------------------------------------------
