@@ -42,6 +42,7 @@ const SHIP_COMPLETED := "ship_completed"        # {planet, unit, fleet, ship}
 const FLEET_CREATED := "fleet_created"          # {fleet, planet}
 const FLEETS_MERGED := "fleets_merged"          # {fleet, into, name, into_name}: `fleet` joined `into` and is gone
 const SYSTEM_PLUNDERED := "system_plundered"    # {planet, faction, previous_owner, credits, stolen: {strategic resource: n}, building, offline: turns, razed}
+const SHIP_CAPTURED := "ship_captured"          # {ship (name), unit, fleet (the captor's), faction, from}: won by boarding
 const DEN_CLEARED := "den_cleared"              # {planet, faction, previous_owner, loot: {resource: n}} (den_loot plus the den's share of a "hoard")
 const DISCOVERY_FOUND := "discovery_found"      # {discovery, kind, name, fleet, faction, text, rewards}
 const FLEET_SPLIT := "fleet_split"              # {fleet, new_fleet, ships: [names]}

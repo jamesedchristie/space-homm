@@ -1,0 +1,27 @@
+{
+  "id": "board",
+  "name": "Board",
+  "description": "Hero order (once per battle): the commander leads a boarding party onto an enemy capital ship whose shields are down to a quarter or less. It drops out of the battle; win the boarding action afterwards and it's yours.",
+  "ap_cost": 1,
+  "cooldown": 99,
+  "target": "enemy",
+  "range": [
+    1,
+    2
+  ],
+  "radius": 0,
+  "affects": "enemies",
+  "hero_order": true,
+  "target_requires": {
+    "class": "capital",
+    "shields_ratio_max": 0.25
+  },
+  "effects": [
+    {
+      "type": "apply_status",
+      "status": "boarded",
+      "duration": 99
+    }
+  ],
+  "fx": "beam"
+}

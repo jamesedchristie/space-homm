@@ -41,7 +41,7 @@ func test_operation_missions_load() -> void:
 		kinds[m["operation"]["kind"]] = true
 		var scenario := MissionFactory.scenario(e.data, m, [], 0, "t", "player")
 		assert_false(scenario.is_empty(), m["id"])
-	assert_eq(kinds.keys().size(), 3, "den, heist and seize")
+	assert_eq(kinds.keys().size(), 4, "den, heist, seize and board")
 
 
 func test_raiding_a_den_takes_it() -> void:
@@ -138,3 +138,76 @@ func test_no_operation_without_a_commander() -> void:
 			f.moves_left = 2
 			assert_true(OperationRules.options(e, f).is_empty())
 			assert_false(e.validate(OperationCommand.new("patrol", f.id, "op_raid_nest", den.id)).is_empty())
+
+
+# --- Boarding -----------------------------------------------------------------
+
+## The Patrol's hero fleet and a Kesh cruiser fleet side by side, at war, with the battle set up.
+func _boarding_battle(e: GalaxyEngine) -> Dictionary:
+	var s := e.state
+	s.set_relation("patrol", "kesh", "war")
+	var ours: Fleet = null
+	for f in s.fleets_of("patrol"):
+		if not e.mission_heroes(f).is_empty():
+			ours = f
+	var theirs := Fleet.new()
+	theirs.id = s.make_uid("fleet")
+	theirs.owner = "kesh"
+	theirs.name = "Prize Fleet"
+	theirs.ships.append({"uid": s.make_uid("ship"), "unit": "cruiser", "name": "Gorehammer", "hull": 300})
+	theirs.ships.append({"uid": s.make_uid("ship"), "unit": "frigate", "name": "Picket", "hull": 120})
+	theirs.cell = s.grid.neighbors(ours.cell).filter(func(c: Vector2i) -> bool:
+		return s.grid.is_passable(c) and s.fleet_at(c) == null and s.planet_at(c) == null)[0]
+	s.fleets[theirs.id] = theirs
+	s.pending_battle = {"attacker": ours.id, "defender": theirs.id, "cell": theirs.cell, "ambush": false}
+	var battle := BattleEngine.from_scenario(e.data, e.pending_battle_scenario(), 1)
+	var flagship: BattleUnit = null
+	var cruiser: BattleUnit = null
+	for u: BattleUnit in battle.state.units.values():
+		if u.ref == ours.ships[0]["uid"]:
+			flagship = u
+		if u.ref == theirs.ships[0]["uid"]:
+			cruiser = u
+	return {"ours": ours, "theirs": theirs, "battle": battle, "flagship": flagship, "cruiser": cruiser}
+
+
+func test_board_needs_a_capital_ship_with_its_shields_down() -> void:
+	var e := _game()
+	var b := _boarding_battle(e)
+	var board: Dictionary = e.data.abilities["board"]
+	assert_true(b["flagship"].abilities.has("board"), "the commander's flagship carries a boarding party")
+	var cruiser: BattleUnit = b["cruiser"]
+	assert_false(AbilityRules.target_ok(board, cruiser), "shields up")
+	cruiser.shields = 0
+	assert_true(AbilityRules.target_ok(board, cruiser))
+	for u: BattleUnit in b["battle"].state.units.values():
+		if u.def_id == "frigate" and u.team == cruiser.team:
+			u.shields = 0
+			assert_false(AbilityRules.target_ok(board, u), "frigates are too small to board")
+
+
+func test_a_boarded_ship_is_taken_after_the_battle() -> void:
+	var e := _game()
+	var s := e.state
+	var b := _boarding_battle(e)
+	var battle: BattleEngine = b["battle"]
+	var cruiser: BattleUnit = b["cruiser"]
+	battle.add_status(cruiser, "boarded", 99, b["flagship"])
+	assert_true(cruiser.has_flag("out_of_action"))
+	# The picket is sunk; the boarded cruiser doesn't keep the Kesh in the fight.
+	for u: BattleUnit in battle.state.units.values():
+		if u.team == cruiser.team and u != cruiser:
+			u.alive = false
+	assert_eq(battle.state.teams_alive().size(), 1)
+	battle.state.is_over = true
+	battle.state.winner = s.faction("patrol")["team"]
+	e.resolve_pending_battle(battle)
+	assert_true(e.has_pending_mission(), "the boarding action follows")
+	assert_eq(e.pending_mission_def()["id"], "op_boarding")
+	assert_eq(e.pending_boarding_ship()["name"], "Gorehammer")
+	var ours: Fleet = b["ours"]
+	var before := ours.ships.size()
+	_finish_mission(e, true)
+	assert_eq(ours.ships.size(), before + 1)
+	assert_eq(ours.ships[-1]["unit"], "cruiser", "she flies for us now")
+	assert_false(s.fleets.has(b["theirs"].id), "nothing left of their fleet")

@@ -131,6 +131,12 @@ guns and all, without a fight in orbit. A failed operation's team comes back hur
 any operation your agents need 10 turns before the next one. Targets show the option on their card;
 the AI mounts operations too.
 
+**Boarding.** In a space battle a commander's flagship can **Board** (a hero order, once per battle) an
+enemy capital ship (destroyer, cruiser, battleship) within 2 hexes once its shields are down to a
+quarter or less. The ship drops out of the battle: leave it alone to take it, or shoot it to destroy
+it. If your fleet and commander come through the battle, the boarding action follows (a squad
+mission): clear the decks and the ship joins your fleet.
+
 **Trade, raids and the market.** At peace, propose a **trade agreement** to a rival empire (Contact
 in the Empire panel): both of you earn credits every turn (more the bigger your partner) until one of
 you ends it or war breaks out; they sign once they like you enough. The **Free Traders** run a

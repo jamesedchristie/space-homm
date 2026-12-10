@@ -134,6 +134,31 @@ static func succeed(engine: GalaxyEngine, mission: Dictionary, planet: Planet, f
 	return {}
 
 
+## A boarding action (after a space battle, see GalaxyEngine._queue_boarding): won, the ship
+## changes sides and joins the boarders' fleet; lost, its crew keep it.
+static func board(engine: GalaxyEngine, pm: Dictionary, fleet: Fleet, success: bool) -> Dictionary:
+	var s := engine.state
+	var holder: Fleet = s.fleets.get(pm.get("ship_fleet", ""))
+	var ship := engine.pending_boarding_ship()
+	if not success or holder == null or ship.is_empty():
+		return {}
+	holder.ships.erase(ship)
+	ship.erase("count")
+	fleet.ships.append(ship)
+	engine.emit({"type": GalaxyEvents.SHIP_CAPTURED, "ship": ship["name"], "unit": ship["unit"], "fleet": fleet.id,
+			"faction": fleet.owner, "from": holder.owner})
+	DiplomacyRules.change_opinion(s, holder.owner, fleet.owner, DiplomacyRules.ATTACKED_OPINION)
+	if holder.ships.is_empty():
+		var hero := s.commander_of(holder)
+		if hero != null:
+			engine._release_command(hero)
+			var home := s.home_planet(hero.owner)
+			hero.planet_id = home.id if home != null else ""
+		s.fleets.erase(holder.id)
+		engine.emit({"type": GalaxyEvents.FLEET_DESTROYED, "fleet": holder.id, "owner": holder.owner, "name": holder.name})
+	return {"ship": ship["name"], "unit": ship["unit"]}
+
+
 ## A failed operation: a heist at peace is a scandal.
 static func fail(engine: GalaxyEngine, mission: Dictionary, planet: Planet, fleet: Fleet) -> void:
 	engine.state.op_ready[fleet.owner] = engine.state.turn_number + COOLDOWN

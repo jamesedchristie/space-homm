@@ -232,7 +232,7 @@ func test_commander_order_and_veteran_doctrine() -> void:
 	g.submit(MoveFleetCommand.new("a", f.id, g.state.fleets_of("b")[0].cell))
 	var scenario := g.pending_battle_scenario()
 	var flagship: Dictionary = scenario["teams"][0]["units"][0]
-	assert_eq(flagship.get("extra_abilities", []), ["hold_the_line"], "the flagship carries the hero order")
+	assert_eq(flagship.get("extra_abilities", []), ["hold_the_line", "board"], "the flagship carries the hero order and a boarding party")
 	var battle := BattleEngine.from_scenario(g.data, scenario)
 	var unit: BattleUnit = null
 	for u: BattleUnit in battle.state.units.values():

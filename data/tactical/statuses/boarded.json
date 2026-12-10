@@ -1,0 +1,7 @@
+{
+  "id": "boarded",
+  "name": "Boarded",
+  "description": "Boarders are fighting for the ship: it takes no part in the battle. Leave it to capture it (a boarding mission after the battle), or shoot it to destroy it.",
+  "flags": ["skip_turn", "out_of_action"],
+  "ai_value": -40
+}

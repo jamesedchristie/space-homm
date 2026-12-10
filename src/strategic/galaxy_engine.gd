@@ -828,9 +828,13 @@ func _battle_side(fleet: Fleet, faction_id: String, slots: Array, planet: Planet
 				break
 			var entry := {"unit": ship["unit"], "name": ship["name"], "at": slots[units.size()],
 					"hull": ship["hull"], "count": Fleet.count_of(ship), "ref": ship["uid"], "statuses": statuses}
-			# The flagship (the first warship) carries the commander's hero order.
-			if commander != null and units.is_empty() and not HeroBuilder.command_order(commander, data).is_empty():
-				entry["extra_abilities"] = [HeroBuilder.command_order(commander, data)]
+			# The flagship (the first warship) carries the commander's hero order and boarding party.
+			if commander != null and units.is_empty():
+				var orders: Array = [] if HeroBuilder.command_order(commander, data).is_empty() \
+						else [HeroBuilder.command_order(commander, data)]
+				if data.abilities.has("board"):
+					orders.append("board")
+				entry["extra_abilities"] = orders
 				entry["flagship"] = true
 			units.append(entry)
 	var names := PackedStringArray()
@@ -945,7 +949,50 @@ func resolve_pending_battle(battle: BattleEngine) -> Array[Dictionary]:
 	_update_blockades()
 	_update_explored()
 	_check_eliminations()
+	if not state.is_over:
+		_queue_boarding(battle, fleet_ids)
 	return _flush()
+
+
+## A ship boarded in the battle (status "boarded") that came through it: if the boarding fleet did
+## too, with its commander, the boarding action follows (OperationRules: the mission decides it).
+func _queue_boarding(battle: BattleEngine, fleet_ids: Array[String]) -> void:
+	if not data.missions.has("op_boarding"):
+		return
+	for u: BattleUnit in battle.state.units.values():
+		if not u.alive or u.find_status("boarded") == null:
+			continue
+		var source := battle.state.get_unit(u.find_status("boarded").source_id)
+		if source == null:
+			continue
+		var boarder: Fleet = null
+		var holder: Fleet = null
+		for fid in fleet_ids:
+			var f: Fleet = state.fleets.get(fid)
+			if f == null:
+				continue
+			for ship in f.ships:
+				if ship["uid"] == source.ref:
+					boarder = f
+				if ship["uid"] == u.ref:
+					holder = f
+		if boarder == null or holder == null or boarder == holder or mission_heroes(boarder).is_empty():
+			continue
+		state.pending_mission = {"op": "op_boarding", "fleet": boarder.id, "ship": u.ref, "ship_fleet": holder.id}
+		emit({"type": GalaxyEvents.MISSION_OFFERED, "anomaly": "", "fleet": boarder.id, "mission": "op_boarding",
+				"ship": u.ref})
+		return
+
+
+## The ship a pending boarding action is for ({} if none): its fleet's ship entry.
+func pending_boarding_ship() -> Dictionary:
+	var holder: Fleet = state.fleets.get(state.pending_mission.get("ship_fleet", ""))
+	if holder == null:
+		return {}
+	for ship in holder.ships:
+		if ship["uid"] == state.pending_mission.get("ship", ""):
+			return ship
+	return {}
 
 
 ## Fights the pending battle with AI on both sides and applies the result.
@@ -1092,7 +1139,9 @@ func resolve_pending_mission(battle: BattleEngine) -> Array[Dictionary]:
 	fleet.moves_left = 0
 
 	var op_result := {}
-	if target != null and success:
+	if pm.has("ship"):
+		op_result = OperationRules.board(self, pm, fleet, success)
+	elif target != null and success:
 		op_result = OperationRules.succeed(self, mission, target, fleet)
 	elif target != null:
 		OperationRules.fail(self, mission, target, fleet)

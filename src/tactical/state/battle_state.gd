@@ -118,9 +118,10 @@ func is_visible(team: int, cell: Vector2i) -> bool:
 	return not fog_enabled or visible_cells(team).has(cell)
 
 
+## Teams with a unit still in the fight (a boarded ship, "out_of_action", doesn't count).
 func teams_alive() -> Array[int]:
 	var out: Array[int] = []
 	for u in living_units():
-		if u.team not in out:
+		if u.team not in out and not u.has_flag("out_of_action"):
 			out.append(u.team)
 	return out

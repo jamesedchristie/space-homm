@@ -9,6 +9,7 @@ extends RefCounted
 ##   affects:      "enemies" | "allies" | "all" (default depends on target)
 ##   requires_los: bool
 ##   ap_cost, cooldown
+##   target_requires: {"class": unit class, "shields_ratio_max": 0..1} the target unit must meet
 
 
 ## Why the unit can't use the ability right now, or "" if it can.
@@ -52,9 +53,20 @@ static func target_cells(state: BattleState, unit: BattleUnit, ability: Dictiona
 		# Under fog of war you can't target what your side can't see.
 		if occupant.team != unit.team and not state.is_visible(unit.team, cell):
 			continue
-		if _matches(target, unit, occupant):
+		if _matches(target, unit, occupant) and target_ok(ability, occupant):
 			out.append(cell)
 	return out
+
+
+## Whether `other` meets the ability's "target_requires" (e.g. Board: a capital ship, shields down).
+static func target_ok(ability: Dictionary, other: BattleUnit) -> bool:
+	var req: Dictionary = ability.get("target_requires", {})
+	if req.has("class") and RoleRules.class_of(other.def) != str(req["class"]):
+		return false
+	if req.has("shields_ratio_max") and other.max_shields() > 0 \
+			and float(other.shields) > float(other.max_shields()) * float(req["shields_ratio_max"]):
+		return false
+	return not other.has_flag("out_of_action")
 
 
 ## Cells covered by the ability's area if aimed at target_cell.

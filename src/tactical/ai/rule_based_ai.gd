@@ -124,6 +124,8 @@ func score_action(engine: BattleEngine, unit: BattleUnit, ability_id: String, ab
 	var score := 0.0
 	for p in engine.preview_ability(unit.id, ability_id, target, from_cell):
 		var other := engine.state.get_unit(p["unit"])
+		if other.team != unit.team and other.has_flag("out_of_action"):
+			continue  # a ship our boarders are taking: leave it be
 		# Hypothetical position: the unit will not be on its current cell.
 		if other == unit and from_cell != unit.cell and ability.get("target", "") != "self" and not p.get("screen", false):
 			continue

@@ -1771,6 +1771,11 @@ func _mission_briefing(fleet: Fleet, mission: Dictionary) -> String:
 	if target != null:
 		lines.insert(1, UiKit.color_tag("[b]Target: %s[/b] (%s). On success: %s" % [target.name,
 				engine.state.faction(target.owner).get("name", "?"), mission["operation"]["effect"]], Palette.GOOD))
+	var prize := engine.pending_boarding_ship()
+	if not prize.is_empty():
+		var holder: Fleet = engine.state.fleets[engine.state.pending_mission["ship_fleet"]]
+		lines.insert(1, UiKit.color_tag("[b]Prize: %s[/b] (%s, %s). Take the bridge and she joins %s." % [prize["name"],
+				data.units[prize["unit"]].get("name", prize["unit"]), engine.state.faction(holder.owner).get("name", "?"), fleet.name], Palette.GOOD))
 	return "\n".join(lines)
 
 
@@ -1792,6 +1797,8 @@ func _mission_report(events: Array[Dictionary]) -> String:
 				var op: Dictionary = e.get("operation", {})
 				if op.has("captured"):
 					lines.append(UiKit.color_tag("[b]%s is yours[/b]" % engine.state.planets[op["captured"]].name, Palette.GOOD))
+				if op.has("ship"):
+					lines.append(UiKit.color_tag("[b]Captured: %s[/b] (%s) joins your fleet" % [op["ship"], data.units[op["unit"]].get("name", op["unit"])], Palette.GOOD))
 				if op.has("tech"):
 					lines.append(UiKit.color_tag("[b]Stolen: %s[/b] (you know it now)" % data.techs[op["tech"]]["name"], Palette.GOOD))
 				for k in ["credits", "alloys"]:
@@ -2015,6 +2022,12 @@ func _describe(e: Dictionary) -> String:
 			if e.get("razed", true):
 				losses.append("the system is lost")
 			return UiKit.color_tag("   Raiders plundered %s: %s" % [s.planets[e["planet"]].name, ", ".join(losses)], Palette.BAD)
+		GalaxyEvents.SHIP_CAPTURED:
+			if e["faction"] == player_faction:
+				return UiKit.color_tag("[b]Boarders take the %s (%s): she flies for you now[/b]" % [e["ship"], data.units[e["unit"]].get("name", e["unit"])], Palette.GOOD)
+			if e["from"] == player_faction:
+				return UiKit.color_tag("[b]The %s board and take your %s[/b]" % [s.faction(e["faction"])["name"], e["ship"]], Palette.BAD)
+			return ""
 		GalaxyEvents.DEN_CLEARED:
 			if e["faction"] != player_faction:
 				return ""
