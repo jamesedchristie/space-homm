@@ -73,17 +73,26 @@ func _build_colonies(engine: GalaxyEngine, faction_id: String, interactive: bool
 	var list := _lists[0]
 	var data := engine.data
 	var income := EmpireRules.income(engine, faction_id)
-	list.add_child(_text("Income per turn: %s" % _resource_text(engine, income, true)))
-	var strategic := PackedStringArray()
-	for k in DepositRules.strategic(engine.data):
-		strategic.append(UiKit.color_tag("◆ %d %s (%+d)" % [int(engine.state.resources[faction_id].get(k, 0)),
-				DepositRules.resource_name(engine.data, k).to_lower(), int(income.get(k, 0))], DepositRules.color(engine.data, k)))
-	list.add_child(_text("Strategic resources in store: %s" % ", ".join(strategic)))
+	# Headline tiles: every resource in store with its income, then population and upkeep.
+	var tiles := HFlowContainer.new()
+	tiles.add_theme_constant_override("h_separation", 8)
+	tiles.add_theme_constant_override("v_separation", 8)
+	for k: String in data.resources:
+		var res: Dictionary = data.resources[k]
+		var have := int(engine.state.resources[faction_id].get(k, 0))
+		var per := int(income.get(k, 0))
+		var color := Color(res.get("color", "#ffffff"))
+		var value := str(have) if res.get("kind", "") != "flow" else "%+d" % per
+		var caption := ("%s  %+d/turn" % [res.get("name", k), per]) if res.get("kind", "") != "flow" else "%s / turn" % res.get("name", k)
+		tiles.add_child(UiKit.stat_tile(UiKit.resource_pip(data, k, 14), value, caption, color, res.get("description", "")))
 	var upkeep := int(income["upkeep"])
 	var fleet_cost := EmpireRules.fleet_upkeep(engine, faction_id)
-	list.add_child(_text(UiKit.color_tag("Ships cost %d credits a turn to keep; your colonies support %d for free, so you pay %d (already counted in the credits above). Population: %d across %d colonies." % [
-			fleet_cost, EmpireRules.free_upkeep(engine, faction_id), upkeep, EmpireRules.total_population(engine, faction_id),
-			EmpireRules.colony_count(engine, faction_id)], Palette.TEXT_DIM)))
+	tiles.add_child(UiKit.stat_tile(UiKit.glyph("pop", Palette.GOOD), str(EmpireRules.total_population(engine, faction_id)),
+			"Population · %d colonies" % EmpireRules.colony_count(engine, faction_id), Palette.GOOD))
+	tiles.add_child(UiKit.stat_tile(UiKit.glyph("ship", Palette.TEXT_DIM), ("-%d" % upkeep) if upkeep > 0 else "0", "Fleet upkeep / turn", Palette.TEXT_DIM,
+			"Ships cost %d credits a turn to keep; your colonies support %d for free, so you pay %d (already counted in credits income)." % [
+			fleet_cost, EmpireRules.free_upkeep(engine, faction_id), upkeep]))
+	list.add_child(tiles)
 	if int(engine.state.resources[faction_id]["credits"]) < 0:
 		list.add_child(_text(UiKit.color_tag("Budget crisis: the treasury is in debt. Colonies don't grow, fleets don't repair and ships lose hull until you are in the black.", Palette.BAD)))
 	var active: Array = engine.state.modifiers.get(faction_id, [])
@@ -113,9 +122,23 @@ func _build_colonies(engine: GalaxyEngine, faction_id: String, interactive: bool
 				if int(y[k]) != 0 and data.resources.has(k):
 					parts.append("%+d %s" % [int(y[k]), DepositRules.resource_name(data, k).to_lower()])
 			var pid := planet.id
-			var chip := UiKit.button("%s: %s  %s" % [planet.name, ", ".join(names) if not names.is_empty() else "outpost", " ".join(parts)],
-					func() -> void: system_requested.emit(pid))
-			chip.add_theme_font_size_override("font_size", 12)
+			var chip := UiKit.button("", func() -> void: system_requested.emit(pid))
+			chip.tooltip_text = "%s: %s\n%s" % [planet.name, ", ".join(names) if not names.is_empty() else "outpost", " ".join(parts)]
+			var inner := HBoxContainer.new()
+			inner.add_theme_constant_override("separation", 6)
+			inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+			var owner_f := engine.state.faction(faction_id)
+			for b in planet.buildings:
+				inner.add_child(UiKit.thumb(Thumbnails.building(data, b, owner_f.get("species", ""),
+						Palette.team_color(owner_f.get("team", 0)), Vector2i(72, 48)), Vector2(40, 28)))
+			inner.add_child(UiKit.label(planet.name, 13, Palette.TEXT))
+			var yc := UiKit.yield_chips(data, y, 11)
+			yc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			inner.add_child(yc)
+			chip.add_child(inner)
+			chip.custom_minimum_size = Vector2(0, 38)
+			inner.resized.connect(func() -> void: chip.custom_minimum_size = Vector2(inner.get_combined_minimum_size().x + 8, 38))
 			flow.add_child(chip)
 		list.add_child(flow)
 
@@ -136,17 +159,29 @@ func _colony_row(engine: GalaxyEngine, planet: Planet, faction_id: String, inter
 	pills.add_theme_constant_override("h_separation", 4)
 	for b in planet.colonies():
 		var grow := EmpireRules.turns_to_grow(engine, b, faction_id)
-		pills.add_child(UiKit.pill("Pop %d/%d%s" % [EmpireRules.pop(b), EmpireRules.pop_cap(engine, b, faction_id),
-				("  +1 in %dt" % grow) if grow > 0 else ""], Palette.GOOD))
+		pills.add_child(UiKit.icon_chip("pop", "%d/%d%s" % [EmpireRules.pop(b), EmpireRules.pop_cap(engine, b, faction_id),
+				("  +1 in %d" % grow) if grow > 0 else ""], Palette.GOOD, "Population (next in %d turns)" % grow if grow > 0 else "Population"))
 	var y := EmpireRules.planet_yields(engine, planet)
 	for k: String in y:
 		if int(y[k]) != 0 and data.resources.has(k):
-			pills.add_child(UiKit.pill("%+d %s" % [int(y[k]), DepositRules.resource_name(data, k).to_lower()], Color(data.resources[k]["color"])))
+			pills.add_child(UiKit.resource_chip(data, k, "%+d" % int(y[k])))
 	row.add_child(pills)
 	# Now building: name, progress and what's queued after it.
 	var building := VBoxContainer.new()
 	building.custom_minimum_size = Vector2(190, 0)
 	row.add_child(building)
+	var faction := engine.state.faction(faction_id)
+	var team := Palette.team_color(faction.get("team", 0))
+	var now: Dictionary = planet.queue if not planet.queue.is_empty() else (planet.backlog[0] if not planet.backlog.is_empty() else {})
+	var pic: Texture2D = null
+	match str(now.get("kind", "")):
+		"unit":
+			pic = Thumbnails.unit(data, now["item"], faction.get("species", ""), team, Vector2i(88, 56))
+		"building":
+			pic = Thumbnails.building(data, now["item"], faction.get("species", ""), team, Vector2i(88, 56))
+	var art := UiKit.thumb(pic, Vector2(58, 38))
+	row.add_child(art)
+	row.move_child(art, row.get_child_count() - 2)
 	if not planet.queue.is_empty():
 		var q := planet.queue
 		building.add_child(UiKit.label(SystemView._queue_name(data, planet), 13, Palette.ACTIVE))

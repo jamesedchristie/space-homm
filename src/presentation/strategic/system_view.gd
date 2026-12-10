@@ -20,7 +20,7 @@ signal next_system_requested
 ## The player switched a colony's governor (Planet.auto_build) on or off.
 signal governor_toggled(planet_id: String, on: bool)
 
-const SIDE_W := 452.0
+const SIDE_W := 512.0
 
 var _map: SystemMap
 var _title: Label
@@ -344,16 +344,34 @@ func _body_card(planet: Planet, b: Dictionary, ships: Array[Dictionary]) -> Cont
 	_text(box, deposit_lines(_engine, _viewer, planet, b), 12)
 	if EmpireRules.is_offline(_engine, b):
 		_text(box, UiKit.color_tag("Raided: offline for %d more turn(s), no yields or extraction." % EmpireRules.offline_turns(_engine, b), Palette.BAD), 12)
-	var built := PackedStringArray()
-	for building_id: String in b["buildings"]:
-		built.append(data.buildings[building_id]["name"])
-	if built.is_empty():
+	if b["buildings"].is_empty():
 		_text(box, UiKit.color_tag(def.get("description", ""), Palette.TEXT_DIM), 12)
 	else:
-		_text(box, "%s  ·  %s" % [", ".join(built), EmpirePanel._resource_text(_engine, EmpireRules.body_yields(_engine, b, planet.owner), true)])
+		# What stands here, as pictures (names in the tooltips), and what it yields.
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var owner_faction := _engine.state.faction(planet.owner)
+		for building_id: String in b["buildings"]:
+			var bdef: Dictionary = data.buildings[building_id]
+			var tex := Thumbnails.building(data, building_id, owner_faction.get("species", ""),
+					Palette.team_color(owner_faction.get("team", 0)), Vector2i(96, 64))
+			var cell := VBoxContainer.new()
+			cell.add_theme_constant_override("separation", 0)
+			cell.tooltip_text = "%s\n%s" % [bdef["name"], bdef.get("description", "")]
+			cell.mouse_filter = Control.MOUSE_FILTER_PASS
+			if tex != null:
+				cell.add_child(UiKit.thumb(tex, Vector2(72, 48)))
+			var nl := UiKit.label(bdef["name"], 10, Palette.TEXT_DIM)
+			nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			nl.custom_minimum_size = Vector2(72, 0)
+			nl.clip_text = true
+			nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			cell.add_child(nl)
+			row.add_child(cell)
+		box.add_child(row)
+		box.add_child(UiKit.yield_chips(data, EmpireRules.body_yields(_engine, b, planet.owner)))
 	if "colony" in b["buildings"]:
-		_text(box, _population_text(_engine, b, planet.owner) + UiKit.color_tag("\nColony slots %d/%d" % [
-				EmpireRules.main_buildings(_engine, b).size() - 1, EmpireRules.colony_slots(_engine, b, planet.owner)], Palette.TEXT_DIM), 12)
+		_text(box, UiKit.color_tag(_population_text(_engine, b, planet.owner), Palette.TEXT_DIM), 11)
 	_body_actions(box, planet, b, ships)
 	return _finish(box)
 
@@ -484,7 +502,8 @@ func _ships_card(planet: Planet, ships: Array[Dictionary]) -> Control:
 
 # --- Production: the queue and the build menu ---------------------------------------
 
-const TILE_W := 206.0
+const TILE_W := 156.0
+const TILE_H := 128.0
 const KIND_COLORS := {"building": Color(0.45, 0.85, 0.6), "civilian": Color(0.5, 0.8, 1.0), "warship": Color(1.0, 0.62, 0.35),
 		"megaproject": Color(1.0, 0.82, 0.35)}
 
@@ -501,22 +520,23 @@ func _fill_stats(planet: Planet, mine: bool) -> void:
 	var yields := EmpireRules.planet_yields(_engine, planet)
 	for k: String in yields:
 		if int(yields[k]) != 0 and data.resources.has(k):
-			_stats.add_child(UiKit.pill("%+d %s" % [int(yields[k]), DepositRules.resource_name(data, k).to_lower()],
-					Color(data.resources[k]["color"]), "Per turn from this system.", 13))
+			_stats.add_child(UiKit.resource_chip(data, k, "%+d" % int(yields[k]),
+					"%+d %s per turn from this system." % [int(yields[k]), DepositRules.resource_name(data, k).to_lower()]))
 	for b in planet.colonies():
 		var cap := EmpireRules.pop_cap(_engine, b, planet.owner)
 		var pop := EmpireRules.pop(b)
 		var grow := EmpireRules.turns_to_grow(_engine, b, planet.owner)
-		_stats.add_child(UiKit.pill("Pop %d/%d%s" % [pop, cap, "" if pop >= cap else "  ·  +1 in %dt" % grow], Palette.GOOD,
-				"Population (growth fills over time; every 2 pop opens a building slot).", 13))
+		_stats.add_child(UiKit.icon_chip("pop", "%d/%d%s" % [pop, cap, "" if pop >= cap else "  +1 in %d" % grow], Palette.GOOD,
+				"Population %d of %d%s. Growth fills over time; every 2 pop opens a building slot." % [pop, cap,
+				"" if pop >= cap else ", the next in %d turns" % grow]))
 		var used := EmpireRules.main_buildings(_engine, b).size() - 1
 		var slots := EmpireRules.colony_slots(_engine, b, planet.owner)
-		_stats.add_child(UiKit.pill("Slots %d/%d" % [used, slots], Palette.ACTIVE if used < slots else Palette.TEXT_DIM,
-				"Colony buildings in use / available now (the world holds %d at most)." % EmpireRules.world_slots(_engine, b, planet.owner), 13))
+		_stats.add_child(UiKit.icon_chip("building", "%d/%d" % [used, slots], Palette.ACTIVE if used < slots else Palette.TEXT_DIM,
+				"Colony buildings %d of %d slots in use (the world holds %d at most)." % [used, slots, EmpireRules.world_slots(_engine, b, planet.owner)]))
 	var guns := EmpireRules.defense_units(_engine, planet).size()
 	if guns > 0:
-		_stats.add_child(UiKit.pill("%d gun%s" % [guns, "" if guns == 1 else "s"], Palette.BAD if not mine else Palette.SHIELDS,
-				"Orbital batteries and platforms: any attacker has to beat them.", 13))
+		_stats.add_child(UiKit.icon_chip("weapon", str(guns), Palette.BAD if not mine else Palette.SHIELDS,
+				"%d orbital gun%s (batteries and platforms): any attacker has to beat them." % [guns, "" if guns == 1 else "s"]))
 	if planet.is_blockaded():
 		_stats.add_child(UiKit.pill("BLOCKADED", Palette.BAD, "No production, no growth while an enemy fleet holds the system.", 13))
 	if planet.auto_build:
@@ -550,7 +570,7 @@ func _queue_card(planet: Planet) -> Control:
 		var left := int(q["turns"]) - int(q["progress"])
 		eta = left
 		var row := _queue_row(_queue_name(data, planet), _kind_color(q["kind"], q["item"]), "%d turn%s" % [left, "" if left == 1 else "s"],
-				float(q["progress"]) / maxf(float(q["turns"]), 1.0))
+				float(q["progress"]) / maxf(float(q["turns"]), 1.0), q["kind"], q["item"])
 		row.add_child(_mini_button("✕", "Cancel: all the cost back before any work went in, half after.", func() -> void:
 			command_requested.emit(ManageQueueCommand.new(planet.owner, planet.id, "cancel"))))
 		box.add_child(row)
@@ -571,7 +591,7 @@ func _queue_card(planet: Planet) -> Control:
 			var short := EmpireRules.afford_error(_engine, planet.owner, cost)
 			when = "waiting: " + short.trim_prefix(EmpireRules.NOT_ENOUGH).split(" (")[0] if not short.is_empty() else "next"
 		eta += turns * (count - 1)
-		var row := _queue_row(label, _kind_color(e["kind"], e["item"]), when, -1.0)
+		var row := _queue_row(label, _kind_color(e["kind"], e["item"]), when, -1.0, e["kind"], e["item"])
 		var idx := i
 		var rep := _mini_button("⟳", "Repeat: keep building this for good (a production schedule).", func() -> void:
 			command_requested.emit(ManageQueueCommand.new(planet.owner, planet.id, "repeat", idx)))
@@ -584,15 +604,30 @@ func _queue_card(planet: Planet) -> Control:
 		row.add_child(_mini_button("✕", "Remove from the queue (nothing is paid until it starts).", func() -> void:
 			command_requested.emit(ManageQueueCommand.new(planet.owner, planet.id, "remove", idx))))
 		box.add_child(row)
-	box.add_child(UiKit.label("Click a tile to queue it  ·  Shift: ×5  ·  Ctrl: repeat forever", 11, Palette.TEXT_DIM))
+	box.tooltip_text = "Click a tile to queue it. Shift: ×5. Ctrl: repeat forever."
 	return _finish(box)
 
 
-func _queue_row(text: String, color: Color, right: String, progress: float) -> HBoxContainer:
+## A small picture of a queued ship or building (null for wonders).
+func _item_thumb(kind: String, item: String) -> Texture2D:
+	var faction := _engine.state.faction(_viewer)
+	var team := Palette.team_color(faction.get("team", 0))
+	match kind:
+		"unit":
+			return Thumbnails.unit(_engine.data, item, faction.get("species", ""), team, Vector2i(88, 56))
+		"building":
+			return Thumbnails.building(_engine.data, item, faction.get("species", ""), team, Vector2i(88, 56))
+	return null
+
+
+func _queue_row(text: String, color: Color, right: String, progress: float, kind: String = "", item: String = "") -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	var dot := UiKit.label("■", 12, color)
-	row.add_child(dot)
+	var pic := _item_thumb(kind, item)
+	if pic != null:
+		row.add_child(UiKit.thumb(pic, Vector2(44, 28)))
+	else:
+		row.add_child(UiKit.label("■", 12, color))
 	var l := UiKit.label(text, 14, Palette.TEXT)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.clip_text = true
@@ -652,7 +687,7 @@ func _build_card(planet: Planet) -> Control:
 				return ca
 			return RoleRules.unit_cost(data, a["id"]) < RoleRules.unit_cost(data, b["id"]))
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	box.add_child(grid)
@@ -661,7 +696,8 @@ func _build_card(planet: Planet) -> Control:
 	return _finish(box)
 
 
-## One build tile: name and tag on top, cost chips and turns below. Click queues it.
+## One build tile: a picture of the ship or building, its name, and its cost as pips (the full
+## description is in the tooltip). Click queues it.
 func _tile(planet: Planet, o: Dictionary) -> Button:
 	var data := _engine.data
 	var color := _kind_color(o["kind"], o["id"])
@@ -669,29 +705,29 @@ func _tile(planet: Planet, o: Dictionary) -> Button:
 	if o["kind"] == "unit":
 		var def: Dictionary = data.units[o["id"]]
 		tag = RoleRules.class_of(def) if not Fleet.is_civilian_unit(data, o["id"]) else "civilian"
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(TILE_W, 54)
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.text = "%s%s\n%s  ·  %dt" % [o["name"], ("  [%s]" % tag) if not tag.is_empty() else "", EmpireRules.cost_text(_engine, o["cost"]), o["turns"]]
-	b.add_theme_font_size_override("font_size", 13)
-	for state_name in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.06, 0.09, 0.15, 0.95) if state_name != "hover" else Color(0.09, 0.14, 0.22, 0.98)
-		sb.border_color = Color(color, 0.85 if state_name == "hover" else (0.2 if state_name == "disabled" else 0.45))
-		sb.set_border_width_all(1)
-		sb.border_width_left = 4
-		sb.set_corner_radius_all(5)
-		sb.content_margin_left = 10
-		sb.content_margin_right = 6
-		sb.content_margin_top = 4
-		sb.content_margin_bottom = 4
-		b.add_theme_stylebox_override(state_name, sb)
+	var faction := _engine.state.faction(planet.owner)
+	var team := Palette.team_color(faction.get("team", 0))
+	var style: String = faction.get("species", "")
+	var art: Variant = null
+	match o["kind"]:
+		"unit":
+			art = Thumbnails.unit(data, o["id"], style, team, Vector2i(150, 84))
+		"building":
+			art = Thumbnails.building(data, o["id"], style, team, Vector2i(150, 84))
+	if art == null:
+		var icon := TechIcon.new("megaproject" if o["kind"] == "megaproject" else "building", color)
+		icon.custom_minimum_size = Vector2(54, 54)
+		art = icon
 	var probe := QueueBuildCommand.new(planet.owner, planet.id, o["kind"], o["id"], o["body"])
 	var error := _engine.validate(probe)
-	b.disabled = not _interactive or not error.is_empty()
-	b.tooltip_text = _tile_tip(o) + ("\n\n" + error if not error.is_empty() else
-			("\n\nQueued behind the current build: paid when it starts." if not planet.queue.is_empty() else ""))
+	var blocked := not error.is_empty()
+	var b := UiKit.picture_tile(art, o["name"], UiKit.cost_row(data, o["cost"], int(o["turns"]), 12, blocked),
+			color, Vector2(TILE_W, TILE_H), tag, color)
+	b.disabled = not _interactive or blocked
+	if blocked:
+		b.modulate = Color(1, 1, 1, 0.55)
+	b.tooltip_text = "%s\n%s\n\n%s" % [o["name"], EmpireRules.cost_text(_engine, o["cost"]) + "  ·  %d turns" % int(o["turns"]), _tile_tip(o)] \
+			+ ("\n\n" + error if blocked else ("\n\nQueued behind the current build: paid when it starts." if not planet.queue.is_empty() else ""))
 	b.pressed.connect(func() -> void:
 		var count: int = 5 if Input.is_key_pressed(KEY_SHIFT) and o["kind"] == "unit" else 1
 		var repeat: bool = (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)) and o["kind"] == "unit"

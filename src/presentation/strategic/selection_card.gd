@@ -3,9 +3,10 @@ extends VBoxContainer
 ## The right-hand info panel: a structured card for whatever is selected (fleet, system,
 ## mission site) instead of a wall of text. Built from a plain dictionary:
 ##   {"title", "subtitle", "subtitle_color",
-##    "pills": [{"text", "color"?, "tooltip"?}],          small stat chips under the title
+##    "pills": [{"text", "color"?, "tooltip"?, "icon"?: TechIcon kind, "resource"?: id}],  small stat chips
+##                                                          (with an icon glyph or a resource pip when given)
 ##    "section": "Ships",                                    caption over the rows (optional)
-##    "rows": [{"text", "tag"?, "tag_color"?, "bar"?: 0..1, "bar_color"?, "value"?, "tooltip"?}],
+##    "rows": [{"text", "thumb"?: Texture2D, "tag"?, "tag_color"?, "bar"?: 0..1, "bar_color"?, "value"?, "tooltip"?}],
 ##    "notes": [{"text", "color"?}],                        short status lines (keep to 2-3)
 ##    "actions": [{"id", "label", "tooltip"?, "disabled"?}]}  buttons; pressing one emits action_pressed
 ## Long explanations belong in tooltips, not on the card.
@@ -33,7 +34,12 @@ func show_card(card: Dictionary) -> void:
 		flow.add_theme_constant_override("h_separation", 4)
 		flow.add_theme_constant_override("v_separation", 4)
 		for p: Dictionary in pills:
-			flow.add_child(_pill(str(p["text"]), p.get("color", Palette.TEXT), str(p.get("tooltip", ""))))
+			if p.has("resource"):
+				flow.add_child(UiKit.resource_chip(DataRegistry.get_default(), p["resource"], str(p["text"]), str(p.get("tooltip", "")), 12))
+			elif p.has("icon"):
+				flow.add_child(UiKit.icon_chip(p["icon"], str(p["text"]), p.get("color", Palette.TEXT), str(p.get("tooltip", "")), 12))
+			else:
+				flow.add_child(_pill(str(p["text"]), p.get("color", Palette.TEXT), str(p.get("tooltip", ""))))
 		add_child(flow)
 	var rows: Array = card.get("rows", [])
 	if not rows.is_empty():
@@ -93,6 +99,8 @@ func _row(r: Dictionary) -> Control:
 	row.add_theme_constant_override("separation", 6)
 	row.tooltip_text = str(r.get("tooltip", ""))
 	row.mouse_filter = Control.MOUSE_FILTER_PASS if not row.tooltip_text.is_empty() else Control.MOUSE_FILTER_IGNORE
+	if r.get("thumb") is Texture2D:
+		row.add_child(UiKit.thumb(r["thumb"], Vector2(46, 28)))
 	var name := UiKit.label(str(r.get("text", "")), 13, r.get("color", Palette.TEXT))
 	name.clip_text = true
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL

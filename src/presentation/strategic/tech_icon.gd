@@ -6,6 +6,8 @@ extends Control
 
 var kind := "science"
 var color := Color.WHITE
+## No disc behind the motif: a bare glyph for inline stats (UiKit.icon_stat).
+var plain := false
 
 
 func _init(p_kind: String = "science", p_color: Color = Color.WHITE) -> void:
@@ -86,10 +88,11 @@ static func _effect_kind(e: Dictionary) -> String:
 func _draw() -> void:
 	var c := size / 2.0
 	var r := minf(size.x, size.y) / 2.0 - 1.0
-	draw_circle(c, r, Color(color, 0.12))
-	draw_arc(c, r, 0, TAU, 32, Color(color, 0.55), 1.5, true)
-	var s := r * 0.62  # motif radius
-	var w := 2.0
+	if not plain:
+		draw_circle(c, r, Color(color, 0.12))
+		draw_arc(c, r, 0, TAU, 32, Color(color, 0.55), 1.5, true)
+	var s := r * (0.92 if plain else 0.62)  # motif radius
+	var w := 2.0 if size.x >= 30.0 else 1.5
 	match kind:
 		"weapon":
 			draw_arc(c, s * 0.72, 0, TAU, 24, color, w, true)
@@ -179,6 +182,14 @@ func _draw() -> void:
 			draw_rect(box, color, false, w)
 			draw_line(box.position, box.end, Color(color, 0.7), 1.5, true)
 			draw_line(Vector2(box.end.x, box.position.y), Vector2(box.position.x, box.end.y), Color(color, 0.7), 1.5, true)
+		"turns":
+			draw_arc(c, s * 0.85, 0, TAU, 24, color, w, true)
+			draw_line(c, c + Vector2(0, -s * 0.6), color, w, true)
+			draw_line(c, c + Vector2(s * 0.42, 0), color, w, true)
+		"pop":
+			draw_circle(c + Vector2(0, -s * 0.45), s * 0.32, color)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.7, s * 0.9), c + Vector2(-s * 0.55, s * 0.05),
+					c + Vector2(0, -s * 0.05), c + Vector2(s * 0.55, s * 0.05), c + Vector2(s * 0.7, s * 0.9)]), color)
 		"gate":
 			draw_arc(c, s * 0.8, 0, TAU, 32, color, 3.0, true)
 			draw_circle(c, s * 0.45, Color(color, 0.3))

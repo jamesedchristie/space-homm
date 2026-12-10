@@ -1393,8 +1393,8 @@ func _resource_pills(yields: Dictionary) -> Array:
 	for k: String in yields:
 		if not data.resources.has(k) or int(yields[k]) == 0:
 			continue
-		out.append({"text": "%+d %s" % [int(yields[k]), DepositRules.resource_name(data, k).to_lower()],
-				"color": Color(data.resources[k]["color"])})
+		out.append({"resource": k, "text": "%+d" % int(yields[k]),
+				"tooltip": "%+d %s per turn" % [int(yields[k]), DepositRules.resource_name(data, k).to_lower()]})
 	return out
 
 
@@ -1407,12 +1407,14 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 		card["pills"].append({"text": {"explore": "Exploring", "hold": "Holding"}.get(fleet.auto, "Automated"), "color": Palette.SHIELDS,
 				"tooltip": "Acts on its own at the start of each turn."})
 	if mine:
-		card["pills"].append({"text": "Moves %d/%d" % [fleet.moves_left, engine.fleet_speed(fleet)],
-				"color": Palette.ACTIVE if fleet.moves_left > 0 else Palette.TEXT_DIM, "tooltip": "Hexes this fleet can still fly this turn."})
-		card["pills"].append({"text": "Sensors %d" % engine.fleet_sensor(fleet), "color": Palette.TEXT_DIM, "tooltip": "How far this fleet sees."})
+		card["pills"].append({"icon": "engine", "text": "%d/%d" % [fleet.moves_left, engine.fleet_speed(fleet)],
+				"color": Palette.ACTIVE if fleet.moves_left > 0 else Palette.TEXT_DIM,
+				"tooltip": "Moves: %d of %d hexes left this turn." % [fleet.moves_left, engine.fleet_speed(fleet)]})
+		card["pills"].append({"icon": "sensor", "text": str(engine.fleet_sensor(fleet)), "color": Palette.TEXT_DIM,
+				"tooltip": "Sensors: sees %d hexes." % engine.fleet_sensor(fleet)})
 		var here := engine.state.planet_at(fleet.cell)
 		if here != null and here.owner == fleet.owner:
-			card["pills"].append({"text": "Repairing", "color": Palette.GOOD,
+			card["pills"].append({"icon": "repair", "text": "Repairing", "color": Palette.GOOD,
 					"tooltip": "At your own system: %d%% hull repaired per turn." % roundi(GalaxyEngine.REPAIR_RATE * 100)})
 	var commander := engine.state.commander_of(fleet)
 	if commander != null:
@@ -1429,6 +1431,7 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 	elif mine and not fleet.is_civilian_only(data):
 		card["pills"].append({"text": "No commander", "color": Palette.TEXT_DIM, "tooltip": "Assign a hero at a system you own (Heroes, H)."})
 	card["section"] = "Ships"
+	var team_color := Palette.team_color(faction["team"])
 	for ship in fleet.ships:
 		var def: Dictionary = data.units[ship["unit"]]
 		var max_hull := int(def["stats"]["max_hull"])
@@ -1438,7 +1441,8 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 		var row := {"text": ("%d× %s" % [n, ship["name"]]) if n > 1 else ship["name"], "bar": frac,
 				"bar_color": Palette.HULL if frac > 0.5 else Palette.BAD,
 				"value": ("%d/%d" % [ship["hull"], max_hull]) if n == 1 else "%d ships" % n,
-				"tooltip": "%s\n%s" % [def.get("name", ""), RoleRules.summary(data, def)]}
+				"tooltip": "%s\n%s" % [def.get("name", ""), RoleRules.summary(data, def)],
+				"thumb": Thumbnails.unit(data, ship["unit"], faction.get("species", ""), team_color, Vector2i(92, 56))}
 		if not cls.is_empty():
 			row["tag"] = {"strike": "strike", "escort": "escort", "capital": "capital", "station": "station"}.get(cls, def.get("name", ""))
 			row["tag_color"] = {"strike": Color("ff9a5a"), "escort": Color("6ad0ff"), "capital": Color("d8a8ff")}.get(cls, Palette.TEXT_DIM)

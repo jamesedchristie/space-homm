@@ -10,7 +10,7 @@ extends PanelContainer
 signal command_requested(cmd: GalaxyCommand)
 signal closed
 
-const CARD := Vector2(240, 104)
+const CARD := Vector2(260, 108)
 const GAP := Vector2(70, 18)
 const MARGIN := Vector2(24, 48)
 
@@ -187,38 +187,63 @@ func _card(engine: GalaxyEngine, faction_id: String, tech_id: String, tech: Dict
 		command_requested.emit(SetResearchCommand.new(faction_id, tech_id))
 		show_tree(engine, faction_id, interactive))
 	card.tooltip_text = "%s\n%s" % [tech.get("name", tech_id), tech.get("description", "")]
-	var text := UiKit.rich_text(11)
-	text.scroll_following = false
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.position = Vector2(56, 6)
-	text.size = rect.size - Vector2(62, 10)
 	var icon_color := accent if status != ResearchRules.LOCKED else Palette.TEXT_DIM.darkened(0.1)
 	var icon := TechIcon.new(TechIcon.kind_for(tech), icon_color)
 	icon.position = Vector2(10, 10)
 	card.add_child(icon)
-	var state_text := ""
-	match status:
-		ResearchRules.KNOWN:
-			state_text = UiKit.color_tag("Researched", Palette.GOOD)
-		ResearchRules.LOCKED:
-			state_text = UiKit.color_tag("Locked", Palette.TEXT_DIM)
-		_:
-			state_text = UiKit.color_tag("Researching" if current else "Click to research", Palette.ACTIVE if current else Palette.SHIELDS)
+	# What it unlocks, as a picture: the ship or building itself.
+	var faction := engine.state.faction(faction_id)
+	var team := Palette.team_color(faction.get("team", 0))
+	var pic: Texture2D = null
+	for e: Dictionary in tech.get("effects", []):
+		match str(e.get("type", "")):
+			"unlock_unit":
+				pic = Thumbnails.unit(engine.data, e["unit"], faction.get("species", ""), team, Vector2i(110, 70))
+			"unlock_building":
+				pic = Thumbnails.building(engine.data, e["building"], faction.get("species", ""), team, Vector2i(110, 70))
+		if pic != null:
+			break
+	var text_w := rect.size.x - 62.0
+	if pic != null:
+		var art := UiKit.thumb(pic, Vector2(84, 54))
+		art.position = Vector2(rect.size.x - 90, rect.size.y - 60)
+		art.size = Vector2(84, 54)
+		art.modulate = Color(1, 1, 1, 0.45) if status == ResearchRules.LOCKED else Color.WHITE
+		card.add_child(art)
+	var text := UiKit.rich_text(11)
+	text.scroll_following = false
+	text.scroll_active = false
+	text.clip_contents = true
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text.position = Vector2(56, 6)
+	text.size = Vector2(text_w, rect.size.y - 10)
+	# Cost top-right; the card's colour says its state (green known, blue open, gold researching).
+	var cost := UiKit.icon_stat("science", str(ResearchRules.cost(engine, tech_id)), Palette.TEXT_DIM, 11)
+	cost.position = Vector2(rect.size.x - 46, 5)
+	card.add_child(cost)
+	if status == ResearchRules.KNOWN:
+		var done := UiKit.label("✓", 16, Palette.GOOD)
+		done.position = Vector2(14, rect.size.y - 28)
+		card.add_child(done)
 	# Resources the tech burns when it completes (Hyperdrive: exotic matter and volatiles).
 	var needs := ResearchRules.resource_cost(engine, tech_id)
 	if not needs.is_empty() and status != ResearchRules.KNOWN:
-		var parts := PackedStringArray()
+		var need_row := HBoxContainer.new()
+		need_row.add_theme_constant_override("separation", 6)
+		need_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		for k: String in needs:
 			var have := int(engine.state.resources[faction_id].get(k, 0))
-			parts.append(UiKit.color_tag("◆%d/%d %s" % [mini(have, int(needs[k])), int(needs[k]), DepositRules.resource_name(engine.data, k).to_lower()],
+			need_row.add_child(UiKit.resource_pip(engine.data, k, 9))
+			need_row.add_child(UiKit.label("%d/%d" % [mini(have, int(needs[k])), int(needs[k])], 11,
 					DepositRules.color(engine.data, k) if have >= int(needs[k]) else Palette.BAD))
-		state_text += "  " + " ".join(parts)
+		need_row.position = Vector2(56, rect.size.y - 20)
+		card.add_child(need_row)
 		card.tooltip_text += "\nCompletes only with %s in store (spent then)." % EmpireRules.cost_text(engine, needs)
 	var name_color := Palette.TEXT if status != ResearchRules.LOCKED else Palette.TEXT_DIM
-	text.text = "[b]%s[/b]   %s\n%s\n%s" % [UiKit.color_tag(tech.get("name", tech_id), name_color),
-			UiKit.color_tag("%d" % ResearchRules.cost(engine, tech_id), Palette.TEXT_DIM),
-			UiKit.color_tag(tech.get("description", ""), Palette.TEXT_DIM if status == ResearchRules.LOCKED else Palette.TEXT),
-			state_text]
+	var desc_w := text_w - (90.0 if pic != null else 0.0)
+	text.text = "[b]%s[/b]\n%s" % [UiKit.color_tag(tech.get("name", tech_id), name_color),
+			UiKit.color_tag(tech.get("description", ""), Palette.TEXT_DIM if status != ResearchRules.AVAILABLE or current else Palette.TEXT)]
+	text.size.x = maxf(desc_w, 100.0) if pic != null else text_w - 40.0
 	card.add_child(text)
 	if current:
 		var r: Dictionary = engine.state.research[faction_id]

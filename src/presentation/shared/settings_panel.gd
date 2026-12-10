@@ -83,6 +83,24 @@ func _ready() -> void:
 		GameSettings.save())
 	look_row.add_child(look)
 	add_child(look_row)
+	var size_row := HBoxContainer.new()
+	size_row.add_theme_constant_override("separation", 10)
+	var size_label := UiKit.label("Interface size", 14, Palette.TEXT)
+	size_label.custom_minimum_size = Vector2(110, 0)
+	size_row.add_child(size_label)
+	var size_pick := OptionButton.new()
+	var size_names := ["Small", "Normal", "Large", "Larger"]
+	for i in GameSettings.UI_SCALES.size():
+		size_pick.add_item(size_names[i])
+		if absf(GameSettings.UI_SCALES[i] - GameSettings.ui_scale) < 0.01:
+			size_pick.selected = i
+	size_pick.tooltip_text = "How big menus, text and the HUD are drawn."
+	size_pick.item_selected.connect(func(i: int) -> void:
+		GameSettings.ui_scale = GameSettings.UI_SCALES[i]
+		GameSettings.apply()
+		GameSettings.save())
+	size_row.add_child(size_pick)
+	add_child(size_row)
 	var note := UiKit.label("V switches views in game; the last choice is remembered.", 12, Palette.TEXT_DIM)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(note)

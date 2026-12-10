@@ -75,25 +75,58 @@ func _hero_card(engine: GalaxyEngine, hero: Hero, inv: Array, interactive: bool)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(box)
 
+	# Name and class, an XP bar and status, then badges: details live in the tooltips.
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	head.add_child(UiKit.label(hero.name, 18, Palette.TEXT))
+	head.add_child(UiKit.pill("%s · level %d" % [cls.get("name", ""), hero.level], Palette.ACTIVE, cls.get("description", ""), 12))
+	var status := UiKit.rich_text(13)
+	status.fit_content = true
+	status.scroll_following = false
+	status.autowrap_mode = TextServer.AUTOWRAP_OFF
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.append_text(_status_text(engine, hero))
+	head.add_child(status)
+	box.add_child(head)
 	var next_xp := HeroProgression.xp_for_level(data, hero.level + 1)
-	var xp_text := "XP %d / %d" % [hero.xp, next_xp] if next_xp > 0 else "XP %d (max level)" % hero.xp
-	var info := UiKit.rich_text(13)
-	info.fit_content = true
-	info.scroll_following = false
-	var traits := PackedStringArray()
-	for t in hero.traits:
-		traits.append(data.traits.get(t, {}).get("name", t))
-	var skills := PackedStringArray()
+	var xp_row := HBoxContainer.new()
+	xp_row.add_theme_constant_override("separation", 8)
+	var bar := SelectionCard._Bar.new()
+	bar.frac = clampf(float(hero.xp) / maxf(float(next_xp), 1.0), 0.0, 1.0) if next_xp > 0 else 1.0
+	bar.color = Palette.SHIELDS
+	bar.custom_minimum_size = Vector2(200, 8)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	xp_row.add_child(bar)
+	xp_row.add_child(UiKit.label("XP %d / %d" % [hero.xp, next_xp] if next_xp > 0 else "XP %d · max level" % hero.xp, 11, Palette.TEXT_DIM))
+	box.add_child(xp_row)
+	var badges := HFlowContainer.new()
+	badges.add_theme_constant_override("h_separation", 6)
+	badges.add_theme_constant_override("v_separation", 6)
+	var doctrine: Dictionary = data.statuses.get(HeroBuilder.command_status(hero, data), {})
+	if not doctrine.is_empty():
+		var veteran := "" if hero.level >= HeroBuilder.VETERAN_LEVEL or not cls.has("command_status_veteran") \
+				else " (stronger from level %d)" % HeroBuilder.VETERAN_LEVEL
+		badges.add_child(UiKit.icon_chip("shield", doctrine.get("name", ""), Palette.SHIELDS,
+				"Fleet doctrine (passive, for the fleet this hero commands)%s:\n%s" % [veteran, doctrine.get("description", "")]))
+	var order: Dictionary = data.abilities.get(HeroBuilder.command_order(hero, data), {})
+	if not order.is_empty():
+		badges.add_child(UiKit.icon_chip("megaproject", order.get("name", ""), Palette.ACTIVE,
+				"Hero order (once per battle, from the flagship):\n%s" % order.get("description", "")))
 	for ability_id in HeroBuilder.skills_at(cls, hero.level):
-		skills.append(data.abilities[ability_id].get("name", ability_id))
-	info.append_text("[b]%s[/b]  %s\n%s   ·   %s\n%s\nSkills: %s\nTraits: %s   ·   Loyalty %d\n%s" % [
-			hero.name, UiKit.color_tag("%s, level %d" % [cls.get("name", ""), hero.level], Palette.TEXT_DIM),
-			xp_text, _status_text(engine, hero),
-			UiKit.color_tag(_command_text(data, hero, cls), Palette.TEXT_DIM),
-			", ".join(skills) if not skills.is_empty() else "none",
-			", ".join(traits) if not traits.is_empty() else "none", hero.loyalty,
-			_next_skill_text(data, hero, cls)])
-	box.add_child(info)
+		var ab: Dictionary = data.abilities[ability_id]
+		badges.add_child(UiKit.icon_chip("weapon", ab.get("name", ability_id), Palette.TEXT, "Skill (missions):\n%s" % ab.get("description", "")))
+	for lvl: String in cls.get("skills", {}):
+		if int(lvl) > hero.level:
+			for ability_id: String in cls["skills"][lvl]:
+				var ab: Dictionary = data.abilities[ability_id]
+				badges.add_child(UiKit.icon_chip("logistics", "Lv %s: %s" % [lvl, ab.get("name", ability_id)], Palette.TEXT_DIM,
+						"Unlocks at level %s:\n%s" % [lvl, ab.get("description", "")]))
+			break
+	for t in hero.traits:
+		var tdef: Dictionary = data.traits.get(t, {})
+		badges.add_child(UiKit.pill(tdef.get("name", t), Palette.GOOD, tdef.get("description", ""), 12))
+	badges.add_child(UiKit.icon_chip("pop", "Loyalty %d" % hero.loyalty, Palette.TEXT_DIM, "Loyalty: how firmly this hero stands by you."))
+	box.add_child(badges)
 
 	var can_manage := interactive and hero.can_be_managed()
 	var gear_row := HBoxContainer.new()
@@ -173,25 +206,3 @@ func _status_text(engine: GalaxyEngine, hero: Hero) -> String:
 		Hero.DEAD:
 			return UiKit.color_tag("Killed in action", Palette.BAD)
 	return hero.status
-
-
-func _next_skill_text(data: DataRegistry, hero: Hero, cls: Dictionary) -> String:
-	for lvl: String in cls.get("skills", {}):
-		if int(lvl) > hero.level:
-			var names := PackedStringArray()
-			for ability_id: String in cls["skills"][lvl]:
-				names.append(data.abilities[ability_id].get("name", ability_id))
-			return UiKit.color_tag("Level %s unlocks: %s" % [lvl, ", ".join(names)], Palette.TEXT_DIM)
-	return ""
-
-
-## A commander's fleet doctrine (passive, stronger for a veteran) and hero order (once per battle).
-static func _command_text(data: DataRegistry, hero: Hero, cls: Dictionary) -> String:
-	var doctrine: Dictionary = data.statuses.get(HeroBuilder.command_status(hero, data), {})
-	var out := "Fleet doctrine (%s): %s" % [doctrine.get("name", "none"), doctrine.get("description", "")]
-	if hero.level < HeroBuilder.VETERAN_LEVEL and cls.has("command_status_veteran"):
-		out += " (stronger from level %d)" % HeroBuilder.VETERAN_LEVEL
-	var order: Dictionary = data.abilities.get(HeroBuilder.command_order(hero, data), {})
-	if not order.is_empty():
-		out += "\nHero order (%s): %s" % [order.get("name", ""), order.get("description", "")]
-	return out

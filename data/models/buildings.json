@@ -1,0 +1,3108 @@
+{
+ "bld_colony": {
+  "plating": false,
+  "greebles": false,
+  "description": "Domed city on the surface.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.95,
+    "length": 0.1,
+    "at": [
+     0,
+     -0.05,
+     0
+    ],
+    "material": "rock",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.969,
+    "length": 0.02,
+    "at": [
+     0,
+     0.0,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "sphere",
+    "radius": 0.38,
+    "at": [
+     0,
+     0.02,
+     0
+    ],
+    "material": "glass",
+    "detail": 1,
+    "squash": [
+     1,
+     0.75,
+     1
+    ]
+   },
+   {
+    "type": "sphere",
+    "radius": 0.24,
+    "at": [
+     0.5,
+     0.02,
+     0.25
+    ],
+    "material": "glass",
+    "detail": 1,
+    "squash": [
+     1,
+     0.7,
+     1
+    ]
+   },
+   {
+    "type": "sphere",
+    "radius": 0.2,
+    "at": [
+     -0.45,
+     0.02,
+     -0.35
+    ],
+    "material": "glass",
+    "detail": 1,
+    "squash": [
+     1,
+     0.7,
+     1
+    ]
+   },
+   {
+    "type": "box",
+    "size": [
+     0.12,
+     0.5,
+     0.12
+    ],
+    "at": [
+     -0.15,
+     0.25,
+     0.42
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.1,
+     0.36,
+     0.1
+    ],
+    "at": [
+     0.3,
+     0.18,
+     -0.45
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.14,
+     0.03,
+     0.14
+    ],
+    "at": [
+     -0.15,
+     0.51,
+     0.42
+    ],
+    "material": "glow"
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.03,
+    "length": 0.7,
+    "at": [
+     0.05,
+     0.15,
+     0.05
+    ],
+    "material": "glow",
+    "axis": "x",
+    "segments": 12
+   },
+   {
+    "type": "sphere",
+    "radius": 0.03,
+    "at": [
+     -0.15,
+     0.56,
+     0.42
+    ],
+    "material": "beacon",
+    "detail": 0
+   }
+  ]
+ },
+ "bld_outpost": {
+  "plating": true,
+  "greebles": false,
+  "description": "A prefab hab on legs.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.8,
+    "length": 0.1,
+    "at": [
+     0,
+     -0.05,
+     0
+    ],
+    "material": "rock",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.8160000000000001,
+    "length": 0.02,
+    "at": [
+     0,
+     0.0,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.2,
+    "length": 0.6,
+    "at": [
+     0,
+     0.3,
+     0
+    ],
+    "material": "hull",
+    "axis": "x",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     0.04,
+     0.25,
+     0.04
+    ],
+    "at": [
+     0.22,
+     0.12,
+     0.15
+    ],
+    "material": "dark",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.04,
+     0.25,
+     0.04
+    ],
+    "at": [
+     -0.22,
+     0.12,
+     0.15
+    ],
+    "material": "dark",
+    "mirror": true
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.21,
+    "length": 0.04,
+    "at": [
+     0.18,
+     0.3,
+     0
+    ],
+    "material": "accent",
+    "axis": "x",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.015,
+    "length": 0.4,
+    "at": [
+     -0.1,
+     0.65,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "sphere",
+    "radius": 0.035,
+    "at": [
+     -0.1,
+     0.86,
+     0
+    ],
+    "material": "beacon",
+    "detail": 0
+   },
+   {
+    "type": "box",
+    "size": [
+     0.3,
+     0.02,
+     0.18
+    ],
+    "at": [
+     0.0,
+     0.52,
+     0
+    ],
+    "material": "dark"
+   }
+  ]
+ },
+ "bld_mining_base": {
+  "plating": true,
+  "greebles": false,
+  "description": "A drill rig over a rich seam.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.95,
+    "length": 0.1,
+    "at": [
+     0,
+     -0.05,
+     0
+    ],
+    "material": "rock",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.969,
+    "length": 0.02,
+    "at": [
+     0,
+     0.0,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "rock",
+    "radius": 0.22,
+    "at": [
+     0.45,
+     0.08,
+     0.35
+    ],
+    "seed": 3,
+    "material": "rock"
+   },
+   {
+    "type": "rock",
+    "radius": 0.16,
+    "at": [
+     -0.5,
+     0.06,
+     -0.3
+    ],
+    "seed": 7,
+    "material": "rock"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.06,
+     0.9,
+     0.06
+    ],
+    "at": [
+     -0.12,
+     0.45,
+     -0.12
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.06,
+     0.9,
+     0.06
+    ],
+    "at": [
+     0.12,
+     0.45,
+     -0.12
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.06,
+     0.9,
+     0.06
+    ],
+    "at": [
+     -0.12,
+     0.45,
+     0.12
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.06,
+     0.9,
+     0.06
+    ],
+    "at": [
+     0.12,
+     0.45,
+     0.12
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.34,
+     0.06,
+     0.34
+    ],
+    "at": [
+     0,
+     0.88,
+     0
+    ],
+    "material": "hazard"
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.05,
+    "length": 0.8,
+    "at": [
+     0,
+     0.4,
+     0
+    ],
+    "material": "trim",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     0.4,
+     0.22,
+     0.3
+    ],
+    "at": [
+     0.42,
+     0.11,
+     -0.3
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.6,
+     0.05,
+     0.08
+    ],
+    "at": [
+     0.3,
+     0.3,
+     -0.05
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "sphere",
+    "radius": 0.04,
+    "at": [
+     0,
+     0.95,
+     0
+    ],
+    "material": "beacon",
+    "detail": 0
+   },
+   {
+    "type": "box",
+    "size": [
+     0.08,
+     0.08,
+     0.08
+    ],
+    "at": [
+     0.42,
+     0.26,
+     -0.3
+    ],
+    "material": "glow"
+   }
+  ]
+ },
+ "bld_research_station": {
+  "plating": true,
+  "greebles": false,
+  "description": "A deep-space dish and lab ring.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.06,
+    "length": 0.9,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cone",
+    "radius": 0.55,
+    "length": 0.22,
+    "at": [
+     0,
+     0.5,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 20
+   },
+   {
+    "type": "sphere",
+    "radius": 0.06,
+    "at": [
+     0,
+     0.72,
+     0
+    ],
+    "material": "glow",
+    "detail": 0
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.012,
+    "length": 0.3,
+    "at": [
+     0,
+     0.62,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "ring",
+    "radius": 0.32,
+    "tube": [
+     0.05,
+     0.06
+    ],
+    "at": [
+     0,
+     -0.25,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 24,
+    "shape": "oct"
+   },
+   {
+    "type": "ring",
+    "radius": 0.32,
+    "tube": [
+     0.01,
+     0.01
+    ],
+    "at": [
+     0,
+     -0.18,
+     0
+    ],
+    "material": "glow",
+    "axis": "y",
+    "segments": 24
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.12,
+    "length": 0.25,
+    "at": [
+     0,
+     -0.25,
+     0
+    ],
+    "material": "accent",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     0.5,
+     0.02,
+     0.18
+    ],
+    "at": [
+     0.55,
+     -0.25,
+     0
+    ],
+    "material": "glass",
+    "mirror": false
+   },
+   {
+    "type": "box",
+    "size": [
+     0.5,
+     0.02,
+     0.18
+    ],
+    "at": [
+     -0.55,
+     -0.25,
+     0
+    ],
+    "material": "glass"
+   }
+  ]
+ },
+ "bld_gas_refinery": {
+  "plating": true,
+  "greebles": false,
+  "description": "Skimmer tanks and a flare stack.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.16,
+    "length": 0.8,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.12,
+    "length": 0.6,
+    "at": [
+     0.32,
+     -0.1,
+     0.1
+    ],
+    "material": "trim",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.12,
+    "length": 0.6,
+    "at": [
+     -0.3,
+     -0.1,
+     -0.12
+    ],
+    "material": "trim",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "ring",
+    "radius": 0.42,
+    "tube": [
+     0.03,
+     0.04
+    ],
+    "at": [
+     0,
+     0.1,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 20
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.17,
+    "length": 0.04,
+    "at": [
+     0,
+     0.2,
+     0
+    ],
+    "material": "accent",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.03,
+    "length": 0.5,
+    "at": [
+     0.1,
+     0.62,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cone",
+    "radius": 0.06,
+    "length": 0.18,
+    "at": [
+     0.1,
+     0.92,
+     0
+    ],
+    "material": "engine",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     0.7,
+     0.04,
+     0.04
+    ],
+    "at": [
+     0,
+     -0.25,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.04,
+     0.04,
+     0.7
+    ],
+    "at": [
+     0,
+     -0.25,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "sphere",
+    "radius": 0.05,
+    "at": [
+     0.32,
+     0.24,
+     0.1
+    ],
+    "material": "glow",
+    "detail": 0
+   },
+   {
+    "type": "sphere",
+    "radius": 0.05,
+    "at": [
+     -0.3,
+     0.24,
+     -0.12
+    ],
+    "material": "glow",
+    "detail": 0
+   }
+  ]
+ },
+ "bld_ice_mine": {
+  "plating": true,
+  "greebles": false,
+  "description": "Bores into a glittering ice shelf.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.95,
+    "length": 0.1,
+    "at": [
+     0,
+     -0.05,
+     0
+    ],
+    "material": "rock",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.969,
+    "length": 0.02,
+    "at": [
+     0,
+     0.0,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cone",
+    "radius": 0.16,
+    "length": 0.5,
+    "at": [
+     0.35,
+     0.0,
+     0.25
+    ],
+    "material": "glass",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cone",
+    "radius": 0.12,
+    "length": 0.4,
+    "at": [
+     0.5,
+     0.0,
+     -0.1
+    ],
+    "material": "glass",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cone",
+    "radius": 0.1,
+    "length": 0.35,
+    "at": [
+     -0.5,
+     0.0,
+     0.3
+    ],
+    "material": "glass",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cone",
+    "radius": 0.14,
+    "length": 0.45,
+    "at": [
+     -0.35,
+     0,
+     -0.4
+    ],
+    "material": "glass",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     0.36,
+     0.3,
+     0.36
+    ],
+    "at": [
+     0,
+     0.15,
+     0
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.05,
+    "length": 0.5,
+    "at": [
+     0,
+     0.55,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.1,
+    "length": 0.06,
+    "at": [
+     0,
+     0.33,
+     0
+    ],
+    "material": "accent",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     0.6,
+     0.05,
+     0.06
+    ],
+    "at": [
+     0.15,
+     0.36,
+     0
+    ],
+    "material": "dark",
+    "rot": 30
+   },
+   {
+    "type": "sphere",
+    "radius": 0.04,
+    "at": [
+     0,
+     0.82,
+     0
+    ],
+    "material": "beacon",
+    "detail": 0
+   },
+   {
+    "type": "box",
+    "size": [
+     0.1,
+     0.1,
+     0.1
+    ],
+    "at": [
+     0,
+     0.3,
+     0.19
+    ],
+    "material": "glow"
+   }
+  ]
+ },
+ "bld_exotic_containment": {
+  "plating": true,
+  "greebles": false,
+  "description": "A caged singularity of exotic matter.",
+  "parts": [
+   {
+    "type": "sphere",
+    "radius": 0.28,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "glow",
+    "detail": 2
+   },
+   {
+    "type": "ring",
+    "radius": 0.48,
+    "tube": [
+     0.04,
+     0.04
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 24,
+    "shape": "oct"
+   },
+   {
+    "type": "ring",
+    "radius": 0.48,
+    "tube": [
+     0.04,
+     0.04
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull",
+    "axis": "x",
+    "segments": 24,
+    "shape": "oct"
+   },
+   {
+    "type": "ring",
+    "radius": 0.48,
+    "tube": [
+     0.04,
+     0.04
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "dark",
+    "axis": "z",
+    "segments": 24,
+    "shape": "oct"
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.12,
+    "length": 0.2,
+    "at": [
+     0,
+     0.6,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.12,
+    "length": 0.2,
+    "at": [
+     0,
+     -0.6,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cone",
+    "radius": 0.08,
+    "length": 0.14,
+    "at": [
+     0,
+     0.75,
+     0
+    ],
+    "material": "accent",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cone",
+    "radius": 0.08,
+    "length": 0.14,
+    "at": [
+     0,
+     -0.75,
+     0
+    ],
+    "material": "accent",
+    "axis": "y",
+    "segments": 12
+   }
+  ]
+ },
+ "bld_particle_collider": {
+  "plating": true,
+  "greebles": false,
+  "description": "A kilometre-wide accelerator ring.",
+  "parts": [
+   {
+    "type": "ring",
+    "radius": 0.8,
+    "tube": [
+     0.06,
+     0.07
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 36,
+    "shape": "oct"
+   },
+   {
+    "type": "ring",
+    "radius": 0.8,
+    "tube": [
+     0.015,
+     0.015
+    ],
+    "at": [
+     0,
+     0.07,
+     0
+    ],
+    "material": "glow",
+    "axis": "y",
+    "segments": 36
+   },
+   {
+    "type": "box",
+    "size": [
+     0.26,
+     0.22,
+     0.26
+    ],
+    "at": [
+     0.8,
+     0,
+     0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.26,
+     0.22,
+     0.26
+    ],
+    "at": [
+     -0.8,
+     0,
+     0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.22,
+     0.18,
+     0.22
+    ],
+    "at": [
+     0,
+     0,
+     0.8
+    ],
+    "material": "dark",
+    "mirror": true
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.14,
+    "length": 0.3,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     1.6,
+     0.04,
+     0.05
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.05,
+     0.04,
+     1.6
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "sphere",
+    "radius": 0.06,
+    "at": [
+     0,
+     0.2,
+     0
+    ],
+    "material": "glow",
+    "detail": 0
+   }
+  ]
+ },
+ "bld_trade_hub": {
+  "plating": true,
+  "greebles": false,
+  "description": "A spinning wheel of market decks and docks.",
+  "parts": [
+   {
+    "type": "ring",
+    "radius": 0.7,
+    "tube": [
+     0.07,
+     0.09
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 32,
+    "shape": "oct"
+   },
+   {
+    "type": "ring",
+    "radius": 0.7,
+    "tube": [
+     0.012,
+     0.012
+    ],
+    "at": [
+     0,
+     0.1,
+     0
+    ],
+    "material": "glow",
+    "axis": "y",
+    "segments": 32
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.18,
+    "length": 0.5,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "trim",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.22,
+    "length": 0.06,
+    "at": [
+     0,
+     0.12,
+     0
+    ],
+    "material": "accent",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     1.4,
+     0.05,
+     0.06
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.06,
+     0.05,
+     1.4
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.3,
+     0.06,
+     0.08
+    ],
+    "at": [
+     0,
+     0.32,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "cone",
+    "radius": 0.1,
+    "length": 0.18,
+    "at": [
+     0,
+     0.42,
+     0
+    ],
+    "material": "gold",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     0.14,
+     0.1,
+     0.1
+    ],
+    "at": [
+     0.82,
+     0,
+     0
+    ],
+    "material": "gold"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.14,
+     0.1,
+     0.1
+    ],
+    "at": [
+     -0.82,
+     0,
+     0
+    ],
+    "material": "gold"
+   }
+  ]
+ },
+ "bld_shipyard": {
+  "plating": true,
+  "greebles": false,
+  "description": "A drydock with a hull taking shape.",
+  "parts": [
+   {
+    "type": "box",
+    "size": [
+     1.6,
+     0.08,
+     0.08
+    ],
+    "at": [
+     0,
+     0.32,
+     0.32
+    ],
+    "material": "hull",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     1.6,
+     0.08,
+     0.08
+    ],
+    "at": [
+     0,
+     -0.32,
+     0.32
+    ],
+    "material": "hull",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.08,
+     0.72,
+     0.08
+    ],
+    "at": [
+     0.7,
+     0,
+     0.32
+    ],
+    "material": "dark",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.08,
+     0.72,
+     0.08
+    ],
+    "at": [
+     0,
+     0,
+     0.32
+    ],
+    "material": "dark",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.08,
+     0.72,
+     0.08
+    ],
+    "at": [
+     -0.7,
+     0,
+     0.32
+    ],
+    "material": "dark",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.08,
+     0.08,
+     0.72
+    ],
+    "at": [
+     0.7,
+     0.32,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.08,
+     0.08,
+     0.72
+    ],
+    "at": [
+     -0.7,
+     0.32,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "hull",
+    "outline": [
+     [
+      0.55,
+      0
+     ],
+     [
+      0.2,
+      0.16
+     ],
+     [
+      -0.5,
+      0.18
+     ],
+     [
+      -0.55,
+      0
+     ]
+    ],
+    "height": 0.18,
+    "bevel": 0.3,
+    "at": [
+     0,
+     -0.05,
+     0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.1,
+     0.06,
+     0.3
+    ],
+    "at": [
+     0.1,
+     0.24,
+     0
+    ],
+    "material": "hazard"
+   },
+   {
+    "type": "sphere",
+    "radius": 0.03,
+    "at": [
+     0.1,
+     0.2,
+     0
+    ],
+    "material": "glow",
+    "detail": 0
+   },
+   {
+    "type": "sphere",
+    "radius": 0.03,
+    "at": [
+     0.7,
+     0.38,
+     0.32
+    ],
+    "material": "light_green",
+    "detail": 0,
+    "mirror": true
+   }
+  ]
+ },
+ "bld_hydroponic_farm": {
+  "plating": false,
+  "greebles": false,
+  "description": "Greenhouse arcs feeding the colony.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.95,
+    "length": 0.1,
+    "at": [
+     0,
+     -0.05,
+     0
+    ],
+    "material": "rock",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.969,
+    "length": 0.02,
+    "at": [
+     0,
+     0.0,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.17,
+    "length": 0.9,
+    "at": [
+     0,
+     0.02,
+     0.32
+    ],
+    "material": "glass",
+    "axis": "x",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.17,
+    "length": 0.9,
+    "at": [
+     0,
+     0.02,
+     0
+    ],
+    "material": "glass",
+    "axis": "x",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.17,
+    "length": 0.9,
+    "at": [
+     0,
+     0.02,
+     -0.32
+    ],
+    "material": "glass",
+    "axis": "x",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     0.86,
+     0.06,
+     0.14
+    ],
+    "at": [
+     0,
+     0.03,
+     0.32
+    ],
+    "material": "glow"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.86,
+     0.06,
+     0.14
+    ],
+    "at": [
+     0,
+     0.03,
+     0
+    ],
+    "material": "glow"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.86,
+     0.06,
+     0.14
+    ],
+    "at": [
+     0,
+     0.03,
+     -0.32
+    ],
+    "material": "glow"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.1,
+     0.3,
+     0.9
+    ],
+    "at": [
+     0.52,
+     0.15,
+     0
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.1,
+    "length": 0.3,
+    "at": [
+     -0.6,
+     0.15,
+     0.4
+    ],
+    "material": "trim",
+    "axis": "y",
+    "segments": 12
+   }
+  ]
+ },
+ "bld_academy": {
+  "plating": true,
+  "greebles": false,
+  "description": "A spire of lecture halls and labs.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.8,
+    "length": 0.1,
+    "at": [
+     0,
+     -0.05,
+     0
+    ],
+    "material": "rock",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.8160000000000001,
+    "length": 0.02,
+    "at": [
+     0,
+     0.0,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.22,
+    "length": 0.4,
+    "at": [
+     0,
+     0.2,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 8
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.15,
+    "length": 0.5,
+    "at": [
+     0,
+     0.6,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 8
+   },
+   {
+    "type": "cone",
+    "radius": 0.12,
+    "length": 0.45,
+    "at": [
+     0,
+     1.05,
+     0
+    ],
+    "material": "trim",
+    "axis": "y",
+    "segments": 8
+   },
+   {
+    "type": "ring",
+    "radius": 0.3,
+    "tube": [
+     0.02,
+     0.03
+    ],
+    "at": [
+     0,
+     0.42,
+     0
+    ],
+    "material": "glow",
+    "axis": "y",
+    "segments": 24
+   },
+   {
+    "type": "ring",
+    "radius": 0.22,
+    "tube": [
+     0.02,
+     0.03
+    ],
+    "at": [
+     0,
+     0.82,
+     0
+    ],
+    "material": "glow",
+    "axis": "y",
+    "segments": 24
+   },
+   {
+    "type": "box",
+    "size": [
+     0.5,
+     0.18,
+     0.2
+    ],
+    "at": [
+     0.35,
+     0.09,
+     0.25
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "sphere",
+    "radius": 0.18,
+    "at": [
+     -0.42,
+     0.02,
+     -0.3
+    ],
+    "material": "glass",
+    "detail": 1,
+    "squash": [
+     1,
+     0.7,
+     1
+    ]
+   },
+   {
+    "type": "sphere",
+    "radius": 0.03,
+    "at": [
+     0,
+     1.3,
+     0
+    ],
+    "material": "beacon",
+    "detail": 0
+   }
+  ]
+ },
+ "bld_commerce_exchange": {
+  "plating": true,
+  "greebles": false,
+  "description": "Trading towers trimmed in gold.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.85,
+    "length": 0.1,
+    "at": [
+     0,
+     -0.05,
+     0
+    ],
+    "material": "rock",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.867,
+    "length": 0.02,
+    "at": [
+     0,
+     0.0,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "box",
+    "size": [
+     0.3,
+     0.9,
+     0.3
+    ],
+    "at": [
+     0,
+     0.45,
+     0
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.24,
+     0.6,
+     0.24
+    ],
+    "at": [
+     0.35,
+     0.3,
+     0.2
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.22,
+     0.45,
+     0.22
+    ],
+    "at": [
+     -0.32,
+     0.22,
+     -0.25
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.32,
+     0.04,
+     0.32
+    ],
+    "at": [
+     0,
+     0.92,
+     0
+    ],
+    "material": "gold"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.26,
+     0.04,
+     0.26
+    ],
+    "at": [
+     0.35,
+     0.62,
+     0.2
+    ],
+    "material": "gold"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.31,
+     0.03,
+     0.31
+    ],
+    "at": [
+     0,
+     0.6,
+     0
+    ],
+    "material": "glow"
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.015,
+    "length": 0.3,
+    "at": [
+     0,
+     1.08,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "sphere",
+    "radius": 0.03,
+    "at": [
+     0,
+     1.24,
+     0
+    ],
+    "material": "light_red",
+    "detail": 0
+   }
+  ]
+ },
+ "bld_orbital_habitat": {
+  "plating": true,
+  "greebles": false,
+  "description": "A spinning ring city.",
+  "parts": [
+   {
+    "type": "ring",
+    "radius": 0.78,
+    "tube": [
+     0.1,
+     0.06
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull",
+    "axis": "x",
+    "segments": 36,
+    "shape": "oct",
+    "spin": 8
+   },
+   {
+    "type": "ring",
+    "radius": 0.78,
+    "tube": [
+     0.105,
+     0.012
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "glass",
+    "axis": "x",
+    "segments": 36,
+    "spin": 8
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.14,
+    "length": 0.5,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "trim",
+    "axis": "x",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     0.05,
+     1.5,
+     0.06
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.05,
+     0.06,
+     1.5
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.16,
+    "length": 0.06,
+    "at": [
+     0.2,
+     0,
+     0
+    ],
+    "material": "accent",
+    "axis": "x",
+    "segments": 12
+   },
+   {
+    "type": "sphere",
+    "radius": 0.05,
+    "at": [
+     0.3,
+     0,
+     0
+    ],
+    "material": "glow",
+    "detail": 0
+   }
+  ]
+ },
+ "bld_sensor_array": {
+  "plating": true,
+  "greebles": false,
+  "description": "A truss of listening dishes.",
+  "parts": [
+   {
+    "type": "box",
+    "size": [
+     1.5,
+     0.05,
+     0.05
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     1.5,
+     0.05,
+     0.05
+    ],
+    "at": [
+     0,
+     0.12,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "cone",
+    "radius": 0.26,
+    "length": 0.12,
+    "at": [
+     -0.55,
+     0.3,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 16,
+    "pitch": 0
+   },
+   {
+    "type": "cone",
+    "radius": 0.32,
+    "length": 0.14,
+    "at": [
+     0,
+     0.34,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cone",
+    "radius": 0.26,
+    "length": 0.12,
+    "at": [
+     0.55,
+     0.3,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.03,
+    "length": 0.25,
+    "at": [
+     -0.55,
+     0.15,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.03,
+    "length": 0.25,
+    "at": [
+     0,
+     0.15,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.03,
+    "length": 0.25,
+    "at": [
+     0.55,
+     0.15,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 12
+   },
+   {
+    "type": "sphere",
+    "radius": 0.04,
+    "at": [
+     -0.55,
+     0.46,
+     0
+    ],
+    "material": "glow",
+    "detail": 0
+   },
+   {
+    "type": "sphere",
+    "radius": 0.04,
+    "at": [
+     0,
+     0.52,
+     0
+    ],
+    "material": "glow",
+    "detail": 0
+   },
+   {
+    "type": "sphere",
+    "radius": 0.04,
+    "at": [
+     0.55,
+     0.46,
+     0
+    ],
+    "material": "glow",
+    "detail": 0
+   },
+   {
+    "type": "box",
+    "size": [
+     0.25,
+     0.12,
+     0.2
+    ],
+    "at": [
+     0,
+     -0.06,
+     0
+    ],
+    "material": "trim"
+   }
+  ]
+ },
+ "bld_planetary_shield": {
+  "plating": false,
+  "greebles": false,
+  "description": "Pylons raising a shield dome.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.95,
+    "length": 0.1,
+    "at": [
+     0,
+     -0.05,
+     0
+    ],
+    "material": "rock",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.969,
+    "length": 0.02,
+    "at": [
+     0,
+     0.0,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "sphere",
+    "radius": 0.85,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "glass",
+    "detail": 2,
+    "squash": [
+     1,
+     0.62,
+     1
+    ]
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.07,
+    "length": 0.55,
+    "at": [
+     0.65,
+     0.27,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 6
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.07,
+    "length": 0.55,
+    "at": [
+     -0.65,
+     0.27,
+     0
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 6
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.07,
+    "length": 0.55,
+    "at": [
+     0,
+     0.27,
+     0.65
+    ],
+    "material": "hull",
+    "axis": "y",
+    "segments": 6,
+    "mirror": true
+   },
+   {
+    "type": "sphere",
+    "radius": 0.06,
+    "at": [
+     0.65,
+     0.58,
+     0
+    ],
+    "material": "glow",
+    "detail": 0
+   },
+   {
+    "type": "sphere",
+    "radius": 0.06,
+    "at": [
+     -0.65,
+     0.58,
+     0
+    ],
+    "material": "glow",
+    "detail": 0
+   },
+   {
+    "type": "sphere",
+    "radius": 0.06,
+    "at": [
+     0,
+     0.58,
+     0.65
+    ],
+    "material": "glow",
+    "detail": 0,
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.3,
+     0.2,
+     0.3
+    ],
+    "at": [
+     0,
+     0.1,
+     0
+    ],
+    "material": "trim"
+   }
+  ]
+ },
+ "bld_fleet_academy": {
+  "plating": true,
+  "greebles": false,
+  "description": "Hangars and a flight deck for cadets.",
+  "parts": [
+   {
+    "type": "box",
+    "size": [
+     1.5,
+     0.08,
+     0.5
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "box",
+    "size": [
+     1.4,
+     0.01,
+     0.06
+    ],
+    "at": [
+     0,
+     0.045,
+     0
+    ],
+    "material": "stripe"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.35,
+     0.3,
+     0.4
+    ],
+    "at": [
+     -0.4,
+     0.19,
+     -0.42
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.12,
+     0.32,
+     0.12
+    ],
+    "at": [
+     0.35,
+     0.2,
+     -0.3
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.22,
+     0.08,
+     0.2
+    ],
+    "at": [
+     0.35,
+     0.4,
+     -0.3
+    ],
+    "material": "glass"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.36,
+     0.14,
+     0.02
+    ],
+    "at": [
+     -0.4,
+     0.12,
+     -0.21
+    ],
+    "material": "glow"
+   },
+   {
+    "type": "hull",
+    "outline": [
+     [
+      0.18,
+      0
+     ],
+     [
+      0.0,
+      0.12
+     ],
+     [
+      -0.14,
+      0.08
+     ],
+     [
+      -0.16,
+      0
+     ]
+    ],
+    "height": 0.05,
+    "at": [
+     0.1,
+     0.07,
+     0.1
+    ],
+    "material": "accent"
+   },
+   {
+    "type": "sphere",
+    "radius": 0.025,
+    "at": [
+     0.72,
+     0.06,
+     0.22
+    ],
+    "material": "light_green",
+    "detail": 0,
+    "mirror": true
+   },
+   {
+    "type": "sphere",
+    "radius": 0.025,
+    "at": [
+     -0.72,
+     0.06,
+     0.22
+    ],
+    "material": "light_red",
+    "detail": 0,
+    "mirror": true
+   }
+  ]
+ },
+ "bld_jump_gate": {
+  "plating": true,
+  "greebles": false,
+  "description": "A ring that folds space between stars.",
+  "parts": [
+   {
+    "type": "ring",
+    "radius": 0.75,
+    "tube": [
+     0.09,
+     0.12
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull",
+    "axis": "x",
+    "segments": 36,
+    "shape": "oct"
+   },
+   {
+    "type": "ring",
+    "radius": 0.62,
+    "tube": [
+     0.025,
+     0.025
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "glow",
+    "axis": "x",
+    "segments": 36
+   },
+   {
+    "type": "box",
+    "size": [
+     0.3,
+     0.2,
+     0.22
+    ],
+    "at": [
+     0,
+     0.82,
+     0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.3,
+     0.2,
+     0.22
+    ],
+    "at": [
+     0,
+     -0.82,
+     0
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.3,
+     0.22,
+     0.2
+    ],
+    "at": [
+     0,
+     0,
+     0.82
+    ],
+    "material": "trim",
+    "mirror": true
+   },
+   {
+    "type": "sphere",
+    "radius": 0.6,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "glow",
+    "detail": 2,
+    "squash": [
+     0.05,
+     1,
+     1
+    ]
+   }
+  ]
+ },
+ "bld_solar_array": {
+  "plating": true,
+  "greebles": false,
+  "description": "Acres of panels drinking starlight.",
+  "parts": [
+   {
+    "type": "box",
+    "size": [
+     1.7,
+     0.04,
+     0.04
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.1,
+    "length": 0.3,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull",
+    "axis": "x",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     0.36,
+     0.015,
+     0.6
+    ],
+    "at": [
+     0.3,
+     0,
+     0.36
+    ],
+    "material": "glass",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.36,
+     0.015,
+     0.6
+    ],
+    "at": [
+     0.72,
+     0,
+     0.36
+    ],
+    "material": "glass",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.36,
+     0.015,
+     0.6
+    ],
+    "at": [
+     -0.3,
+     0,
+     0.36
+    ],
+    "material": "glass",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.36,
+     0.015,
+     0.6
+    ],
+    "at": [
+     -0.72,
+     0,
+     0.36
+    ],
+    "material": "glass",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.02,
+     0.02,
+     1.4
+    ],
+    "at": [
+     0.3,
+     0.01,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.02,
+     0.02,
+     1.4
+    ],
+    "at": [
+     -0.3,
+     0.01,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.02,
+     0.02,
+     1.4
+    ],
+    "at": [
+     0.72,
+     0.01,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.02,
+     0.02,
+     1.4
+    ],
+    "at": [
+     -0.72,
+     0.01,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "sphere",
+    "radius": 0.04,
+    "at": [
+     0,
+     0.12,
+     0
+    ],
+    "material": "glow",
+    "detail": 0
+   }
+  ]
+ },
+ "bld_orbital_lab": {
+  "plating": true,
+  "greebles": false,
+  "description": "Modules, trusses and solar wings.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.12,
+    "length": 0.9,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull",
+    "axis": "x",
+    "segments": 12
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.11,
+    "length": 0.55,
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "trim",
+    "axis": "z",
+    "segments": 12
+   },
+   {
+    "type": "sphere",
+    "radius": 0.15,
+    "at": [
+     0.45,
+     0,
+     0
+    ],
+    "material": "hull",
+    "detail": 1
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.1,
+    "length": 0.3,
+    "at": [
+     -0.55,
+     0,
+     0
+    ],
+    "material": "accent",
+    "axis": "x",
+    "segments": 12
+   },
+   {
+    "type": "box",
+    "size": [
+     0.04,
+     0.04,
+     1.5
+    ],
+    "at": [
+     -0.2,
+     0.18,
+     0
+    ],
+    "material": "dark"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.28,
+     0.01,
+     0.45
+    ],
+    "at": [
+     -0.2,
+     0.18,
+     0.45
+    ],
+    "material": "glass",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.1,
+     0.1,
+     0.06
+    ],
+    "at": [
+     0.45,
+     0,
+     0.15
+    ],
+    "material": "glass"
+   },
+   {
+    "type": "sphere",
+    "radius": 0.04,
+    "at": [
+     0.6,
+     0.05,
+     0
+    ],
+    "material": "glow",
+    "detail": 0
+   }
+  ]
+ },
+ "bld_defense_satellite": {
+  "plating": true,
+  "greebles": false,
+  "description": "An armed satellite on watch.",
+  "parts": [
+   {
+    "type": "box",
+    "size": [
+     0.34,
+     0.3,
+     0.3
+    ],
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.035,
+    "length": 0.6,
+    "at": [
+     0.4,
+     0.06,
+     0.07
+    ],
+    "material": "dark",
+    "axis": "x",
+    "segments": 12,
+    "mirror": true
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.05,
+    "length": 0.1,
+    "at": [
+     0.17,
+     0.06,
+     0.07
+    ],
+    "material": "trim",
+    "axis": "x",
+    "segments": 12,
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.06,
+     0.01,
+     0.6
+    ],
+    "at": [
+     -0.05,
+     0,
+     0.46
+    ],
+    "material": "glass",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.02,
+     0.02,
+     0.3
+    ],
+    "at": [
+     -0.05,
+     0,
+     0.2
+    ],
+    "material": "dark",
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.36,
+     0.04,
+     0.32
+    ],
+    "at": [
+     0,
+     0.17,
+     0
+    ],
+    "material": "accent"
+   },
+   {
+    "type": "sphere",
+    "radius": 0.03,
+    "at": [
+     0,
+     0.22,
+     0
+    ],
+    "material": "light_red",
+    "detail": 0
+   },
+   {
+    "type": "sphere",
+    "radius": 0.04,
+    "at": [
+     0.71,
+     0.06,
+     0.07
+    ],
+    "material": "engine",
+    "detail": 0,
+    "mirror": true
+   }
+  ]
+ },
+ "bld_ore_processor": {
+  "plating": true,
+  "greebles": false,
+  "description": "Smelters glowing with molten ore.",
+  "parts": [
+   {
+    "type": "cylinder",
+    "radius": 0.95,
+    "length": 0.1,
+    "at": [
+     0,
+     -0.05,
+     0
+    ],
+    "material": "rock",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.969,
+    "length": 0.02,
+    "at": [
+     0,
+     0.0,
+     0
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 16
+   },
+   {
+    "type": "box",
+    "size": [
+     0.6,
+     0.35,
+     0.4
+    ],
+    "at": [
+     0,
+     0.17,
+     0
+    ],
+    "material": "hull"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.3,
+     0.25,
+     0.3
+    ],
+    "at": [
+     0.45,
+     0.12,
+     0.3
+    ],
+    "material": "trim"
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.07,
+    "length": 0.6,
+    "at": [
+     -0.15,
+     0.6,
+     0.08
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 8
+   },
+   {
+    "type": "cylinder",
+    "radius": 0.07,
+    "length": 0.5,
+    "at": [
+     0.1,
+     0.55,
+     0.08
+    ],
+    "material": "dark",
+    "axis": "y",
+    "segments": 8
+   },
+   {
+    "type": "box",
+    "size": [
+     0.5,
+     0.06,
+     0.02
+    ],
+    "at": [
+     0,
+     0.15,
+     0.21
+    ],
+    "material": "glow"
+   },
+   {
+    "type": "box",
+    "size": [
+     0.6,
+     0.05,
+     0.6
+    ],
+    "at": [
+     0,
+     0.37,
+     0
+    ],
+    "material": "hazard"
+   },
+   {
+    "type": "rock",
+    "radius": 0.15,
+    "at": [
+     -0.55,
+     0.06,
+     -0.35
+    ],
+    "seed": 11,
+    "material": "rock"
+   },
+   {
+    "type": "rock",
+    "radius": 0.1,
+    "at": [
+     -0.45,
+     0.04,
+     0.4
+    ],
+    "seed": 5,
+    "material": "rock"
+   },
+   {
+    "type": "cone",
+    "radius": 0.07,
+    "length": 0.1,
+    "at": [
+     -0.15,
+     0.95,
+     0.08
+    ],
+    "material": "engine",
+    "axis": "y",
+    "segments": 8
+   }
+  ]
+ }
+}

@@ -117,6 +117,7 @@ func load_from(root: String) -> bool:
 	var eco: Variant = JsonUtil.load_file(root.path_join("empire/economy.json"))
 	economy = eco if eco is Dictionary else {}
 	_load_keyed_file(root.path_join("models/models.json"), models)
+	_load_keyed_file(root.path_join("models/buildings.json"), models)  # "bld_<building id>": build-menu art
 	validate()
 	return errors.is_empty()
 
