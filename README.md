@@ -75,7 +75,7 @@ and press **F6** (run current scene).
 | `D` | Detach ships into a new fleet on a neighbouring system |
 | Right-click / `Esc` | Deselect (`Esc` with nothing selected opens the menu) |
 | `F5` / `F9` | Quicksave / load the quicksave |
-| `Space` / `Enter` | End turn |
+| `Space` / `Enter` | Next fleet or idle colony waiting for you; end turn when nothing is (`Shift+Space` always ends it) |
 | `E` | Empire panel: systems (population, upkeep), research by era, diplomacy, victory progress |
 | `H` | Heroes panel: gear, levels, assign/relieve fleet commanders |
 | `T` / research chip | Tech tree: every technology by era; click one to research it |
@@ -185,9 +185,12 @@ colony's Production panel (and on its card).
 
 **Space does the next thing.** Like Civ: while any fleet waits for orders or a colony builds nothing,
 **Space** takes you to the next one (an idle colony's screen opens; Space there ends the turn, Tab goes to
-the next idle colony); when nothing is waiting, Space ends the turn. **Shift+Space** or the End Turn
-button always end it. **Z** skips a fleet for this turn; **Hold** (on its card) parks it on guard duty until
-you release it.
+the next idle colony); when nothing is waiting, Space ends the turn. The main turn button in the top bar
+does the same and shows where you are: **Fleet needs orders (n)** (hollow, blue), **Choose production (n)**
+(hollow, amber), then a lit, pulsing **End Turn**. **Shift+Space** or the small End Turn beside it always
+end the turn. Once the selected fleet is done for the turn (out of moves, sent on a course, skipped or put
+on hold) the next waiting fleet is selected for you. **Z** skips a fleet for this turn; **Hold** (on its
+card) parks it on guard duty until you release it.
 
 **Production queues.** A colony's screen has a **Production** queue and a build menu of tiles (Buildings /
 Ships / Wonders). Click a tile to queue it; **Shift-click** queues five (a batch), **Ctrl/Cmd-click** a

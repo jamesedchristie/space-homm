@@ -4,7 +4,8 @@ extends Control
 ## and a modal dialog for battles and reports. Emits signals only.
 
 signal end_turn_pressed
-signal next_fleet_pressed
+## The main turn button: the next fleet or idle colony while something waits, else end the turn.
+signal main_action_pressed
 signal research_pressed
 signal heroes_pressed
 signal empire_pressed
@@ -32,8 +33,10 @@ var _research_button: Button
 var _research_bar: SelectionCard._Bar
 var _attention: VBoxContainer
 var _attention_key := "-"
-var _end_turn_button: Button
-var _next_fleet_button: Button
+var _end_turn_button: Button  # the small "end it anyway" button, shown while something still waits
+var _main_button: Button
+var _turn_state := ""
+var _pulse: Tween
 var _card: SelectionCard
 var _card_key := ""
 var _log: RichTextLabel
@@ -174,14 +177,52 @@ func set_sector(on: bool) -> void:
 	_galaxy_button.visible = on
 
 
-func set_end_turn_enabled(enabled: bool) -> void:
+## The main turn button, Civ style: "Fleet needs orders (n)" while fleets wait (hollow, blue),
+## "Choose production (n)" while colonies build nothing (hollow, amber), and a lit, gently pulsing
+## "End Turn" once nothing is waiting. The small End Turn beside it ends the turn anyway.
+func set_turn_state(fleets: int, colonies: int, enabled: bool) -> void:
+	var state := "fleets" if fleets > 0 else ("colonies" if colonies > 0 else "end")
+	_main_button.disabled = not enabled
 	_end_turn_button.disabled = not enabled
-
-
-## How many of your fleets can still move this turn (Next Fleet button).
-func set_ready_fleets(count: int, enabled: bool) -> void:
-	_next_fleet_button.text = "Next (%d)" % count if count > 0 else "All moved"
-	_next_fleet_button.disabled = not enabled or count == 0
+	_end_turn_button.visible = state != "end"
+	match state:
+		"fleets":
+			_main_button.text = "Fleet needs orders (%d)" % fleets if fleets > 1 else "Fleet needs orders"
+			_main_button.tooltip_text = "Go to the next fleet waiting for orders (Space / Tab). Z leaves the selected fleet be this turn.%s" \
+					% ("\n%d colonies are also building nothing." % colonies if colonies > 0 else "")
+		"colonies":
+			_main_button.text = "Choose production (%d)" % colonies if colonies > 1 else "Choose production"
+			_main_button.tooltip_text = "Open the next colony that is building nothing (Space)."
+		_:
+			_main_button.text = "End Turn"
+			_main_button.tooltip_text = "Nothing is waiting for you: end the turn (Space)."
+	if state == _turn_state and (_pulse != null) == (state == "end" and enabled):
+		return
+	_turn_state = state
+	var colors := {"fleets": Color(0.45, 0.75, 1.0), "colonies": Palette.ACTIVE, "end": Color(0.85, 0.62, 0.12)}
+	var c: Color = colors[state]
+	for state_name in ["normal", "hover", "pressed"]:
+		var sb: StyleBoxFlat
+		if state == "end":
+			sb = _flat_style(c if state_name == "normal" else Color(1.0, 0.75, 0.2, 1.0))
+		else:
+			# Hollow: something still needs you before the turn is done.
+			sb = _flat_style(Color(c, 0.12 if state_name == "normal" else 0.25))
+			sb.border_color = c
+			sb.set_border_width_all(2)
+		sb.set_corner_radius_all(4)
+		_main_button.add_theme_stylebox_override(state_name, sb)
+	var dark := Color(0.08, 0.06, 0.02)
+	_main_button.add_theme_color_override("font_color", dark if state == "end" else c)
+	_main_button.add_theme_color_override("font_hover_color", dark if state == "end" else c.lightened(0.3))
+	if _pulse != null:
+		_pulse.kill()
+		_pulse = null
+	_main_button.modulate = Color.WHITE
+	if state == "end" and enabled:
+		_pulse = create_tween().set_loops()
+		_pulse.tween_property(_main_button, "modulate", Color(1.25, 1.25, 1.25), 0.8).set_trans(Tween.TRANS_SINE)
+		_pulse.tween_property(_main_button, "modulate", Color.WHITE, 0.8).set_trans(Tween.TRANS_SINE)
 
 
 ## Shows a SelectionCard dictionary (rebuilt only when it changes: the screen refreshes often).
@@ -287,20 +328,13 @@ func _build() -> void:
 	var heroes_button := UiKit.button("Heroes", func() -> void: heroes_pressed.emit())
 	heroes_button.tooltip_text = "Gear, levels and fleet commanders (H)"
 	row.add_child(heroes_button)
-	_next_fleet_button = UiKit.button("Next", func() -> void: next_fleet_pressed.emit())
-	_next_fleet_button.tooltip_text = "The next thing waiting for you: a fleet with moves left or a colony building nothing (Tab). C cycles your colonies."
-	row.add_child(_next_fleet_button)
 	_end_turn_button = UiKit.button("End Turn", func() -> void: end_turn_pressed.emit())
-	_end_turn_button.tooltip_text = "End your turn now. (Space goes to the next fleet or colony waiting for you first, and ends the turn when nothing is waiting; Shift+Space always ends it.)"
-	# The main action: a bright button that stands out from the rest of the bar.
-	for state_name in ["normal", "hover", "pressed"]:
-		var sb := _flat_style(Color(0.85, 0.62, 0.12, 0.95) if state_name == "normal" else Color(1.0, 0.75, 0.2, 1.0))
-		sb.set_corner_radius_all(4)
-		_end_turn_button.add_theme_stylebox_override(state_name, sb)
-	_end_turn_button.add_theme_stylebox_override("disabled", _flat_style(Color(0.2, 0.2, 0.24, 0.9)))
-	_end_turn_button.add_theme_color_override("font_color", Color(0.08, 0.06, 0.02))
-	_end_turn_button.add_theme_color_override("font_hover_color", Color(0.05, 0.04, 0.0))
+	_end_turn_button.tooltip_text = "End the turn now, with things still waiting (Shift+Space)."
 	row.add_child(_end_turn_button)
+	_main_button = UiKit.button("End Turn", func() -> void: main_action_pressed.emit())
+	_main_button.custom_minimum_size.x = 190
+	_main_button.add_theme_stylebox_override("disabled", _flat_style(Color(0.2, 0.2, 0.24, 0.9)))
+	row.add_child(_main_button)
 	var menu_button := UiKit.button("Menu", func() -> void: menu_pressed.emit())
 	menu_button.tooltip_text = "Save, load, settings (Esc)"
 	row.add_child(menu_button)

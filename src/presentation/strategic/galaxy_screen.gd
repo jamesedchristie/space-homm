@@ -108,10 +108,9 @@ func _ready() -> void:
 				_refresh()
 		else:
 			_on_card_action(id))
-	hud.next_fleet_pressed.connect(func() -> void:
-		if not _busy and _is_human_turn() and not hud.system_view.visible:
-			_select_next_fleet()
-			_refresh())
+	hud.main_action_pressed.connect(func() -> void:
+		if not hud.system_view.visible:
+			_space_pressed(false))
 	hud.heroes_pressed.connect(_toggle_roster)
 	hud.empire_pressed.connect(_toggle_empire)
 	hud.empire.command_requested.connect(_on_empire_command)
@@ -331,11 +330,22 @@ func _continue(token: int) -> void:
 		if not error.is_empty():
 			hud.log_line(UiKit.color_tag("Autosave failed: " + error, Palette.BAD))
 	if _is_human_turn():
-		var current: Fleet = engine.state.fleets.get(selected_fleet)
-		# Like Civ: once a fleet has used its moves, hand over to the next one that hasn't.
-		if current == null or (current.owner == player_faction and current.moves_left <= 0 and _ready_fleet_count() > 0):
-			_select_next_fleet()
+		_auto_next_fleet()
 	_refresh()
+
+
+## Like Civ: once the selected fleet is done for the turn (out of moves, sent somewhere, or told to
+## wait), hand over to the next fleet still waiting for orders. A fleet with moves left stays selected.
+func _auto_next_fleet() -> void:
+	if not selected_planet.is_empty() or hud.system_view.visible:
+		return
+	var current: Fleet = engine.state.fleets.get(selected_fleet)
+	var waiting := _attention_targets().filter(func(t: Variant) -> bool: return t is Fleet)
+	if current != null and (current.owner != player_faction or waiting.has(current)):
+		return
+	if waiting.is_empty():
+		return
+	_cycle(waiting)
 
 
 func _submit(cmd: GalaxyCommand) -> void:
@@ -989,8 +999,9 @@ func _refresh() -> void:
 	var current := s.current_faction()
 	hud.set_turn(s.turn_number, current["name"], Palette.team_color(current["team"]))
 	var human := not _busy and _is_human_turn()
-	hud.set_end_turn_enabled(human)
-	hud.set_ready_fleets(_ready_fleet_count(), human)
+	var waiting := _attention_targets()
+	var waiting_fleets := waiting.filter(func(t: Variant) -> bool: return t is Fleet).size()
+	hud.set_turn_state(waiting_fleets, waiting.size() - waiting_fleets, human)
 
 	var move_cells: Array[Vector2i] = []
 	var path: Array[Vector2i] = []
@@ -1214,7 +1225,7 @@ func _select_next_fleet() -> void:
 
 
 ## Things waiting for you, in order: fleets that can move and have no orders (not automated), then
-## colonies building nothing (without a governor). Tab / the Next button step through them.
+## colonies building nothing (without a governor). Tab and the main turn button step through them.
 func _attention_targets() -> Array:
 	var key := "%d:%d:%s:%s" % [engine.state.turn_number, _state_version, selected_fleet, selected_planet]
 	if key == _attention_key:
@@ -1344,10 +1355,6 @@ func _turns_to(cell: Vector2i) -> int:
 	if where.has("fleet"):
 		speed = maxi(engine.fleet_speed(where["fleet"]), 1)
 	return ceili(float(field.get(from, 99)) / float(speed))
-
-
-func _ready_fleet_count() -> int:
-	return _attention_targets().size()
 
 
 ## The system under the selected fleet that its owner can open: their own, or an unclaimed one
