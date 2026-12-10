@@ -26,7 +26,7 @@ const TOP_H := 48.0
 const BOTTOM_H := 176.0
 const LOG_W := 320.0
 const FEED_LINES := 5
-const TILE_W := 150.0
+const TILE_W := 178.0
 
 var _round_label: Label
 var _objective_label: Label
@@ -42,9 +42,10 @@ var _shield_value: Label
 var _hull_bar: ProgressBar
 var _hull_value: Label
 var _ap_pips: HBoxContainer
-var _stats_label: Label
-var _role_label: Label
-var _status_label: Label
+var _info_thumb: TextureRect
+var _info_chips: HFlowContainer
+## func(unit: BattleUnit, px: Vector2i) -> Texture2D: the unit's picture (set by the battle screen).
+var unit_thumb: Callable
 var _ability_box: HFlowContainer
 var _end_turn_button: Button
 var _hint_label: Label
@@ -52,8 +53,8 @@ var _target_card: PanelContainer
 var _target_name: Label
 var _target_shield: Array
 var _target_hull: Array
-var _target_stats: Label
-var _target_role: Label
+var _target_thumb: TextureRect
+var _target_chips: HFlowContainer
 var _target_note: Label
 var _log: RichTextLabel
 var _log_panel: PanelContainer
@@ -108,9 +109,17 @@ func set_turn_order(units: Array[BattleUnit], active_id: String) -> void:
 		chip.mouse_filter = Control.MOUSE_FILTER_STOP
 		chip.tooltip_text = "%s%s: hull %d%%" % [("%d× " % u.count) if u.count > 1 else "", u.name,
 				roundi(100.0 * u.total_hull() / maxf(u.max_hull() * u.count, 1.0))]
+		var outer := HBoxContainer.new()
+		outer.add_theme_constant_override("separation", 4)
+		outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.add_child(outer)
+		var pic := _thumb_of(u, Vector2i(72, 44))
+		if pic != null:
+			outer.add_child(UiKit.thumb(pic, Vector2(36, 22)))
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 1)
-		chip.add_child(box)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		outer.add_child(box)
 		var text := ("%d× " % u.count if u.count > 1 else "") + u.name
 		var label := _label(text, 13 if active else 12, Palette.ACTIVE if active else Palette.TEXT)
 		box.add_child(label)
@@ -147,18 +156,8 @@ func show_unit(unit: BattleUnit, data: DataRegistry) -> void:
 		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pip.color = Palette.ACTIVE if i < unit.ap else Color(1, 1, 1, 0.12)
 		_ap_pips.add_child(pip)
-	_stats_label.text = "Armor %d   ·   Initiative %d" % [unit.stat_i("armor"), unit.stat_i("initiative")]
-	var profile := RoleRules.profile(data, def)
-	_role_label.visible = not profile.is_empty()
-	if not profile.is_empty():
-		_role_label.text = "%s  ·  %s" % [profile["name"], RoleRules.summary(data, def)]
-		_role_label.tooltip_text = role_tooltip(data, def)
-	var tags := PackedStringArray()
-	for s in unit.statuses:
-		var label: String = s.def.get("name", s.id)
-		if not s.def.get("hidden", false):  # tech bonuses are listed in the Empire panel instead
-			tags.append(label if s.is_permanent() else "%s (%d)" % [label, s.remaining])
-	_status_label.text = "Status: " + (", ".join(tags) if not tags.is_empty() else "nominal")
+	_info_thumb.texture = _thumb_of(unit, Vector2i(220, 140))
+	_fill_chips(_info_chips, unit, data, true)
 
 
 ## The unit under the mouse (or a hovered turn-order chip), on the right of the bottom panel.
@@ -170,13 +169,13 @@ func show_target(unit: BattleUnit, data: DataRegistry, viewer_team: int, note: S
 	_target_card.modulate.a = 1.0 if unit != null else 0.45
 	_target_shield[2].visible = unit != null
 	_target_hull[2].visible = unit != null
-	_target_stats.visible = unit != null
+	_target_chips.visible = unit != null
+	_target_thumb.visible = unit != null
 	if unit == null:
 		_target_card.add_theme_stylebox_override("panel", _card_style(Palette.PANEL_BORDER))
 		_target_name.text = "Inspect"
 		_target_name.add_theme_color_override("font_color", Palette.TEXT_DIM)
-		_target_role.text = "Hover a unit (or a turn-order chip) to see it here."
-		_target_role.tooltip_text = ""
+		_target_name.tooltip_text = "Hover a unit (or a turn-order chip) to see it here."
 		return
 	var def: Dictionary = unit.def if not unit.def.is_empty() else data.units.get(unit.def_id, {})
 	var col := Palette.team_color(unit.team)
@@ -184,10 +183,8 @@ func show_target(unit: BattleUnit, data: DataRegistry, viewer_team: int, note: S
 	_target_name.text = ("" if unit.team == viewer_team else "Enemy  ·  ") + _unit_title(unit, data)
 	_target_name.add_theme_color_override("font_color", col)
 	_fill_bars(_target_shield, _target_hull, unit)
-	_target_stats.text = "Armor %d   ·   Initiative %d   ·   AP %d" % [unit.stat_i("armor"), unit.stat_i("initiative"), unit.stat_i("max_ap")]
-	var profile := RoleRules.profile(data, def)
-	_target_role.text = "" if profile.is_empty() else "%s  ·  %s" % [profile["name"], RoleRules.summary(data, def)]
-	_target_role.tooltip_text = role_tooltip(data, def)
+	_target_thumb.texture = _thumb_of(unit, Vector2i(180, 110))
+	_fill_chips(_target_chips, unit, data, false)
 
 
 func _unit_title(unit: BattleUnit, data: DataRegistry) -> String:
@@ -207,6 +204,39 @@ func _fill_bars(shield: Array, hull: Array, unit: BattleUnit) -> void:
 	hull[1].mouse_filter = Control.MOUSE_FILTER_PASS
 	hull[1].text = "%d / %d" % [unit.hull, unit.max_hull()] if unit.count <= 1 \
 			else "%d / %d · %d ships · %d" % [unit.hull, unit.max_hull(), unit.count, unit.total_hull()]
+
+
+func _thumb_of(u: BattleUnit, px: Vector2i) -> Texture2D:
+	return unit_thumb.call(u, px) if unit_thumb.is_valid() else null
+
+
+## Stat chips for a unit: armor, initiative (and AP for others), its class with what it is strong and
+## weak against, and its statuses. Explanations are in the tooltips.
+func _fill_chips(flow: HFlowContainer, unit: BattleUnit, data: DataRegistry, own: bool) -> void:
+	for c in flow.get_children():
+		c.queue_free()
+	var def: Dictionary = unit.def if not unit.def.is_empty() else data.units.get(unit.def_id, {})
+	flow.add_child(UiKit.icon_chip("armor", str(unit.stat_i("armor")), Palette.TEXT_DIM, "Armor %d: blocks that much of every hit." % unit.stat_i("armor"), 12))
+	flow.add_child(UiKit.icon_chip("turns", str(unit.stat_i("initiative")), Palette.TEXT_DIM, "Initiative %d: higher acts earlier in the round." % unit.stat_i("initiative"), 12))
+	if not own:
+		flow.add_child(UiKit.icon_chip("engine", "%d AP" % unit.stat_i("max_ap"), Palette.TEXT_DIM, "Action points per turn.", 12))
+	var p := RoleRules.profile(data, def)
+	if not p.is_empty():
+		var cls_color: Color = {"strike": Color("ff9a5a"), "escort": Color("6ad0ff"), "capital": Color("d8a8ff")}.get(str(p["class"]), Palette.ACTIVE)
+		flow.add_child(UiKit.pill(str(p["name"]), cls_color, role_tooltip(data, def), 12))
+		for e: Dictionary in p["strong"]:
+			flow.add_child(UiKit.icon_chip("weapon", "%s ×%s" % [RoleRules.class_name_of(data, e["class"], true), RoleRules.mul_text(e["mul"])],
+					Palette.GOOD, "Deals ×%s damage to %s." % [RoleRules.mul_text(e["mul"]), RoleRules.class_name_of(data, e["class"], true)], 11))
+		for e: Dictionary in p["weak"]:
+			flow.add_child(UiKit.icon_chip("shield", "%s ×%s" % [RoleRules.class_name_of(data, e["class"], true), RoleRules.mul_text(e["mul"])],
+					Palette.BAD, "Takes ×%s damage from %s." % [RoleRules.mul_text(e["mul"]), RoleRules.class_name_of(data, e["class"], true)], 11))
+	for st in unit.statuses:
+		if st.def.get("hidden", false):
+			continue  # tech bonuses are listed in the Empire panel instead
+		var label: String = st.def.get("name", st.id)
+		var good := float(st.def.get("ai_value", 0)) >= 0.0
+		flow.add_child(UiKit.pill(label if st.is_permanent() else "%s %d" % [label, st.remaining], Palette.ACTIVE if good else Palette.BAD,
+				str(st.def.get("description", "")), 11))
 
 
 ## Tooltip for a ship's class: what the class and its specialty do, and every counter with its multiplier.
@@ -237,7 +267,7 @@ func set_abilities(entries: Array[Dictionary], interactive: bool) -> void:
 	for e in entries:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(TILE_W, 46)
+		b.custom_minimum_size = Vector2(TILE_W, 50)
 		b.tooltip_text = e["description"] + ("" if e["enabled"] else "\n(%s)" % e["reason"])
 		b.disabled = not interactive or not e["enabled"]
 		var col := Palette.ACTIVE if e["selected"] else Palette.PANEL_BORDER
@@ -251,39 +281,76 @@ func set_abilities(entries: Array[Dictionary], interactive: bool) -> void:
 			elif e["selected"]:
 				st.bg_color = Color(Palette.ACTIVE, 0.22)
 			b.add_theme_stylebox_override(state, st)
+		var on := interactive and bool(e["enabled"])
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 7)
+		UiKit.anchor(row, 0, 0, 1, 1, 6, 4, -6, -4)
+		b.add_child(row)
+		var icon := TechIcon.new(_ability_icon(e), Palette.ACTIVE if e["selected"] else (Palette.TEXT if on else Palette.TEXT_DIM))
+		icon.custom_minimum_size = Vector2(34, 34)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(icon)
 		var box := VBoxContainer.new()
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.add_theme_constant_override("separation", 0)
-		UiKit.anchor(box, 0, 0, 1, 1, 8, 4, -8, -4)
-		b.add_child(box)
-		var on := interactive and bool(e["enabled"])
-		var top := HBoxContainer.new()
-		top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.add_child(top)
-		var key := _label(str(e["hotkey"]), 12, Palette.ACTIVE if on else Palette.TEXT_DIM)
-		key.custom_minimum_size = Vector2(14, 0)
-		top.add_child(key)
+		box.add_theme_constant_override("separation", 2)
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(box)
 		var name := _label(e["name"], 13, Palette.TEXT if on else Palette.TEXT_DIM)
-		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name.clip_text = true
-		top.add_child(name)
-		var sub := "%d AP" % e["ap_cost"]
-		if e.get("hero_order", false) and e["cooldown"] > 0:
-			sub += "  ·  given"  # once per battle
-		elif e.get("hero_order", false):
-			sub += "  ·  hero order"
+		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(name)
+		# AP cost as pips, then the one-word state (cooldown, hero order, why not).
+		var sub := HBoxContainer.new()
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sub.add_theme_constant_override("separation", 2)
+		for i in int(e["ap_cost"]):
+			var pip := ColorRect.new()
+			pip.custom_minimum_size = Vector2(7, 7)
+			pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			pip.color = Palette.ACTIVE if on else Color(Palette.TEXT_DIM, 0.5)
+			pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sub.add_child(pip)
+		var state := ""
+		if e.get("hero_order", false):
+			state = "given" if e["cooldown"] > 0 else "hero order"
 		elif e["cooldown"] > 0:
-			sub += "  ·  ready in %d" % e["cooldown"]
+			state = "ready in %d" % e["cooldown"]
 		elif not e["enabled"]:
-			sub += "  ·  " + str(e["reason"]).to_lower()
-		var sub_label := _label(sub, 11, Palette.TEXT_DIM if on else Color(Palette.TEXT_DIM, 0.7))
-		sub_label.clip_text = true
-		box.add_child(sub_label)
-		for c in [top, key, name, sub_label]:
-			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			state = str(e["reason"]).to_lower()
+		if not state.is_empty():
+			var st_label := _label("  " + state, 10, Palette.TEXT_DIM if on else Color(Palette.TEXT_DIM, 0.75))
+			st_label.clip_text = true
+			st_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			st_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			st_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			sub.add_child(st_label)
+		box.add_child(sub)
+		var key := _label(str(e["hotkey"]), 11, Palette.ACTIVE if on else Palette.TEXT_DIM)
+		key.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(key)
 		b.pressed.connect(func() -> void: ability_pressed.emit(e["id"]))
 		_ability_box.add_child(b)
 	_end_turn_button.disabled = not interactive
+
+
+## A glyph for an ability: weapons for attacks, a cross for repairs, a shield for buffs on yourself or
+## allies, a sensor for marks and debuffs, a star for hero orders.
+func _ability_icon(e: Dictionary) -> String:
+	if e.get("hero_order", false):
+		return "megaproject"
+	var def: Dictionary = DataRegistry.get_default().abilities.get(e["id"], {})
+	var kinds: Array = def.get("effects", []).map(func(x: Dictionary) -> String: return str(x.get("type", "")))
+	if "damage" in kinds:
+		return "weapon"
+	if "heal" in kinds:
+		return "repair"
+	if str(def.get("target", "")) in ["self", "ally", "allies", "friendly"]:
+		return "shield"
+	return "sensor"
 
 
 func set_hint(text: String) -> void:
@@ -398,44 +465,46 @@ func _build() -> void:
 	_bottom.add_child(row)
 
 	var info := VBoxContainer.new()
-	info.custom_minimum_size = Vector2(330, 0)
+	info.custom_minimum_size = Vector2(380, 0)
 	info.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	info.add_theme_constant_override("separation", 3)
 	row.add_child(info)
 	_info_box = info
-	_name_label = UiKit.label("", 18, Palette.TEXT)
+	_name_label = UiKit.label("", 17, Palette.TEXT)
 	_name_label.clip_text = true
 	info.add_child(_name_label)
-	var shield_row := _bar_row("Shields", Palette.SHIELDS, 140)
+	var mid := HBoxContainer.new()
+	mid.add_theme_constant_override("separation", 8)
+	info.add_child(mid)
+	_info_thumb = UiKit.thumb(null, Vector2(110, 70))
+	mid.add_child(_info_thumb)
+	var bars := VBoxContainer.new()
+	bars.add_theme_constant_override("separation", 3)
+	bars.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.add_child(bars)
+	var shield_row := _bar_row("Shields", Palette.SHIELDS, 120)
 	_shield_bar = shield_row[0]
 	_shield_value = shield_row[1]
 	_shield_title = shield_row[3]
-	info.add_child(shield_row[2])
-	var hull_row := _bar_row("Hull", Palette.HULL, 140)
+	bars.add_child(shield_row[2])
+	var hull_row := _bar_row("Hull", Palette.HULL, 120)
 	_hull_bar = hull_row[0]
 	_hull_value = hull_row[1]
 	_hull_title = hull_row[3]
-	info.add_child(hull_row[2])
+	bars.add_child(hull_row[2])
 	var ap_row := HBoxContainer.new()
 	ap_row.add_theme_constant_override("separation", 6)
-	info.add_child(ap_row)
-	var ap_title := _label("AP", 13, Palette.TEXT_DIM)
-	ap_title.custom_minimum_size = Vector2(60, 0)
+	bars.add_child(ap_row)
+	var ap_title := _label("AP", 12, Palette.TEXT_DIM)
+	ap_title.custom_minimum_size = Vector2(52, 0)
 	ap_row.add_child(ap_title)
 	_ap_pips = HBoxContainer.new()
 	_ap_pips.add_theme_constant_override("separation", 3)
 	ap_row.add_child(_ap_pips)
-	_stats_label = _label("", 12, Palette.TEXT_DIM)
-	_stats_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_stats_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ap_row.add_child(_stats_label)
-	_role_label = _label("", 12, Palette.ACTIVE)
-	_role_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_role_label.clip_text = true
-	_role_label.custom_minimum_size = Vector2(330, 0)
-	info.add_child(_role_label)
-	_status_label = _label("", 12, Palette.TEXT_DIM)
-	info.add_child(_status_label)
+	_info_chips = HFlowContainer.new()
+	_info_chips.add_theme_constant_override("h_separation", 4)
+	_info_chips.add_theme_constant_override("v_separation", 3)
+	info.add_child(_info_chips)
 
 	row.add_child(VSeparator.new())
 
@@ -455,9 +524,10 @@ func _build() -> void:
 	actions.add_child(_hint_label)
 	var foot := HBoxContainer.new()
 	actions.add_child(foot)
-	var keys := _label("1-4 abilities · Tab next target · Space fire / end turn · Right-click cancel · L log · A autoplay · V 2D/3D\nCamera: wheel/pinch or +/- zoom · right-drag or Q/E turn · right-drag or PgUp/PgDn tilt · arrows pan", 11, Palette.TEXT_DIM)
+	var keys := _label("Controls  ⓘ", 12, Palette.TEXT_DIM)
 	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	keys.clip_text = true
+	keys.mouse_filter = Control.MOUSE_FILTER_PASS
+	keys.tooltip_text = "1-4: abilities · Tab: next target · Space: fire / end turn · Right-click: cancel\nL: log · A: autoplay · V: 2D / 3D\n\nCamera: wheel, pinch or +/- zoom · right-drag or Q/E turn · right-drag or Page Up/Down tilt\nmiddle-drag, two-finger drag or arrows pan"
 	foot.add_child(keys)
 	_end_turn_button = Button.new()
 	_end_turn_button.text = "End Turn  [Space]"
@@ -467,7 +537,7 @@ func _build() -> void:
 	foot.add_child(_end_turn_button)
 
 	_target_card = PanelContainer.new()
-	_target_card.custom_minimum_size = Vector2(290, 0)
+	_target_card.custom_minimum_size = Vector2(330, 0)
 	row.add_child(_target_card)
 	var tbox := VBoxContainer.new()
 	tbox.add_theme_constant_override("separation", 3)
@@ -475,16 +545,22 @@ func _build() -> void:
 	_target_name = _label("", 15, Palette.TEXT)
 	_target_name.clip_text = true
 	tbox.add_child(_target_name)
-	_target_shield = _bar_row("Shields", Palette.SHIELDS, 100)
-	tbox.add_child(_target_shield[2])
-	_target_hull = _bar_row("Hull", Palette.HULL, 100)
-	tbox.add_child(_target_hull[2])
-	_target_stats = _label("", 12, Palette.TEXT_DIM)
-	tbox.add_child(_target_stats)
-	_target_role = _label("", 12, Palette.ACTIVE)
-	_target_role.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_target_role.mouse_filter = Control.MOUSE_FILTER_PASS
-	tbox.add_child(_target_role)
+	var tmid := HBoxContainer.new()
+	tmid.add_theme_constant_override("separation", 8)
+	tbox.add_child(tmid)
+	_target_thumb = UiKit.thumb(null, Vector2(90, 56))
+	tmid.add_child(_target_thumb)
+	var tbars := VBoxContainer.new()
+	tbars.alignment = BoxContainer.ALIGNMENT_CENTER
+	tmid.add_child(tbars)
+	_target_shield = _bar_row("Shields", Palette.SHIELDS, 90)
+	tbars.add_child(_target_shield[2])
+	_target_hull = _bar_row("Hull", Palette.HULL, 90)
+	tbars.add_child(_target_hull[2])
+	_target_chips = HFlowContainer.new()
+	_target_chips.add_theme_constant_override("h_separation", 4)
+	_target_chips.add_theme_constant_override("v_separation", 3)
+	tbox.add_child(_target_chips)
 	_target_note = _label("", 12, Palette.BAD)
 	_target_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_target_note.visible = false
@@ -588,8 +664,8 @@ func show_settings() -> void:
 
 func _bar_row(title: String, color: Color, width: float = 170.0) -> Array:
 	var row := HBoxContainer.new()
-	var label := _label(title, 13, Palette.TEXT_DIM)
-	label.custom_minimum_size = Vector2(60, 0)
+	var label := _label(title, 12, Palette.TEXT_DIM)
+	label.custom_minimum_size = Vector2(52, 0)
 	row.add_child(label)
 	var bar := ProgressBar.new()
 	bar.show_percentage = false

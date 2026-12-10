@@ -29,6 +29,13 @@ static func building(data: DataRegistry, building_id: String, style: String, col
 	return _picture(data, model_id, style, color, size, true)
 
 
+## Any model by id (e.g. a battle unit's species or raider variant from Unit3D.model_id_for).
+static func model(data: DataRegistry, model_id: String, style: String, color: Color, size := Vector2i(160, 110)) -> Texture2D:
+	if not data.models.has(model_id):
+		return null
+	return _picture(data, model_id, style, color, size, false)
+
+
 static func _picture(data: DataRegistry, model_id: String, style: String, color: Color, size: Vector2i, structure: bool) -> Texture2D:
 	var key := "%s|%s|%s|%s" % [model_id, style, color.to_html(), size]
 	var cached: SubViewport = _cache.get(key)
@@ -47,7 +54,9 @@ static func _picture(data: DataRegistry, model_id: String, style: String, color:
 	vp.transparent_bg = true
 	vp.own_world_3d = true
 	vp.msaa_3d = Viewport.MSAA_4X
-	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	# Render for a few frames, then freeze: a single render right as a screen starts can catch the
+	# camera before its transform settles (the picture comes out as an extreme close-up).
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var world := Node3D.new()
 	vp.add_child(world)
 	var env_node := WorldEnvironment.new()
@@ -85,6 +94,9 @@ static func _picture(data: DataRegistry, model_id: String, style: String, color:
 	cam.current = true
 	world.add_child(cam)
 	holder.add_child.call_deferred(vp)
+	tree.create_timer(0.25).timeout.connect(func() -> void:
+		if is_instance_valid(vp):
+			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
 	_cache[key] = vp
 	return vp.get_texture()
 

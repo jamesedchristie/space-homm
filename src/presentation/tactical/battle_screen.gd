@@ -64,6 +64,7 @@ func _ready() -> void:
 	for e in EffectRegistry.validate_content(data):
 		push_error("Content: " + e)
 	hud.ability_pressed.connect(_on_ability_pressed)
+	hud.unit_thumb = _unit_thumb
 	hud.end_turn_pressed.connect(_on_end_turn_pressed)
 	hud.restart_pressed.connect(_on_result_button)
 	hud.menu_pressed.connect(_open_menu)
@@ -169,6 +170,16 @@ func _can_see(u: BattleUnit) -> bool:
 
 
 ## The human answers choices for their own units (unless autoplay is on).
+## A small picture of a unit as the board draws it (species design, raider variant, team colour).
+func _unit_thumb(u: BattleUnit, px: Vector2i) -> Texture2D:
+	var team := engine.state.team_info(u.team)
+	var def: Dictionary = u.def if not u.def.is_empty() else data.units.get(u.def_id, {})
+	var variant := String(team.get("model_variant", "")) if team.has("model_variant") \
+			else ("raider" if team.get("role", "") == "barbarian" else "")
+	var style: String = team.get("species", "")
+	return Thumbnails.model(data, Unit3D.model_id_for(data, def, style, variant), style, Palette.team_color(u.team), px)
+
+
 func _human_controls(unit_id: String) -> bool:
 	var u := engine.state.get_unit(unit_id)
 	return u != null and not autoplay and engine.state.team_info(u.team).get("controller", "") == "player"
