@@ -1,13 +1,21 @@
 class_name Thumbnails
 extends RefCounted
 ## Small rendered pictures of ships and buildings for menus (build tiles, cards, lists).
-## Each picture is its own SubViewport (own world, transparent background) that renders once and
-## then keeps its texture; they live under one holder node at the scene root and are cached by
-## model, colour and size, so a menu rebuilt every refresh reuses them.
+## A picture is an ImageTexture handed out at once (blank) and filled in when it has rendered:
+## each render is a short-lived SubViewport (own world, transparent background) under one holder
+## node at the scene root, copied into the image and then freed. Only a few render at a time, so
+## a menu full of pictures never keeps dozens of 3D worlds alive. Cached by model, colour and size.
 
 const HOLDER := "ThumbnailHolder"
+## Renders running at once.
+const MAX_ACTIVE := 6
+## How long a render runs before it is copied out: a single render right as a screen starts can
+## catch the camera before its transform settles (the picture comes out as an extreme close-up).
+const SETTLE_SECONDS := 0.15
 
-static var _cache: Dictionary = {}
+static var _cache: Dictionary = {}  # key -> ImageTexture
+static var _queue: Array[Dictionary] = []
+static var _active := 0
 
 
 ## The picture of a ship class as `faction_species` builds it, in `color`.
@@ -38,24 +46,40 @@ static func model(data: DataRegistry, model_id: String, style: String, color: Co
 
 static func _picture(data: DataRegistry, model_id: String, style: String, color: Color, size: Vector2i, structure: bool) -> Texture2D:
 	var key := "%s|%s|%s|%s" % [model_id, style, color.to_html(), size]
-	var cached: SubViewport = _cache.get(key)
-	if cached != null and is_instance_valid(cached):
-		return cached.get_texture()
+	var cached: ImageTexture = _cache.get(key)
+	if cached != null:
+		return cached
+	if DisplayServer.get_name() == "headless":
+		return null  # nothing renders without a display
+	var tex := ImageTexture.create_from_image(Image.create_empty(size.x * 2, size.y * 2, false, Image.FORMAT_RGBA8))
+	_cache[key] = tex
+	_queue.append({"data": data, "model": model_id, "style": style, "color": color, "size": size,
+			"structure": structure, "tex": tex})
+	_pump()
+	return tex
+
+
+static func _pump() -> void:
+	while _active < MAX_ACTIVE and not _queue.is_empty():
+		_render(_queue.pop_front())
+
+
+static func _render(job: Dictionary) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null:
-		return null
+		return
 	var holder := tree.root.get_node_or_null(HOLDER)
 	if holder == null:
 		holder = Node.new()
 		holder.name = HOLDER
 		tree.root.add_child.call_deferred(holder)
+	var size: Vector2i = job["size"]
+	var structure: bool = job["structure"]
 	var vp := SubViewport.new()
 	vp.size = size * 2  # rendered at twice the size it is shown: crisp on high-DPI screens
 	vp.transparent_bg = true
 	vp.own_world_3d = true
 	vp.msaa_3d = Viewport.MSAA_4X
-	# Render for a few frames, then freeze: a single render right as a screen starts can catch the
-	# camera before its transform settles (the picture comes out as an extreme close-up).
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var world := Node3D.new()
 	vp.add_child(world)
@@ -78,7 +102,7 @@ static func _picture(data: DataRegistry, model_id: String, style: String, color:
 	rim.light_energy = 0.7
 	rim.light_color = Color(0.55, 0.75, 1.0)
 	world.add_child(rim)
-	var model := ModelFactory.build(data, model_id, color, style)
+	var model := ModelFactory.build(job["data"], job["model"], job["color"], job["style"])
 	world.add_child(model)
 	var box := _bounds(model, Transform3D.IDENTITY)
 	var center := box.get_center()
@@ -94,11 +118,18 @@ static func _picture(data: DataRegistry, model_id: String, style: String, color:
 	cam.current = true
 	world.add_child(cam)
 	holder.add_child.call_deferred(vp)
-	tree.create_timer(0.25).timeout.connect(func() -> void:
+	_active += 1
+	var tex: ImageTexture = job["tex"]
+	tree.create_timer(SETTLE_SECONDS).timeout.connect(func() -> void:
 		if is_instance_valid(vp):
-			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED)
-	_cache[key] = vp
-	return vp.get_texture()
+			var img := vp.get_texture().get_image()
+			if img != null and not img.is_empty():
+				if img.get_format() != Image.FORMAT_RGBA8:
+					img.convert(Image.FORMAT_RGBA8)
+				tex.set_image(img)
+			vp.queue_free()
+		_active -= 1
+		_pump())
 
 
 ## Bounds of every mesh under `node` (spinning rings included), in the model's space.
