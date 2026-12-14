@@ -2290,7 +2290,7 @@ func _describe(e: Dictionary) -> String:
 			return ""
 		GalaxyEvents.FLEET_SPLIT:
 			if s.fleets.has(e["fleet"]) and s.fleets[e["fleet"]].owner == player_faction:
-				return "   %s detached from %s" % [", ".join(e["ships"]), s.fleets[e["fleet"]].name]
+				return "   %s detached from %s" % [", ".join(e.get("ships", [])), s.fleets[e["fleet"]].name]
 			return ""
 		GalaxyEvents.FACTION_ELIMINATED:
 			return "[b]%s eliminated[/b]" % s.faction(e["faction"])["name"]

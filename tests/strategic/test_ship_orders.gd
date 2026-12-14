@@ -114,6 +114,35 @@ func test_colony_ship_order_founds_a_colony() -> void:
 	assert_true(target.has_colony())
 
 
+## A colony ship sharing a fleet is split off to fly alone; the split names it (the log line reads it).
+func test_order_from_a_shared_fleet_splits_the_ship_off() -> void:
+	var e := _engine()
+	var holder: Fleet = null
+	var colony_uid := ""
+	for f in e.state.fleets_of("patrol"):
+		for s in f.ships:
+			if Fleet.role_of(_data, s["unit"]) == "colony":
+				holder = f
+				colony_uid = s["uid"]
+	holder.ships.append({"uid": e.state.make_uid("ship"), "unit": "frigate", "name": "Escort",
+			"hull": float(_data.units["frigate"]["stats"]["max_hull"])})
+	var target: Planet = null
+	for p: Planet in e.state.planets.values():
+		if p.cell != holder.cell and not SystemRules.colony_targets(e, p, "patrol").is_empty():
+			target = p
+			break
+	var r := e.submit(OrderShipCommand.new("patrol", colony_uid, target.id, SystemRules.colony_targets(e, target, "patrol")[0]["id"],
+			OrderShipCommand.FOUND))
+	assert_true(r.ok, r.error)
+	var split: Dictionary = {}
+	for ev in r.events:
+		if ev["type"] == GalaxyEvents.FLEET_SPLIT:
+			split = ev
+	assert_false(split.is_empty(), "the colony ship left its fleet")
+	assert_eq(split.get("ships", []).size(), 1, "the split names the ship")
+	assert_eq(holder.ships.size(), 1, "the escort stays behind")
+
+
 func test_invalid_orders_are_refused() -> void:
 	var e := _engine()
 	var ship := _constructor(e)

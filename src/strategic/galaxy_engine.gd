@@ -2256,7 +2256,7 @@ func _detach_ship(fleet: Fleet, uid: String) -> Fleet:
 	solo.ships.append(ship)
 	solo.moves_left = maxi(mini(fleet.moves_left, fleet_speed(solo)) - state.grid.move_cost(free), 0)
 	state.fleets[solo.id] = solo
-	emit({"type": GalaxyEvents.FLEET_SPLIT, "fleet": fleet.id, "new_fleet": solo.id, "to": free})
+	emit({"type": GalaxyEvents.FLEET_SPLIT, "fleet": fleet.id, "new_fleet": solo.id, "to": free, "ships": [ship["name"]]})
 	return solo
 
 
