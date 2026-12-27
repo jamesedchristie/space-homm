@@ -8,6 +8,8 @@
   "id": "op_seize_outpost",
   "name": "Seize the Outpost",
   "map": "mining_outpost",
+  "layouts": ["map", "bunker", "crossroads"],
+  "places": ["outpost", "ice_base", "rock_base"],
   "recommended_level": 3,
   "enemy_name": "Outpost Garrison",
   "description": "A mining outpost with no colony behind it, just a garrison and the guns. Your commander's team lands in the control room and takes the station from the inside, guns and all, with nobody left to call for help.",

@@ -4,6 +4,8 @@
   "type": "ground",
   "description": "Under the ice of an outer moon, something has been transmitting a prime-number sequence for longer than your species has existed. The survey drill broke into a hall: smooth walls, glyphs that glow when you look at them, and a sealed vault. The readings behind its door are exotic matter, refined. Take a team down, learn what you can, and open the vault.",
   "map": "ice_cave",
+  "layouts": ["map", "temple", "temple", "ring"],
+  "places": ["ice_halls", "ice_halls_gold"],
   "squad_size": 4,
   "marine_unit": "marine",
   "duration": 3,

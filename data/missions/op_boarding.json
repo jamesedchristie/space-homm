@@ -10,6 +10,8 @@
   "recommended_level": 2,
   "enemy_name": "Ship's Crew",
   "map": "derelict_deck",
+  "layouts": ["map", "spine", "halls", "hold"],
+  "places": ["warship", "warship_red", "warship_green"],
   "description": "Your commander's boarding party has cut its way into the enemy ship. Clear the decks of her crew and she's yours.",
   "enemies": [
     {

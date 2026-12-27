@@ -28,6 +28,8 @@ var damage_types: Dictionary = {}
 var roles: Dictionary = {}
 var terrain: Dictionary = {}
 var maps: Dictionary = {}
+## Looks for mission maps drawn by MissionMaps: id -> {"name", "like": map id, "mood": overrides}.
+var places: Dictionary = {}
 var scenarios: Dictionary = {}
 
 # Strategic layer
@@ -90,6 +92,7 @@ func load_from(root: String) -> bool:
 	_load_dir(root.path_join("scenarios"), scenarios)
 	_load_keyed_file(root.path_join("tactical/damage_types.json"), damage_types)
 	_load_keyed_file(root.path_join("tactical/terrain.json"), terrain)
+	_load_keyed_file(root.path_join("tactical/places.json"), places)
 	var role_data: Variant = JsonUtil.load_file(root.path_join("tactical/roles.json"))
 	roles = role_data if role_data is Dictionary else {}
 	_load_keyed_file(root.path_join("strategic/terrain.json"), galaxy_terrain)
@@ -387,6 +390,14 @@ func _validate_mission(id: String, def: Dictionary) -> void:
 		_err("%s: unknown map '%s'" % [owner, def.get("map", "")])
 	elif map_def.get("deployment", {}).get("squad", []).size() < int(def.get("squad_size", 4)):
 		_err("%s: map '%s' needs at least %d deployment.squad slots" % [owner, def["map"], int(def.get("squad_size", 4))])
+	for kind: String in def.get("layouts", []):
+		if kind != "map" and kind not in MissionLayouts.KINDS:
+			_err("%s: unknown layout '%s'" % [owner, kind])
+	for place: String in def.get("places", []):
+		if not places.has(place):
+			_err("%s: unknown place '%s'" % [owner, place])
+		elif not maps.has(places[place].get("like", "")):
+			_err("place '%s': unknown map '%s'" % [place, places[place].get("like", "")])
 	if not units.has(def.get("marine_unit", "marine")):
 		_err("%s: unknown marine_unit '%s'" % [owner, def.get("marine_unit", "marine")])
 	for e: Dictionary in def.get("enemies", []):

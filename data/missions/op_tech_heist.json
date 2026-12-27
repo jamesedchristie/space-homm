@@ -8,6 +8,8 @@
   "id": "op_tech_heist",
   "name": "Data Heist",
   "map": "plague_lab",
+  "layouts": ["map", "ring", "halls"],
+  "places": ["lab_clean", "lab_violet"],
   "recommended_level": 2,
   "enemy_name": "Station Security",
   "description": "A research station of theirs holds files you'd pay a fortune for. Your commander's team slips aboard, cracks the vault and gets the data out through the far lock. At peace, they'll suspect you either way; get caught and it's a scandal.",

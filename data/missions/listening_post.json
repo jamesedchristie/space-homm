@@ -4,6 +4,8 @@
   "type": "ground",
   "description": "The Free Colonies Front has dug a listening post into the ice of a moon, and every order your fleet sends passes through its dishes. Go in through the service airlock, reach the relay core, and decide what to do with what they know: copy it, burn it, or make them hear you.",
   "map": "listening_post",
+  "layouts": ["map", "spine", "halls", "ring"],
+  "places": ["ice_base", "rock_base"],
   "squad_size": 4,
   "marine_unit": "marine",
   "duration": 2,

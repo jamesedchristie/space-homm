@@ -8,6 +8,8 @@
   "id": "op_raid_front",
   "name": "Storm the Front's Base",
   "map": "listening_post",
+  "layouts": ["map", "halls", "ring", "spine"],
+  "places": ["ice_base", "rock_base"],
   "recommended_level": 2,
   "enemy_name": "Free Colonies Front",
   "description": "The Front's base is dug into the ice. Your commander leads a team through the service tunnels to take it room by room: no more Front raiders will launch from here.",

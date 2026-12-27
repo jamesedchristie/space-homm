@@ -4,6 +4,8 @@
   "type": "ground",
   "description": "The strange signals come from inside an old mining asteroid. The Vrask have hollowed it into a nest: tunnels lined with resin, heaps of salvage stripped from your outposts, and something big at the heart of it. Get in, find the hoard and get your property back.",
   "map": "scavenger_nest",
+  "layouts": ["map", "burrow", "cavern"],
+  "places": ["nest", "nest_deep"],
   "squad_size": 4,
   "marine_unit": "marine",
   "duration": 2,

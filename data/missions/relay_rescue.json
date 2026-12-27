@@ -4,6 +4,8 @@
   "type": "ground",
   "description": "The raiders took your people from the relay and are holding them in the outpost's ore lockers until a buyer arrives. Get in and get them out.",
   "map": "mining_outpost",
+  "layouts": ["map", "halls", "hold", "cavern"],
+  "places": ["outpost", "rock_base"],
   "squad_size": 4,
   "marine_unit": "marine",
   "duration": 2,

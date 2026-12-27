@@ -8,6 +8,8 @@
   "id": "op_raid_nest",
   "name": "Raid the Nest",
   "map": "scavenger_nest",
+  "layouts": ["map", "burrow", "cavern"],
+  "places": ["nest", "nest_deep"],
   "recommended_level": 2,
   "enemy_name": "Vrask Brood",
   "description": "Your commander leads a strike team into the Vrask lair while the fleet holds orbit. Kill the broodmother and everything that guards her, and the nest is yours: no more raiders hatch here.",

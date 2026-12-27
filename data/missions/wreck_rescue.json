@@ -4,6 +4,8 @@
   "type": "ground",
   "description": "The raiders dragged your people off the moon and into their salvage camp, working them for ransom. Go in quietly, or loudly, and get them out.",
   "map": "derelict_deck",
+  "layouts": ["map", "yard", "yard", "cavern"],
+  "places": ["camp", "wreck"],
   "squad_size": 4,
   "marine_unit": "marine",
   "duration": 2,

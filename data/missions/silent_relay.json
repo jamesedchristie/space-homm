@@ -4,6 +4,8 @@
   "type": "ground",
   "description": "A Patrol listening relay on a mining rock has gone quiet, and raider skiffs are circling it. Land a team in the relay room and hold it while the codes are wiped: if the raiders get them, they'll hear every order you send.",
   "map": "mining_outpost",
+  "layouts": ["map", "bunker", "crossroads"],
+  "places": ["outpost", "rock_base"],
   "squad_size": 4,
   "marine_unit": "marine",
   "duration": 2,

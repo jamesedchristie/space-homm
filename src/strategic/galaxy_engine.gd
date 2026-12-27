@@ -1035,6 +1035,16 @@ func pending_mission_fleet() -> Fleet:
 	return state.fleets[state.pending_mission["fleet"]]
 
 
+## Picks the pending mission's map (MissionMaps). A place stays the same place: coming back to an
+## anomaly or an outpost finds the same rooms, and so does loading a save. Every ship is its own.
+func pending_mission_map_seed() -> int:
+	var pm := state.pending_mission
+	var where: String = pm.get("anomaly", pm.get("planet", ""))
+	if pm.has("ship"):
+		where = "%s/%d" % [pm["ship"], state.turn]
+	return maxi(1, ("%d/%s/%s" % [state.seed_value, pending_mission_def()["id"], where]).hash())
+
+
 ## Tactical scenario for the pending mission (away team vs the mission's hostiles).
 func pending_mission_scenario() -> Dictionary:
 	var fleet := pending_mission_fleet()
@@ -1042,7 +1052,7 @@ func pending_mission_scenario() -> Dictionary:
 	var faction := state.faction(fleet.owner)
 	var squad := MissionFactory.squad_for(data, mission, mission_heroes(fleet), faction.get("species", ""))
 	var scenario := MissionFactory.scenario(data, mission, squad, faction["team"],
-			"%s away team" % fleet.name, faction["controller"])
+			"%s away team" % fleet.name, faction["controller"], pending_mission_map_seed())
 	scenario["teams"][0]["species"] = faction.get("species", "")
 	return scenario
 

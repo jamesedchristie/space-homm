@@ -12,9 +12,14 @@ const HOSTILE_TEAM := 3
 ## squad: scenario unit entries without positions, e.g.
 ##   {"unit_def": HeroBuilder.unit_def(...), "ref": "hero:reyes"} or {"unit": "marine"}
 ## They are placed on the map's deployment.squad slots in order.
+## map_seed: which of the mission's places it happens in (MissionMaps); 0 is the hand-made map.
 static func scenario(data: DataRegistry, mission: Dictionary, squad: Array[Dictionary], squad_team: int,
-		squad_name: String = "Away Team", controller: String = "player") -> Dictionary:
-	var slots: Array = data.maps[mission["map"]].get("deployment", {}).get("squad", [])
+		squad_name: String = "Away Team", controller: String = "player",
+		map_seed: int = 0) -> Dictionary:
+	var where := MissionMaps.place(data, mission, map_seed)
+	var map_def: Dictionary = where["map_def"]
+	mission = where["mission"]
+	var slots: Array = map_def.get("deployment", {}).get("squad", [])
 	var squad_units: Array = []
 	for i in mini(squad.size(), slots.size()):
 		var entry := squad[i].duplicate()
@@ -52,6 +57,7 @@ static func scenario(data: DataRegistry, mission: Dictionary, squad: Array[Dicti
 		"mission": mission["id"],
 		"name": mission.get("name", mission["id"]),
 		"map": mission["map"],
+		"map_def": map_def,
 		"max_rounds": int(mission.get("max_rounds", 25)),
 		"fog": mission.get("fog", true),
 		"teams": [
