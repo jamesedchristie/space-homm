@@ -13,6 +13,8 @@ var yaw := 0.0
 var distance := 14.0
 var min_distance := 4.0
 var max_distance := 70.0
+## Where the pivot may go (world x/z): panning stops at the edge of the board. Empty = anywhere.
+var pivot_limits := Rect2()
 var rotate_left_key := KEY_Q
 var rotate_right_key := KEY_E
 
@@ -43,6 +45,12 @@ func _init() -> void:
 func fit(lo: Vector3, hi: Vector3, area: Rect2, margin: Vector2 = Vector2(3.5, 2.5)) -> void:
 	_area = area
 	pivot = Vector3((lo.x + hi.x) / 2.0, 0.0, (lo.z + hi.z) / 2.0)
+	distance = clampf(fit_distance(lo, hi, area, margin), min_distance, max_distance)
+	update()
+
+
+## How far back the camera must be to frame the box lo..hi inside `area` (see fit).
+func fit_distance(lo: Vector3, hi: Vector3, area: Rect2, margin: Vector2 = Vector2(3.5, 2.5)) -> float:
 	var screen := camera.get_viewport().get_visible_rect().size
 	var tan_half := tan(deg_to_rad(camera.fov) / 2.0)
 	var width := (hi.x - lo.x) + margin.x
@@ -50,8 +58,14 @@ func fit(lo: Vector3, hi: Vector3, area: Rect2, margin: Vector2 = Vector2(3.5, 2
 	var d_w := (width * screen.x / area.size.x) / (2.0 * tan_half * screen.x / screen.y)
 	# Near rows are closer to the camera and take more height than sin(pitch) suggests.
 	var d_h := (depth * sin(pitch) * 1.3 * screen.y / area.size.y) / (2.0 * tan_half)
-	distance = clampf(maxf(d_w, d_h) * 1.12, min_distance, max_distance)
-	update()
+	return maxf(d_w, d_h) * 1.12
+
+
+func clamp_pivot(p: Vector3) -> Vector3:
+	if pivot_limits.size == Vector2.ZERO:
+		return p
+	return Vector3(clampf(p.x, pivot_limits.position.x, pivot_limits.end.x), p.y,
+			clampf(p.z, pivot_limits.position.y, pivot_limits.end.y))
 
 
 ## The screen rectangle the board is framed in (last fit()).
@@ -179,7 +193,8 @@ func shake(strength: float) -> void:
 
 
 func _pan(screen_delta: Vector2) -> void:
-	pivot += Vector3.RIGHT.rotated(Vector3.UP, yaw) * screen_delta.x + Vector3.BACK.rotated(Vector3.UP, yaw) * screen_delta.y
+	pivot = clamp_pivot(pivot + Vector3.RIGHT.rotated(Vector3.UP, yaw) * screen_delta.x
+			+ Vector3.BACK.rotated(Vector3.UP, yaw) * screen_delta.y)
 	update()
 
 

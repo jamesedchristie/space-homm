@@ -1,6 +1,6 @@
 class_name GalaxyMinimap
 extends Control
-## The whole sector at a glance: charted systems in their owner's colour,
+## The map on show at a glance (one star system of a sector): worlds in their owner's colour,
 ## terrain you've explored, fleets you can see, and the camera's view as an
 ## outline. Click or drag to move the view there.
 
@@ -19,7 +19,7 @@ var _t := 0.0
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
-	tooltip_text = "Sector map: click or drag to move the view"
+	tooltip_text = "The system on show: click or drag to move the view. G opens the galaxy map."
 
 
 func setup(p_engine: GalaxyEngine, p_board: GalaxyBoard, faction: String) -> void:
@@ -30,7 +30,7 @@ func setup(p_engine: GalaxyEngine, p_board: GalaxyBoard, faction: String) -> voi
 	if engine == null:
 		return
 	var first := true
-	for c in engine.state.grid.cells():
+	for c in board.shown_cells():
 		var p := engine.state.grid.to_pixel(c, GridMapView.CELL_SIZE)
 		if first:
 			_bounds = Rect2(p, Vector2.ZERO)
@@ -75,17 +75,14 @@ func _to_pixel(mini: Vector2) -> Vector2:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.015, 0.03, 0.95))
-	if engine == null:
+	if engine == null or board == null:
 		return
 	var s := engine.state
 	var cell_r := maxf(1.2, GridMapView.CELL_SIZE * _scale() * 0.5)
-	var sector := engine.is_sector()
-	for c in s.grid.cells():
-		if sector and (s.grid.terrain_at(c) == "void" or not engine.knows_system(player_faction, engine.system_at(c))):
-			continue  # the void, and systems not on your charts
+	for c in board.shown_cells():
 		var p := _to_mini(s.grid.to_pixel(c, GridMapView.CELL_SIZE))
 		if not _explored.has(c):
-			draw_circle(p, cell_r * 0.55, Color(0.1, 0.13, 0.22, 0.8))  # uncharted: just the sector's shape
+			draw_circle(p, cell_r * 0.55, Color(0.1, 0.13, 0.22, 0.8))  # uncharted: just the map's shape
 			continue
 		var terrain := s.grid.terrain_def(c)
 		var col := Color(0.12, 0.17, 0.27, 0.9) if _visible.has(c) else Color(0.07, 0.1, 0.16, 0.9)
@@ -95,9 +92,9 @@ func _draw() -> void:
 				col = Color(0.0, 0.0, 0.0, 1.0)
 		draw_circle(p, cell_r, col)
 	for p: Planet in s.planets.values():
+		if not board.shows_cell(p.cell):
+			continue  # in another system
 		var at := _to_mini(s.grid.to_pixel(p.cell, GridMapView.CELL_SIZE))
-		if engine.is_sector() and not engine.knows_system(player_faction, p.system_id):
-			continue  # not on your charts
 		var known := engine.known_owner(player_faction, p, _visible) if not _visible.is_empty() else p.owner
 		var owned := known not in ["", "?"]
 		var col := Palette.team_color(s.faction(known)["team"]) if owned else Palette.NEUTRAL
@@ -107,20 +104,19 @@ func _draw() -> void:
 		if p.blockade != "":
 			draw_arc(at, cell_r * 2.2, 0, TAU, 12, Palette.BAD, 1.5)
 	for f: Fleet in s.fleets.values():
-		if f.in_transit() or not engine.can_see_fleet(player_faction, f, _visible):
+		if not board.shows_cell(f.cell) or not engine.can_see_fleet(player_faction, f, _visible):
 			continue
 		var at := _to_mini(s.grid.to_pixel(f.cell, GridMapView.CELL_SIZE)) + Vector2(cell_r, cell_r) * 0.7
 		var col := Palette.team_color(s.faction(f.owner)["team"])
 		var half := maxf(1.6, cell_r * 0.7)
 		draw_rect(Rect2(at - Vector2(half, half), Vector2(half, half) * 2.0), col.lightened(0.2) if f.owner == player_faction else col)
-	if board != null:
-		var poly := board.view_polygon()
-		if poly.size() == 4:
-			var pts := PackedVector2Array()
-			for v in poly:
-				pts.append(_to_mini(v))
-			pts.append(pts[0])
-			draw_polyline(pts, Color(1, 1, 1, 0.75), 1.2, true)
+	var poly := board.view_polygon()
+	if poly.size() == 4:
+		var pts := PackedVector2Array()
+		for v in poly:
+			pts.append(_to_mini(v))
+		pts.append(pts[0])
+		draw_polyline(pts, Color(1, 1, 1, 0.75), 1.2, true)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(Palette.PANEL_BORDER, 0.8), false, 1.0)
 
 

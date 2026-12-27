@@ -12,6 +12,8 @@ signal closed
 
 var _engine: GalaxyEngine
 var _player := ""
+## The system whose map is open (ringed while just looking around).
+var _showing := ""
 var _fleet_id := ""   # jump mode when set
 var _hover := ""
 var _title: Label
@@ -45,7 +47,8 @@ func _init() -> void:
 
 
 ## Opens the view; with a fleet id, in jump mode for that fleet.
-func open(engine: GalaxyEngine, player: String, fleet_id: String = "") -> void:
+func open(engine: GalaxyEngine, player: String, fleet_id: String = "", showing: String = "") -> void:
+	_showing = showing
 	_engine = engine
 	_player = player
 	_fleet_id = fleet_id
@@ -154,7 +157,7 @@ func _draw_map() -> void:
 			i += 1
 		if s["id"] == _hover:
 			_canvas.draw_arc(c, r + 8.0 + i * 4.0, 0, TAU, 40, Palette.HOVER, 2.0)
-		if s["id"] == here:
+		if s["id"] == (here if fleet != null else _showing):
 			_canvas.draw_arc(c, r + 12.0 + i * 4.0, 0, TAU, 40, Palette.ACTIVE, 2.0)
 		var name: String = s["name"]
 		var nw := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
@@ -222,7 +225,7 @@ func _update_hint() -> void:
 		return
 	if _hover.is_empty():
 		_hint.text = "Click a system to jump there. Right-click or Esc cancels." if not _fleet_id.is_empty() \
-				else "The systems you know of. Click one to look at it. Fleets in transit you can see are drawn on their way."
+				else "The systems you know of. Click one to open its map. Fleets in transit you can see are drawn on their way."
 		return
 	var s := _engine.system_def(_hover)
 	var fleet: Fleet = _engine.state.fleets.get(_fleet_id)
@@ -234,4 +237,4 @@ func _update_hint() -> void:
 			var turns := _engine.jump_turns(_player, here, _hover)
 			_hint.text = "Jump to %s: %d turn%s in transit, then out beside its gate." % [s["name"], turns, "" if turns == 1 else "s"]
 	else:
-		_hint.text = "%s: click to look at it." % s["name"]
+		_hint.text = "%s: click to open its map." % s["name"]

@@ -4,16 +4,78 @@ extends Node
 ## all turn, input and HUD logic and talks to the board in terms of cells and
 ## ids, so the 2D (GalaxyBoard2D) and 3D (GalaxyBoard3D) maps are
 ## interchangeable. Methods returning void may be awaited (animations).
+##
+## In a sector campaign the engine keeps every star system on one big grid, but
+## the board only ever builds and draws ONE of them (shown_system): each system
+## is its own map, and you go from one to another through the galaxy map, the
+## system tabs, or by focusing something that is there.
+
+## Another star system is on show (after the board was rebuilt for it).
+signal system_shown(system_id: String)
 
 var engine: GalaxyEngine
 var data: DataRegistry
 var player_faction := ""
+## The star system on show; "" outside sector campaigns (the whole map is shown).
+var shown_system := ""
+
+var _cells: Array[Vector2i] = []  # the cells on show
+var _cell_set: Dictionary = {}
+var _last_visible: Dictionary = {}
+var _last_explored: Dictionary = {}
+var _last_selected := ""
 
 
 func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: String) -> void:
 	engine = p_engine
 	data = p_data
 	player_faction = p_player_faction
+	if not engine.is_sector():
+		shown_system = ""
+	elif engine.system_def(shown_system).is_empty():
+		var home := engine.state.home_planet(player_faction)
+		shown_system = home.system_id if home != null else str(engine.systems()[0]["id"])
+	_cells = engine.system_cells(shown_system) if engine.is_sector() else engine.state.grid.cells()
+	_cell_set.clear()
+	for c in _cells:
+		_cell_set[c] = true
+
+
+## The cells on show: one star system's, or the whole map outside sector campaigns.
+func shown_cells() -> Array[Vector2i]:
+	return _cells
+
+
+func shows_cell(cell: Vector2i) -> bool:
+	return _cell_set.has(cell)
+
+
+## Switches to another star system (rebuilding the board). False if it is already on show or
+## there is no such system.
+func show_system(system_id: String) -> bool:
+	if system_id == shown_system or engine == null or engine.system_def(system_id).is_empty():
+		return false
+	shown_system = system_id
+	setup(engine, data, player_faction)
+	sync(_last_visible, _last_explored, _last_selected)
+	system_shown.emit(system_id)
+	return true
+
+
+## Plays an animation of a view (a coroutine) and waits for it, but only as long as the view is
+## there: opening another system mid-move frees it, and waiting on it would hang the turn.
+func _animate(view: Node, animation: Callable) -> void:
+	var state := {"done": false}
+	var run := func() -> void:
+		await animation.call()
+		state["done"] = true
+	run.call()
+	while not state["done"] and is_instance_valid(view) and is_inside_tree():
+		await get_tree().process_frame
+
+
+func _only_shown(cells: Array[Vector2i]) -> Array[Vector2i]:
+	return cells.filter(shows_cell)
 
 
 ## Removes everything this board created (before switching views).
@@ -23,8 +85,10 @@ func teardown() -> void:
 
 ## Brings fleets, planets, anomalies and fog in line with the engine state, as
 ## seen by the player (visible_now: cells in sensor range; explored: ever seen).
-func sync(_visible_now: Dictionary, _explored: Dictionary, _selected_fleet: String) -> void:
-	pass
+func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String) -> void:
+	_last_visible = visible_now
+	_last_explored = explored
+	_last_selected = selected_fleet
 
 
 ## Whether the fleet's marker is currently shown.
@@ -75,9 +139,10 @@ func set_selected_fleet(_fleet_id: String) -> void:
 	pass
 
 
-## Brings `cell` into view if the map can scroll (3D). No-op by default.
-func focus_cell(_cell: Vector2i) -> void:
-	pass
+## Brings `cell` into view: switches to its star system, and scrolls there if the map can (3D).
+func focus_cell(cell: Vector2i) -> void:
+	if not shows_cell(cell):
+		show_system(engine.system_at(cell))
 
 
 ## Moves the view so `pixel` (grid pixel coordinates) is in the middle (minimap jumps).

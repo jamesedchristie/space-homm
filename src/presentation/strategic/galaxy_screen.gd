@@ -92,6 +92,7 @@ func _ready() -> void:
 	hud.end_turn_pressed.connect(_on_end_turn_pressed)
 	hud.galaxy_pressed.connect(func() -> void: _open_sector_map(""))
 	hud.sector_map.system_selected.connect(_focus_system)
+	hud.system_tab_pressed.connect(_focus_system)
 	hud.sector_map.jump_requested.connect(func(fleet_id: String, system_id: String) -> void:
 		_submit(JumpCommand.new(player_faction, fleet_id, system_id)))
 	hud.sector_map.closed.connect(_refresh)
@@ -245,7 +246,10 @@ func _begin(new_engine: GalaxyEngine) -> int:
 
 ## (Re)creates the map view for view_mode and brings it up to date.
 func _build_board() -> void:
+	var showing := ""
 	if board != null:
+		if board.engine == engine:
+			showing = board.shown_system  # 2D <-> 3D: stay in the same star system
 		board.teardown()
 		board.queue_free()
 	map_view.visible = false
@@ -253,7 +257,9 @@ func _build_board() -> void:
 	board = GalaxyBoard3D.new() if GameSettings.galaxy_view == "3d" \
 			else GalaxyBoard2D.new(map_view, planets_layer, fleets_layer, anomalies_layer, fx)
 	add_child(board)
+	board.shown_system = showing
 	board.setup(engine, data, player_faction)
+	board.system_shown.connect(_on_system_shown)
 	# The 3D map on Forward+ draws its own sky; the 2D nebula backdrop would cover it.
 	$Background.visible = not (board is GalaxyBoard3D and BoardGeometry.high_quality())
 	hud.minimap.setup(engine, board, player_faction)
@@ -371,6 +377,7 @@ func _resolve_battle(token: int) -> void:
 	var ask_player := involves_player and not autoplay
 	var fight := autoplay and watch_battles and involves_player
 	if ask_player:
+		board.focus_cell(b["cell"])  # it may be in another system
 		var preview := _battle_preview(b, attacker, defender)
 		hud.ask("Battle %s" % engine.location_phrase(b["cell"]), preview,
 				[{"id": "fight", "label": "Fight"}, {"id": "auto", "label": "Auto-resolve"}], Vector2(700, 470),
@@ -715,6 +722,16 @@ func _play(events: Array[Dictionary], token: int) -> void:
 			GalaxyEvents.FLEET_MOVED:
 				await _animate_move(e)
 				_sync_views()
+			GalaxyEvents.FLEET_ARRIVED:
+				_sync_views()
+				var arrived: Fleet = engine.state.fleets.get(e["fleet"])
+				# Out of the gate: over to the new system, with the fleet ready for orders.
+				if arrived != null and arrived.owner == player_faction and not autoplay and not Automation.is_automated(engine, arrived):
+					selected_fleet = arrived.id
+					selected_planet = ""
+					selected_anomaly = ""
+					board.focus_cell(e["cell"])
+					board.float_text_at_fleet(arrived.id, "Arrived", Palette.GOOD)
 			GalaxyEvents.SYSTEM_PLUNDERED:
 				board.refresh_planet(e["planet"])
 				if _visible.has(engine.state.planets[e["planet"]].cell):
@@ -1021,6 +1038,7 @@ func _refresh() -> void:
 	var waiting := _attention_targets()
 	var waiting_fleets := waiting.filter(func(t: Variant) -> bool: return t is Fleet).size()
 	hud.set_turn_state(waiting_fleets, waiting.size() - waiting_fleets, human)
+	_refresh_system_tabs()
 
 	var move_cells: Array[Vector2i] = []
 	var path: Array[Vector2i] = []
@@ -1140,7 +1158,8 @@ func _refresh_attention(human: bool) -> void:
 					"color": Palette.ACTIVE, "tooltip": "Ships are on their way through the gate: we can't tell whose, or how many. Research Gate Monitoring to know, and sooner.",
 					"action": func() -> void:
 						if not gates.is_empty():
-							board.focus_cell(gates[0])})
+							board.focus_cell(gates[0])
+							_refresh()})
 	var idle: Array[Planet] = []
 	for p: Planet in engine.state.planets_of(f):
 		if not p.queue.is_empty() or not p.backlog.is_empty() or p.auto_build:
@@ -1573,18 +1592,78 @@ func _civilian_actions(fleet: Fleet) -> Array:
 func _open_sector_map(fleet_id: String) -> void:
 	if engine == null or not engine.is_sector():
 		return
-	hud.sector_map.open(engine, player_faction, fleet_id)
+	hud.sector_map.open(engine, player_faction, fleet_id, board.shown_system)
 
 
-## Centres the camera on a star system.
+## Opens a star system's map (picked on the galaxy map or a system tab).
 func _focus_system(system_id: String) -> void:
-	var sys := engine.system_def(system_id)
-	var at: Array = sys.get("system", {}).get("at", [])
-	if at.is_empty():
-		var r: Array = sys.get("region", [0, 0, 1, 1])
-		at = [int(r[0]) + int(r[2]) / 2, int(r[1]) + int(r[3]) / 2]
-	board.focus_cell(engine.state.grid.cell_from_layout(Vector2i(int(at[0]), int(at[1]))))
+	if engine == null or engine.system_def(system_id).is_empty():
+		return
+	# What was selected stays behind in its own system.
+	var fleet: Fleet = engine.state.fleets.get(selected_fleet)
+	if fleet != null and engine.system_at(fleet.cell) != system_id:
+		selected_fleet = ""
+		_send_uid = ""
+		_split_ships.clear()
+	if engine.state.planets.has(selected_planet) and engine.state.planets[selected_planet].system_id != system_id:
+		selected_planet = ""
+	if engine.state.anomalies.has(selected_anomaly) and engine.system_at(engine.state.anomalies[selected_anomaly]["cell"]) != system_id:
+		selected_anomaly = ""
+	board.show_system(system_id)
 	_refresh()
+
+
+## The board switched to another star system: the minimap and tabs follow.
+func _on_system_shown(_system_id: String) -> void:
+	_hover = null
+	hud.minimap.setup(engine, board, player_faction)
+	hud.minimap.sync(engine.explored_cells(player_faction), _visible)
+	_refresh_system_tabs()
+
+
+## One tab per star system you hold worlds in or have fleets in (or on the way to), plus the one on
+## show; home first. The rest are a click away on the galaxy map.
+func _refresh_system_tabs() -> void:
+	if not engine.is_sector():
+		hud.set_system_tabs([])
+		return
+	var worlds := {}
+	var fleets := {}
+	var waiting := {}
+	var inbound := {}  # system id -> turns until the first of your fleets arrives
+	for p: Planet in engine.state.planets_of(player_faction):
+		worlds[p.system_id] = int(worlds.get(p.system_id, 0)) + 1
+	for f: Fleet in engine.state.fleets_of(player_faction):
+		if f.in_transit():
+			var turns := maxi(1, int(f.transit["arrive"]) - engine.state.turn_number)
+			inbound[f.transit["to"]] = mini(turns, int(inbound.get(f.transit["to"], turns)))
+		else:
+			var at := engine.system_at(f.cell)
+			fleets[at] = int(fleets.get(at, 0)) + 1
+	for t: Variant in _attention_targets():
+		if t is Fleet:
+			waiting[engine.system_at(t.cell)] = true
+	var home := engine.state.home_planet(player_faction)
+	var tabs: Array[Dictionary] = []
+	for sys: Dictionary in engine.systems():
+		var id: String = sys["id"]
+		if not (worlds.has(id) or fleets.has(id) or inbound.has(id) or id == board.shown_system):
+			continue
+		var tip := PackedStringArray()
+		if worlds.has(id):
+			tip.append("%d world%s of yours" % [worlds[id], "" if worlds[id] == 1 else "s"])
+		if fleets.has(id):
+			tip.append("%d fleet%s%s" % [fleets[id], "" if fleets[id] == 1 else "s", " (waiting for orders)" if waiting.has(id) else ""])
+		if inbound.has(id):
+			tip.append("a fleet arrives in %d turn%s" % [inbound[id], "" if inbound[id] == 1 else "s"])
+		tabs.append({"id": id, "name": sys.get("name", "?"), "current": id == board.shown_system,
+				"color": Color(data.star_types.get(str(sys.get("star", "yellow")), {}).get("color", "#ffd88a")),
+				"waiting": waiting.has(id), "inbound": int(inbound.get(id, 0)),
+				"tooltip": "%s: %s" % [sys.get("name", "?"), ", ".join(tip) if not tip.is_empty() else "nothing of yours here"],
+				"home": home != null and home.system_id == id})
+	tabs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a["home"] and not b["home"] if a["home"] != b["home"] else str(a["name"]) < str(b["name"]))
+	hud.set_system_tabs(tabs)
 
 
 ## A free cell beside the nearest jump gate of the fleet's system (its own cell if none).

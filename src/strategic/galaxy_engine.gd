@@ -2737,6 +2737,20 @@ func system_at(cell: Vector2i) -> String:
 	return ""
 
 
+## The map cells of one star system (its region, without void).
+func system_cells(system_id: String) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var r: Array = system_def(system_id).get("region", [])
+	if r.is_empty():
+		return out
+	for y in range(int(r[1]), int(r[1]) + int(r[3])):
+		for x in range(int(r[0]), int(r[0]) + int(r[2])):
+			var c := state.grid.cell_from_layout(Vector2i(x, y))
+			if state.grid.has_cell(c) and state.grid.terrain_at(c) != "void":
+				out.append(c)
+	return out
+
+
 func system_of_fleet(fleet: Fleet) -> String:
 	return str(fleet.transit["to"]) if fleet.in_transit() else system_at(fleet.cell)
 

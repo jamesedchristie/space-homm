@@ -15,6 +15,7 @@ var fleet_views: Dictionary = {}    # fleet id -> FleetView
 var planet_views: Dictionary = {}   # planet id -> PlanetView
 var anomaly_views: Dictionary = {}  # anomaly id -> AnomalyView
 var discovery_views: Dictionary = {}  # discovery id -> DiscoveryView
+var _area := Rect2()  # last fit()
 
 
 func _init(p_map_view: GridMapView, p_planets: Node2D, p_fleets: Node2D, p_anomalies: Node2D, p_fx: FxLayer) -> void:
@@ -29,8 +30,10 @@ func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: Strin
 	super.setup(p_engine, p_data, p_player_faction)
 	_clear()
 	map_view.visible = true
-	map_view.setup(engine.state.grid)
+	map_view.setup(engine.state.grid, "", _cells)
 	for p: Planet in engine.state.planets.values():
+		if not shows_cell(p.cell):
+			continue
 		var pv := PlanetView.new()
 		planets_layer.add_child(pv)
 		pv.setup(p, data, engine.is_system_scale())
@@ -52,13 +55,24 @@ func _clear() -> void:
 	discovery_views.clear()
 
 
+func show_system(system_id: String) -> bool:
+	if not super.show_system(system_id):
+		return false
+	if _area.size != Vector2.ZERO:
+		fit(_area)
+	return true
+
+
 func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String) -> void:
+	super.sync(visible_now, explored, selected_fleet)
 	map_view.set_fog(explored, visible_now)
 	for id: String in fleet_views.keys():
-		if not engine.state.fleets.has(id):
+		if not engine.state.fleets.has(id) or not shows_cell(engine.state.fleets[id].cell):
 			fleet_views[id].queue_free()
 			fleet_views.erase(id)
 	for fleet: Fleet in engine.state.fleets.values():
+		if not shows_cell(fleet.cell):
+			continue
 		var view: FleetView = fleet_views.get(fleet.id)
 		if view == null:
 			view = FleetView.new()
@@ -69,7 +83,8 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 		view.position = map_view.cell_center(fleet.cell) + FLEET_OFFSET
 		view.visible = not fleet.in_transit() and engine.can_see_fleet(player_faction, fleet, visible_now)
 		view.set_selected(fleet.id == selected_fleet)
-	for p: Planet in engine.state.planets.values():
+	for id: String in planet_views:
+		var p: Planet = engine.state.planets[id]
 		planet_views[p.id].refresh(p, engine.state, engine.known_owner(player_faction, p, visible_now),
 				engine.intel_level(player_faction, p, visible_now) != "charted")
 	for id: String in anomaly_views.keys():
@@ -77,6 +92,8 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 			anomaly_views[id].queue_free()
 			anomaly_views.erase(id)
 	for a: Dictionary in engine.state.anomalies.values():
+		if not shows_cell(a["cell"]):
+			continue
 		var av: AnomalyView = anomaly_views.get(a["id"])
 		if av == null:
 			av = AnomalyView.new()
@@ -90,6 +107,8 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 			discovery_views[id].queue_free()
 			discovery_views.erase(id)
 	for d: Dictionary in engine.state.discoveries.values():
+		if not shows_cell(d["cell"]):
+			continue
 		var dv: DiscoveryView = discovery_views.get(d["id"])
 		if dv == null:
 			dv = DiscoveryView.new()
@@ -112,7 +131,7 @@ func move_fleet(fleet_id: String, path: Array) -> void:
 	var points: Array[Vector2] = []
 	for i in range(1, path.size()):
 		points.append(map_view.cell_center(path[i]) + FLEET_OFFSET)
-	await view.move_along(points)
+	await _animate(view, view.move_along.bind(points))
 
 
 func destroy_fleet(fleet_id: String) -> void:
@@ -121,10 +140,12 @@ func destroy_fleet(fleet_id: String) -> void:
 		return
 	fx.explode(view.position, 1.0)
 	fx.play_sound("explosion")
-	await view.play_destroyed()
+	await _animate(view, view.play_destroyed)
 
 
 func refresh_planet(planet_id: String) -> void:
+	if not planet_views.has(planet_id):
+		return  # in another system
 	var planet: Planet = engine.state.planets[planet_id]
 	planet_views[planet_id].refresh(planet, engine.state, engine.known_owner(player_faction, planet),
 			engine.intel_level(player_faction, planet) != "charted")
@@ -136,16 +157,19 @@ func float_text_at_fleet(fleet_id: String, text: String, color: Color) -> void:
 
 
 func float_text_at_planet(planet_id: String, text: String, color: Color) -> void:
-	fx.float_text(planet_views[planet_id].position, text, color)
+	if planet_views.has(planet_id):
+		fx.float_text(planet_views[planet_id].position, text, color)
 
 
 func pulse(cell: Vector2i, color: Color) -> void:
+	if not shows_cell(cell):
+		return
 	var pos := map_view.cell_center(cell)
 	fx.play("pulse", pos, pos, color, 0.0, "Red")
 
 
 func set_highlights(move: Array[Vector2i], attack: Array[Vector2i], path: Array[Vector2i]) -> void:
-	map_view.set_highlights(move, attack, [], path)
+	map_view.set_highlights(_only_shown(move), _only_shown(attack), [], _only_shown(path))
 
 
 func set_hover(cell: Variant) -> void:
@@ -166,6 +190,7 @@ func cell_at_mouse() -> Variant:
 
 
 func fit(area: Rect2) -> void:
+	_area = area
 	var b := map_view.bounds()
 	var f := clampf(minf((area.size.x - 32.0) / b.size.x, (area.size.y - 32.0) / b.size.y), 0.4, 1.6)
 	map_view.scale = Vector2(f, f)

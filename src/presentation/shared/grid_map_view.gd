@@ -8,6 +8,9 @@ extends Node2D
 const CELL_SIZE := 40.0
 
 var grid: TacticalGrid
+## The cells drawn: all of the grid's, or the ones given to setup() (one star system of a sector).
+var _cells: Array[Vector2i] = []
+var _cell_set: Dictionary = {}
 var _reachable: Dictionary = {}
 ## Battle maps: cover the active unit would have on reachable cells (cell -> "full" | "half").
 var cover_marks: Dictionary = {}
@@ -38,8 +41,10 @@ static var _meteors: Array[Texture2D] = []
 
 ## floor: "" (open space: translucent cells) or "deck" (metal plating, for
 ## station and ship interiors).
-func setup(p_grid: TacticalGrid, floor_style: String = "") -> void:
+func setup(p_grid: TacticalGrid, floor_style: String = "", only_cells: Array[Vector2i] = []) -> void:
 	grid = p_grid
+	_cells = only_cells if not only_cells.is_empty() else grid.cells()
+	_cell_set = _to_set(_cells)
 	_floor = floor_style
 	_reachable.clear()
 	_targets.clear()
@@ -66,14 +71,14 @@ func cell_at_global(global_pos: Vector2) -> Variant:
 	if grid == null:
 		return null
 	var c := grid.from_pixel(to_local(global_pos), CELL_SIZE)
-	return c if grid.has_cell(c) else null
+	return c if _cell_set.has(c) else null
 
 
-## Local-space rectangle covering the whole grid.
+## Local-space rectangle covering every cell drawn.
 func bounds() -> Rect2:
 	var rect := Rect2()
 	var first := true
-	for c in grid.cells():
+	for c in _cells:
 		for p in grid.cell_polygon(c, CELL_SIZE):
 			if first:
 				rect = Rect2(p, Vector2.ZERO)
@@ -122,7 +127,7 @@ func clear_fog() -> void:
 func _draw() -> void:
 	if grid == null:
 		return
-	for c in grid.cells():
+	for c in _cells:
 		var poly := _inset_polygon(c)
 		if _fog_enabled and not _explored.has(c):
 			draw_colored_polygon(poly, Palette.FOG_UNEXPLORED)

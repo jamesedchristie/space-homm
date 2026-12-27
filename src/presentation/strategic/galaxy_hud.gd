@@ -17,6 +17,8 @@ signal dialog_choice(choice_id: String)
 signal card_action(id: String)
 ## The Galaxy button (sector campaigns).
 signal galaxy_pressed
+## A star system's tab over the map was clicked.
+signal system_tab_pressed(system_id: String)
 
 const TOP_H := 44.0
 const BOTTOM_H := 36.0
@@ -33,6 +35,8 @@ var _research_button: Button
 var _research_bar: SelectionCard._Bar
 var _attention: VBoxContainer
 var _attention_key := "-"
+var _system_tabs: HBoxContainer
+var _system_tabs_key := "-"
 var _end_turn_button: Button  # the small "end it anyway" button, shown while something still waits
 var _main_button: Button
 var _turn_state := ""
@@ -68,8 +72,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	# The attention list steps aside for any overlay or dialog.
-	_attention.visible = _attention.get_child_count() > 0 and not (empire.visible or roster.visible
-			or system_view.visible or tech_tree.visible or diplomacy.visible or is_dialog_open() or is_settings_open())
+	var covered := empire.visible or roster.visible or system_view.visible or tech_tree.visible or sector_map.visible \
+			or diplomacy.visible or is_dialog_open() or is_settings_open()
+	_attention.visible = _attention.get_child_count() > 0 and not covered
+	_system_tabs.visible = _system_tabs.get_child_count() > 0 and not covered
 
 
 func map_area() -> Rect2:
@@ -160,6 +166,68 @@ func set_attention(items: Array[Dictionary]) -> void:
 		var action: Callable = item["action"]
 		b.pressed.connect(action)
 		_attention.add_child(b)
+
+
+## The star systems you're in, as tabs over the map: each {"id", "name", "color" (its star),
+## "current", "waiting" (a fleet there needs orders), "inbound" (turns until a fleet of yours
+## arrives, 0 = none), "tooltip"}. Empty hides them.
+func set_system_tabs(tabs: Array[Dictionary]) -> void:
+	var key := str(tabs)
+	if key == _system_tabs_key:
+		return
+	_system_tabs_key = key
+	for c in _system_tabs.get_children():
+		_system_tabs.remove_child(c)
+		c.queue_free()
+	for tab in tabs:
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.text = tab["name"]
+		b.icon = _star_dot()
+		b.tooltip_text = tab["tooltip"]
+		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_constant_override("h_separation", 6)
+		var current: bool = tab["current"]
+		var text_color := Color.WHITE if current else Palette.TEXT_DIM
+		for state in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(state, Color.WHITE if state != "font_color" else text_color)
+		for state in ["icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
+			b.add_theme_color_override(state, tab["color"])
+		for state in ["normal", "hover", "pressed"]:
+			var box := StyleBoxFlat.new()
+			box.bg_color = Color(0.09, 0.17, 0.3, 0.92) if current else Color(0.03, 0.05, 0.09, 0.8 if state == "normal" else 0.95)
+			box.border_color = Palette.PANEL_BORDER
+			box.border_width_bottom = 2 if current else 0
+			box.border_color = Palette.SHIELDS if current else Palette.PANEL_BORDER
+			box.set_corner_radius_all(4)
+			box.set_content_margin_all(4)
+			box.content_margin_left = 10
+			box.content_margin_right = 10
+			b.add_theme_stylebox_override(state, box)
+		if int(tab["inbound"]) > 0:
+			b.text += "  → %d" % int(tab["inbound"])
+		if tab["waiting"]:
+			b.text += "  •"
+		b.pressed.connect(func() -> void: system_tab_pressed.emit(tab["id"]))
+		_system_tabs.add_child(b)
+
+
+static var _dot: Texture2D
+
+## A small white disc, tinted per star.
+static func _star_dot() -> Texture2D:
+	if _dot == null:
+		var g := GradientTexture2D.new()
+		g.width = 12
+		g.height = 12
+		g.fill = GradientTexture2D.FILL_RADIAL
+		g.fill_from = Vector2(0.5, 0.5)
+		g.fill_to = Vector2(1.0, 0.5)
+		g.gradient = Gradient.new()
+		g.gradient.offsets = PackedFloat32Array([0.0, 0.75, 1.0])
+		g.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+		_dot = g
+	return _dot
 
 
 ## The research chip: what's being researched (or a prompt to choose).
@@ -377,6 +445,13 @@ func _build() -> void:
 	UiKit.anchor(_attention, 0, 0, 0, 0, 10, TOP_H + 10, 270, TOP_H + 200)
 	_attention.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_attention)
+
+	_system_tabs = HBoxContainer.new()
+	_system_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	_system_tabs.add_theme_constant_override("separation", 4)
+	UiKit.anchor(_system_tabs, 0, 0, 1, 0, 280, TOP_H + 8, -RIGHT_W - 10, TOP_H + 38)
+	_system_tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_system_tabs)
 
 	var info_panel := UiKit.panel()
 	UiKit.anchor(info_panel, 1, 0, 1, 0, -RIGHT_W, TOP_H, 0, TOP_H + INFO_H)

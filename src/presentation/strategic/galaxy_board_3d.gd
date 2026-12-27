@@ -51,11 +51,13 @@ var _explored_tex: ImageTexture
 var _cloud_mat: ShaderMaterial
 var _territory_key := ""
 
-## System-scale map: the sun, orbits and jump gates (SolarSystem3D); null on a galaxy map.
+## System-scale map: the sun, orbits and jump gates (SolarSystem3D) of the system on show; null
+## on a galaxy map.
 var solar: SolarSystem3D
-## Sector campaigns: system id -> its SolarSystem3D.
-var solars: Dictionary = {}
 var _fleet_offset := FLEET_OFFSET
+## World bounds of the cells on show.
+var _lo := Vector3.ZERO
+var _hi := Vector3.ZERO
 
 var _move: Array[Vector2i] = []
 var _attack: Array[Vector2i] = []
@@ -81,17 +83,20 @@ func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: Strin
 	_rig = BoardCamera3D.new()
 	_rig.pitch = deg_to_rad(55.0)
 	_rig.rotate_right_key = KEY_R
-	_rig.max_distance = 90.0
 	_world.add_child(_rig)
 	camera = _rig.camera
 	_build_board()
 	var lo := Vector3(INF, 0, INF)
 	var hi := Vector3(-INF, 0, -INF)
-	for c in engine.state.grid.cells():
+	for c in _cells:
 		var w := world(c)
 		lo = Vector3(minf(lo.x, w.x), 0, minf(lo.z, w.z))
 		hi = Vector3(maxf(hi.x, w.x), 0, maxf(hi.z, w.z))
-	BoardGeometry.space_scenery(_world, (lo + hi) / 2.0, Vector2(hi.x - lo.x, hi.z - lo.z) / 2.0, engine.state.seed_value)
+	_lo = lo
+	_hi = hi
+	_rig.pivot_limits = Rect2(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z)
+	BoardGeometry.space_scenery(_world, (lo + hi) / 2.0, Vector2(hi.x - lo.x, hi.z - lo.z) / 2.0,
+			engine.state.seed_value if shown_system.is_empty() else hash("%d:%s" % [engine.state.seed_value, shown_system]))
 	if _hq:
 		_build_hq_layers(lo, hi)
 	_overlay_mesh = BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material())
@@ -99,28 +104,23 @@ func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: Strin
 	fog_mat.shader = FOG_SHADER
 	_fog_mesh = BoardGeometry.mesh_node(_world, fog_mat)
 	_fog_edge_mesh = BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material())
-	if engine.is_sector():
-		# A sun, orbits and jump gates per star system; `solar` is the player's home one.
-		var home := engine.state.home_planet(player_faction)
-		for sys: Dictionary in engine.systems():
-			var ss := SolarSystem3D.new()
-			_world.add_child(ss)
-			ss.build(self, sys.get("system", {}), sys["id"])
-			solars[sys["id"]] = ss
-			if solar == null or (home != null and home.system_id == sys["id"]):
-				solar = ss
-	elif system_scale:
+	if system_scale:
 		solar = SolarSystem3D.new()
 		_world.add_child(solar)
-		solar.build(self)
+		if engine.is_sector():
+			solar.build(self, engine.system_def(shown_system).get("system", {}), shown_system)
+		else:
+			solar.build(self)
 	for p: Planet in engine.state.planets.values():
+		if not shows_cell(p.cell):
+			continue
 		var pv: Planet3D = Body3D.new() if system_scale else Planet3D.new()
 		_world.add_child(pv)
 		pv.setup(p, data)
 		pv.position = body_position(p)
 		planet_views[p.id] = pv
 		if pv is Body3D:
-			(pv as Body3D).aim_light((solars.get(p.system_id, solar) as SolarSystem3D).star_world)
+			(pv as Body3D).aim_light(solar.star_world)
 	_fx = Fx3D.new()
 	_world.add_child(_fx)
 
@@ -138,7 +138,6 @@ func teardown() -> void:
 	fleet_views.clear()
 	planet_views.clear()
 	solar = null
-	solars.clear()
 	anomaly_views.clear()
 	discovery_views.clear()
 	_fog_key = ""
@@ -192,7 +191,7 @@ func _build_board() -> void:
 	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var polys: Array = []
 	var rift := BoardGeometry.buffer()
-	for c in grid.cells():
+	for c in _cells:
 		var terrain := grid.terrain_def(c)
 		if grid.terrain_at(c) in ["star", "jump_point", "void"]:
 			continue  # the sun and the dormant gates are SolarSystem3D's; the void between lanes stays empty
@@ -238,7 +237,8 @@ func _build_board() -> void:
 func _draw_territory(visible_now: Dictionary = {}) -> void:
 	var owners := PackedStringArray()
 	var known := {}  # planet id -> owner as the player knows it (intel)
-	for p: Planet in engine.state.planets.values():
+	for id: String in planet_views:
+		var p: Planet = engine.state.planets[id]
 		known[p.id] = engine.known_owner(player_faction, p, visible_now) if not visible_now.is_empty() else p.owner
 		owners.append(p.id + "=" + str(known[p.id]) + ":" + engine.gate_kind(p))
 	var key := ",".join(owners)
@@ -247,16 +247,17 @@ func _draw_territory(visible_now: Dictionary = {}) -> void:
 	_territory_key = key
 	var grid := engine.state.grid
 	var claim: Dictionary = {}  # cell -> [owner, distance]
-	for p: Planet in engine.state.planets.values():
-		var p_owner: String = known[p.id]
+	for id: String in known:
+		var p: Planet = engine.state.planets[id]
+		var p_owner: String = known[id]
 		if p_owner in ["", "?"]:
 			continue
-		for c in grid.cells():
+		var around := grid.neighbors(p.cell)
+		around.append(p.cell)
+		for c in around:
 			if not grid.terrain_def(c).get("passable", true):
 				continue
 			var d := grid.distance(c, p.cell)
-			if d > 1:
-				continue
 			if not claim.has(c) or d < int(claim[c][1]):
 				claim[c] = [p_owner, d]
 	var buf := BoardGeometry.buffer()
@@ -277,7 +278,8 @@ func _draw_territory(visible_now: Dictionary = {}) -> void:
 			var ib := b + (world(c) - b) * 0.04
 			BoardGeometry.ribbon(buf, Vector3(ia.x, 0.008, ia.z), Vector3(ib.x, 0.008, ib.z), 0.035, Color(color.lightened(0.15), 0.75))
 	# Jump Gates: a cyan ring (above the cloud cover).
-	for p: Planet in engine.state.planets.values():
+	for id: String in known:
+		var p: Planet = engine.state.planets[id]
 		var kind := engine.gate_kind(p)
 		if kind.is_empty() or str(known[p.id]) == "?":
 			continue  # a Jump Gate shows once you've scouted the system
@@ -344,7 +346,7 @@ func _paint_mask(fn: Callable) -> Image:
 		for x in w:
 			var p := _mask_rect.position + Vector2(x + 0.5, y + 0.5) / MASK_PPU
 			var c := grid.from_pixel(p / SCALE, GridMapView.CELL_SIZE)
-			if grid.has_cell(c):
+			if _cell_set.has(c):
 				img.set_pixel(x, y, fn.call(c))
 	return img
 
@@ -359,16 +361,19 @@ func _update_explored_mask(explored: Dictionary, visible_now: Dictionary) -> voi
 # --- Sync ---------------------------------------------------------------------
 
 func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String) -> void:
+	super.sync(visible_now, explored, selected_fleet)
 	_set_fog(explored, visible_now)
 	_draw_territory(visible_now)
-	var waking := engine.gate_activity(player_faction)
-	for sys_id: String in solars:
-		(solars[sys_id] as SolarSystem3D).set_waking(waking.has(sys_id))
+	if engine.is_sector():
+		solar.set_waking(engine.gate_activity(player_faction).has(shown_system))
+	# Only what is in the system on show has a view; fleets that jumped away lose theirs.
 	for id: String in fleet_views.keys():
-		if not engine.state.fleets.has(id):
+		if not engine.state.fleets.has(id) or not shows_cell(engine.state.fleets[id].cell):
 			fleet_views[id].queue_free()
 			fleet_views.erase(id)
 	for fleet: Fleet in engine.state.fleets.values():
+		if not shows_cell(fleet.cell):
+			continue
 		var view: Fleet3D = fleet_views.get(fleet.id)
 		if view == null:
 			view = Fleet3D.new()
@@ -383,21 +388,19 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 		view.scale = Vector3.ONE * (DOCKED_SCALE if _docked(fleet.cell) else 1.0)
 		view.visible = not fleet.in_transit() and engine.can_see_fleet(player_faction, fleet, visible_now)
 		view.set_selected(fleet.id == selected_fleet)
-	for p: Planet in engine.state.planets.values():
+	for id: String in planet_views:
+		var p: Planet = engine.state.planets[id]
 		planet_views[p.id].refresh(p, engine.state, engine.known_owner(player_faction, p, visible_now),
 				engine.intel_level(player_faction, p, visible_now) != "charted")
-		if engine.is_sector():
-			# Systems you don't know of aren't on your charts at all.
-			planet_views[p.id].visible = engine.knows_system(player_faction, p.system_id)
 		# Planets are charted: unexplored ones rest on top of the fog.
 		planet_views[p.id].position.y = 0.0 if explored.has(p.cell) else FOG_HEIGHT
-	for sys_id: String in solars:
-		(solars[sys_id] as SolarSystem3D).visible = engine.knows_system(player_faction, sys_id)
 	for id: String in anomaly_views.keys():
 		if not engine.state.anomalies.has(id):
 			anomaly_views[id].queue_free()
 			anomaly_views.erase(id)
 	for a: Dictionary in engine.state.anomalies.values():
+		if not shows_cell(a["cell"]):
+			continue
 		var av: Anomaly3D = anomaly_views.get(a["id"])
 		if av == null:
 			av = Anomaly3D.new()
@@ -411,6 +414,8 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 			discovery_views[id].queue_free()
 			discovery_views.erase(id)
 	for d: Dictionary in engine.state.discoveries.values():
+		if not shows_cell(d["cell"]):
+			continue
 		var dv: Discovery3D = discovery_views.get(d["id"])
 		if dv == null:
 			dv = Discovery3D.new()
@@ -424,7 +429,10 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 ## Unexplored space is a dark slab with a soft rim; explored cells out of
 ## sensor range are dimmed.
 func _set_fog(explored: Dictionary, visible_now: Dictionary) -> void:
-	var key := "%d:%d:%d" % [explored.size(), visible_now.size(), hash(visible_now.keys())]
+	# Only what changed here: exploring another system doesn't redraw this one.
+	var known_here := _cells.filter(func(c: Vector2i) -> bool: return explored.has(c))
+	var seen_here := _cells.filter(func(c: Vector2i) -> bool: return visible_now.has(c))
+	var key := "%d:%d" % [known_here.size(), hash(seen_here)]
 	if key == _fog_key:
 		return
 	_fog_key = key
@@ -439,7 +447,7 @@ func _set_fog(explored: Dictionary, visible_now: Dictionary) -> void:
 	var edges := BoardGeometry.buffer()
 	var top := Color.WHITE
 	var side := Color(0.55, 0.6, 0.75)
-	for c in grid.cells():
+	for c in _cells:
 		var poly := _cell_poly(c, 1.0)
 		if not explored.has(c):
 			BoardGeometry.fill_poly(solid, poly, top, FOG_HEIGHT)
@@ -450,7 +458,7 @@ func _set_fog(explored: Dictionary, visible_now: Dictionary) -> void:
 				var b := poly[(i + 1) % poly.size()]
 				var outside := world(c) + ((a + b) / 2.0 - world(c)) * 1.6
 				var n := grid.from_pixel(Vector2(outside.x, outside.z) / SCALE, GridMapView.CELL_SIZE)
-				if grid.has_cell(n) and not explored.has(n):
+				if shows_cell(n) and not explored.has(n):
 					continue
 				_wall(solid, a, b, -0.05, FOG_HEIGHT, side)
 				BoardGeometry.ribbon(edges, Vector3(a.x, FOG_HEIGHT + 0.004, a.z), Vector3(b.x, FOG_HEIGHT + 0.004, b.z),
@@ -482,7 +490,7 @@ func move_fleet(fleet_id: String, path: Array) -> void:
 	var points: Array[Vector3] = []
 	for i in range(1, path.size()):
 		points.append(fleet_spot(path[i]))
-	await view.move_along(points)
+	await _animate(view, view.move_along.bind(points))
 
 
 func destroy_fleet(fleet_id: String) -> void:
@@ -492,10 +500,12 @@ func destroy_fleet(fleet_id: String) -> void:
 	_fx.explode(view.aim_point(), 0.8)
 	_fx2d.play_sound("explosion")
 	_rig.shake(0.25)
-	await view.play_destroyed()
+	await _animate(view, view.play_destroyed)
 
 
 func refresh_planet(planet_id: String) -> void:
+	if not planet_views.has(planet_id):
+		return  # in another system
 	var planet: Planet = engine.state.planets[planet_id]
 	planet_views[planet_id].refresh(planet, engine.state, engine.known_owner(player_faction, planet),
 			engine.intel_level(player_faction, planet) != "charted")
@@ -508,6 +518,8 @@ func float_text_at_fleet(fleet_id: String, text: String, color: Color) -> void:
 
 
 func float_text_at_planet(planet_id: String, text: String, color: Color) -> void:
+	if not planet_views.has(planet_id):
+		return  # in another system
 	var view: Planet3D = planet_views[planet_id]
 	_float_text(view.global_position + Vector3(0, view.label_height, 0), text, color)
 
@@ -518,15 +530,17 @@ func _float_text(at: Vector3, text: String, color: Color) -> void:
 
 
 func pulse(cell: Vector2i, color: Color) -> void:
+	if not shows_cell(cell):
+		return
 	_fx.play("self", world(cell, 0.4), world(cell, 0.4), color, 0.0)
 
 
 # --- Highlights ---------------------------------------------------------------
 
 func set_highlights(move: Array[Vector2i], attack: Array[Vector2i], path: Array[Vector2i]) -> void:
-	_move = move
-	_attack = attack
-	_path = path
+	_move = _only_shown(move)
+	_attack = _only_shown(attack)
+	_path = _only_shown(path)
 	_redraw_overlays()
 
 
@@ -592,9 +606,44 @@ func _redraw_overlays() -> void:
 
 # --- Camera and input ---------------------------------------------------------
 
-## Glides the camera to `cell` when it's off screen or near the edge of the map area.
+## Another system is another map: its board is built afresh, framed like the last one was, so
+## switching keeps your angle and zoom.
+func show_system(system_id: String) -> bool:
+	var old := _rig
+	var area := old.get_area() if old != null else Rect2()
+	if not super.show_system(system_id):
+		return false
+	if old != null and area.size != Vector2.ZERO:
+		_rig.pitch = old.pitch
+		_rig.yaw = old.yaw
+		frame_system(area)
+	return true
+
+
+## Frames the whole map (one star system in a sector).
+func frame_system(area: Rect2) -> void:
+	_limit_zoom(area)
+	_rig.fit(_lo, _hi, area, Vector2(2.0, 1.5))
+
+
+## Zooming out stops a little past the point where the whole map is on screen.
+func _limit_zoom(area: Rect2) -> void:
+	_rig.max_distance = _rig.fit_distance(_lo, _hi, area, Vector2(2.0, 1.5)) * 1.15
+
+
+## Switches to the cell's star system if need be, and glides the camera to `cell` when it's off
+## screen or near the edge of the map area.
 func focus_cell(cell: Vector2i) -> void:
 	if _rig == null or not _rig.camera.is_inside_tree():
+		return
+	if not shows_cell(cell):
+		var zoom := _rig.distance
+		if not show_system(engine.system_at(cell)):
+			return  # in transit: nowhere to look
+		# Straight there: a glide only makes sense within one map.
+		_rig.distance = minf(zoom, _rig.max_distance)
+		_rig.pivot = world(cell)
+		_rig.update()
 		return
 	var at := world(cell)
 	var area := _rig.get_area()
@@ -610,7 +659,7 @@ func focus_cell(cell: Vector2i) -> void:
 func center_on_pixel(pixel: Vector2) -> void:
 	if _rig == null:
 		return
-	_rig.pivot = Vector3(pixel.x * SCALE, 0.0, pixel.y * SCALE)
+	_rig.pivot = _rig.clamp_pivot(Vector3(pixel.x * SCALE, 0.0, pixel.y * SCALE))
 	_rig.update()
 
 
@@ -639,35 +688,30 @@ func cell_at_mouse() -> Variant:
 	if hit == null:
 		return null
 	var cell := engine.state.grid.from_pixel(Vector2(hit.x, hit.z) / SCALE, GridMapView.CELL_SIZE)
-	return cell if engine.state.grid.has_cell(cell) else null
+	return cell if shows_cell(cell) else null
 
 
-## Frames what the player has explored (plus a margin) rather than the whole
-## map, so the game opens close to home; zoom out to see everything.
+## Frames what the player has explored of the map (plus a margin) rather than all of it, so the
+## game opens close to home; zoom out to see the whole system.
 func fit(area: Rect2) -> void:
 	if _rig == null:
 		return
+	_limit_zoom(area)
 	var lo := Vector3(INF, 0, INF)
 	var hi := Vector3(-INF, 0, -INF)
-	var all_lo := Vector3(INF, 0, INF)
-	var all_hi := Vector3(-INF, 0, -INF)
-	# In a sector, frame the home system (every sun is charted, which would span the whole sector).
-	var home := engine.state.home_planet(player_faction) if engine.is_sector() else null
-	for c in engine.state.grid.cells():
+	for c in _cells:
 		var w := world(c)
-		all_lo = Vector3(minf(all_lo.x, w.x), 0, minf(all_lo.z, w.z))
-		all_hi = Vector3(maxf(all_hi.x, w.x), 0, maxf(all_hi.z, w.z))
-		if _explored.has(c) and (home == null or engine.system_at(c) == home.system_id):
+		if _explored.has(c):
 			lo = Vector3(minf(lo.x, w.x), 0, minf(lo.z, w.z))
 			hi = Vector3(maxf(hi.x, w.x), 0, maxf(hi.z, w.z))
 	if lo.x == INF:
-		lo = all_lo
-		hi = all_hi
+		lo = _lo
+		hi = _hi
 	# At least ~9 x 6 hexes, but never more than the map.
 	var min_size := Vector3(12.0, 0, 7.0)
 	var center := (lo + hi) / 2.0
 	var half := Vector3(maxf(hi.x - lo.x + 2.0, min_size.x), 0, maxf(hi.z - lo.z + 2.0, min_size.z)) / 2.0
-	half = Vector3(minf(half.x, (all_hi.x - all_lo.x) / 2.0), 0, minf(half.z, (all_hi.z - all_lo.z) / 2.0))
+	half = Vector3(minf(half.x, (_hi.x - _lo.x) / 2.0), 0, minf(half.z, (_hi.z - _lo.z) / 2.0))
 	_rig.fit(center - half, center + half, area, Vector2(2.0, 1.5))
 	_rig.distance *= 0.9
 	_rig.update()

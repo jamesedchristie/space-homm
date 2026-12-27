@@ -165,3 +165,22 @@ func test_ask_an_ally_for_help() -> void:
 	helper.moves_left = 2
 	helper.transit = {"from": e.system_at(helper.cell), "to": s.home_planet("patrol").system_id, "depart": 1, "arrive": 4}
 	assert_true(e.can_see_fleet("patrol", helper), "we see help on the way")
+
+
+## Each star system is its own map: its cells hold all its worlds and gates, and no cell is on two maps.
+func test_system_cells_split_the_sector() -> void:
+	var e := _reach()
+	var on := {}  # cell -> system id
+	for sys: Dictionary in e.systems():
+		var cells := e.system_cells(sys["id"])
+		assert_true(cells.size() > 100, "%s has a map" % sys["id"])
+		for c in cells:
+			assert_false(on.has(c), "%s is on one map only" % c)
+			on[c] = sys["id"]
+		for g in e.gates_of(sys["id"]):
+			assert_eq(on.get(g, ""), sys["id"], "its gate is on it")
+	for p: Planet in e.state.planets.values():
+		assert_eq(on.get(p.cell, ""), p.system_id, "%s is on its system's map" % p.name)
+	for f: Fleet in e.state.fleets.values():
+		assert_true(on.has(f.cell), "every fleet starts on some system's map")
+	assert_true(e.system_cells("nowhere").is_empty())

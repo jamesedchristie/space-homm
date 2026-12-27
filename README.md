@@ -84,7 +84,11 @@ and press **F6** (run current scene).
 | `V` | Switch between the 2.5D (3D) and top-down (2D) galaxy map |
 | Mouse wheel / `Q` `R` / right-drag / arrows / middle-drag | 3D map: zoom / rotate / rotate and tilt / pan / pan |
 
-The 3D map opens on the area you've explored; zoom out with the wheel to see the whole sector.
+The map shows one star system at a time: it opens on the area you've explored, and zooming out shows
+the whole system. The **tabs** along the top are the systems you hold worlds in or have fleets in (a dot:
+a fleet there needs orders; `→ 2`: one arrives in 2 turns). Any other system you know of opens from the
+galaxy map (`G`). The view follows you: cycling to a fleet in another system, or a fleet of yours coming
+out of a gate, opens that system.
 
 Battle and mission offers show the **auto-resolve odds** (from a dozen simulated runs) so you
 can decide whether to fight it yourself.
@@ -102,7 +106,7 @@ One continuous game (**New game** on the title screen, `data/strategic/campaigns
   they will come to you. The sector is a 3x3 grid of star systems, each a full system map. There are no
   lanes: fly a fleet to its system's gate (**Fly to the gate** on its card), then **Jump to...** (**J**) any
   system you know of: it is in transit for a few turns (more the farther it goes) and comes out beside the
-  target's gate. **G** opens the galaxy view. Fleets in transit are invisible, but two turns before
+  target's gate. **G** opens the galaxy map: click a system to open its own map. Fleets in transit are invisible, but two turns before
   anyone comes through, the gate of a system where you hold a world **wakes**: it pulses blue and the
   attention list warns you (not who, or how many). Research **Gate Monitoring** to see fleets heading for
   your systems for their whole trip (who, how many, when they arrive), and **Subspace Tracking** to see

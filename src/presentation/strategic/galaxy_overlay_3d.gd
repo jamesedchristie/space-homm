@@ -44,11 +44,8 @@ func _draw() -> void:
 		if dv.visible:
 			_add_text_item(items, boxes, dv, dv.label_height, dv.display_name, 10, dv.color.lightened(0.2))
 	if board.engine.is_sector():
-		for ss: SolarSystem3D in board.solars.values():
-			if not ss.visible:
-				continue
-			for gate in ss.gates:
-				_add_text_item(items, boxes, gate, 0.75, "Jump gate", 10, Color(0.5, 0.85, 1.0, 0.85))
+		for gate in board.solar.gates:
+			_add_text_item(items, boxes, gate, 0.75, "Jump gate", 10, Color(0.5, 0.85, 1.0, 0.85))
 	elif board.solar != null:
 		# The dormant jump gates at the edge of a system-scale map.
 		for gate in board.solar.gates:
