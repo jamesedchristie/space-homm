@@ -7,9 +7,12 @@ extends RefCounted
 ## `is_blocked(cell) -> bool` adds dynamic blockers such as other units.
 ## `is_terminal(cell) -> bool` (optional) marks cells that can be entered but
 ## not passed through, e.g. an enemy fleet you can attack but not fly past.
+## `is_pass_only(cell) -> bool` (optional) marks cells that can be passed through but not stopped
+## on, e.g. a squadmate: they are left out of the result, and a cell reached through one carries
+## its whole route as "path" (path_to uses it).
 ## Returns { cell: {"cost": int, "from": Vector2i} }, including start (cost 0).
 static func reachable(grid: TacticalGrid, start: Vector2i, budget: int, is_blocked: Callable,
-		is_terminal: Callable = Callable()) -> Dictionary:
+		is_terminal: Callable = Callable(), is_pass_only: Callable = Callable()) -> Dictionary:
 	var result := {start: {"cost": 0, "from": start}}
 	var frontier: Array[Vector2i] = [start]
 	while not frontier.is_empty():
@@ -32,13 +35,40 @@ static func reachable(grid: TacticalGrid, start: Vector2i, budget: int, is_block
 				result[n] = {"cost": cost, "from": current}
 				if not frontier.has(n):
 					frontier.append(n)
-	return result
+	if not is_pass_only.is_valid():
+		return result
+	var passed: Array[Vector2i] = []
+	for c: Vector2i in result:
+		if c != start and is_pass_only.call(c):
+			passed.append(c)
+	if passed.is_empty():
+		return result
+	var out := {}
+	for c: Vector2i in result:
+		if c in passed:
+			continue
+		var entry: Dictionary = result[c].duplicate()
+		var route: Array[Vector2i] = [c]
+		var cur := c
+		var through := false
+		while result[cur]["from"] != cur:
+			cur = result[cur]["from"]
+			through = through or cur in passed
+			route.append(cur)
+		if through:
+			route.reverse()
+			entry["path"] = route
+		out[c] = entry
+	return out
 
 
 ## Path from the search start to `target` (both inclusive), or [] if unreachable.
 static func path_to(reach: Dictionary, target: Vector2i) -> Array[Vector2i]:
 	var path: Array[Vector2i] = []
 	if not reach.has(target):
+		return path
+	if reach[target].has("path"):
+		path.assign(reach[target]["path"])
 		return path
 	var current := target
 	path.append(current)

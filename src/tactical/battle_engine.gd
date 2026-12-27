@@ -206,8 +206,17 @@ func reachable_cells(unit_id: String) -> Dictionary:
 	var unit := state.get_unit(unit_id)
 	if "immobile" in unit.tags:
 		return {unit.cell: {"cost": 0, "from": unit.cell}}
+	# Squadmates can be walked past (not stopped on); anyone else blocks the way.
 	return Pathfinding.reachable(state.grid, unit.cell, unit.ap,
-			func(c: Vector2i) -> bool: return c != unit.cell and state.is_occupied(c))
+			func(c: Vector2i) -> bool:
+				if c == unit.cell:
+					return false
+				var other := state.unit_at(c)
+				return other != null and other.team != unit.team,
+			Callable(),
+			func(c: Vector2i) -> bool:
+				var other := state.unit_at(c)
+				return other != null and other != unit and other.team == unit.team)
 
 
 func ability_targets(unit_id: String, ability_id: String, from_cell: Variant = null) -> Array[Vector2i]:
@@ -509,7 +518,7 @@ func _do_move(cmd: MoveCommand) -> void:
 	var spent := 0
 	var walked: Array[Vector2i] = [path[0]]
 	for i in range(1, path.size()):
-		var step: int = reach[path[i]]["cost"] - reach[path[i - 1]]["cost"]
+		var step := state.grid.move_cost(path[i])
 		unit.cell = path[i]
 		unit.ap -= step
 		spent += step

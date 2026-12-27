@@ -40,6 +40,32 @@ func test_move_spends_ap() -> void:
 	assert_eq(result.events[0]["type"], BattleEvents.UNIT_MOVED)
 
 
+func test_squadmates_can_be_walked_past_but_not_stood_on() -> void:
+	var e := _engine([[0, "test_fast_dummy", 0, 0], [0, "test_dummy", 1, 0], [1, "test_dummy", 9, 5]])
+	var u := e.state.active_unit()
+	assert_eq(u.def_id, "test_fast_dummy")
+	var mate := _cell(e, 1, 0)
+	var beyond := _cell(e, 2, 0)
+	var reach := e.reachable_cells(u.id)
+	assert_false(reach.has(mate), "can't stop on a squadmate")
+	assert_eq(int(reach[beyond]["cost"]), 2, "straight through the squadmate, not around")
+	var path := Pathfinding.path_to(reach, beyond)
+	assert_true(mate in path, "the route passes the squadmate's cell")
+	var result := e.submit(MoveCommand.new(u.id, beyond))
+	assert_true(result.ok, result.error)
+	assert_eq(u.cell, beyond)
+	assert_eq(u.ap, 2)
+
+
+func test_enemies_still_block_the_way() -> void:
+	var e := _engine([[0, "test_fast_dummy", 0, 0], [1, "test_dummy", 1, 0]])
+	var u := e.state.active_unit()
+	var reach := e.reachable_cells(u.id)
+	assert_false(reach.has(_cell(e, 1, 0)))
+	var path := Pathfinding.path_to(reach, _cell(e, 2, 0))
+	assert_false(_cell(e, 1, 0) in path, "no walking through an enemy")
+
+
 func test_rejects_illegal_commands() -> void:
 	var e := _engine([[0, "test_fast_dummy", 0, 0], [1, "test_dummy", 9, 5]])
 	var u := e.state.active_unit()

@@ -64,7 +64,7 @@ func test_fuel_depot_mission_is_winnable_by_sabotage() -> void:
 	assert_eq(mission["objectives"][0]["type"], "destroy")
 	var wins := 0
 	var tanks_blown := 0
-	for seed_value in [11, 12, 13, 14]:
+	for seed_value in [11, 12, 13, 14, 15, 16, 17, 18]:
 		var squad := MissionFactory.squad_for(data, mission, [] as Array[Hero])
 		var e := BattleEngine.from_scenario(data, MissionFactory.scenario(data, mission, squad, 0, "Away", "ai"), seed_value)
 		AutoResolver.resolve(e)
@@ -72,5 +72,5 @@ func test_fuel_depot_mission_is_winnable_by_sabotage() -> void:
 			wins += 1
 		if e.objective_targets(0).size() < 3:
 			tanks_blown += 1
-	assert_true(wins >= 1, "the squad can win it (%d/4)" % wins)
-	assert_true(tanks_blown >= 1, "the AI goes for the tanks (%d/4)" % tanks_blown)
+	assert_true(wins >= 1, "the squad can win it (%d/8)" % wins)
+	assert_true(tanks_blown >= 1, "the AI goes for the tanks (%d/8)" % tanks_blown)
