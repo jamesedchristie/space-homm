@@ -106,7 +106,9 @@ One continuous game (**New game** on the title screen, `data/strategic/campaigns
   they will come to you. The sector is a 3x3 grid of star systems, each a full system map. There are no
   lanes: fly a fleet to its system's gate (**Fly to the gate** on its card), then **Jump to...** (**J**) any
   system you know of: it is in transit for a few turns (more the farther it goes) and comes out beside the
-  target's gate. **G** opens the galaxy map: click a system to open its own map. Fleets in transit are invisible, but two turns before
+  target's gate. **G** opens the galaxy map: your suns, whose
+  territory they lie in, the worlds around them (dots in their holder's colour), and fleets you can see,
+  there or in transit. Point at a system for its details and the trip there; click it to open its own map. Fleets in transit are invisible, but two turns before
   anyone comes through, the gate of a system where you hold a world **wakes**: it pulses blue and the
   attention list warns you (not who, or how many). Research **Gate Monitoring** to see fleets heading for
   your systems for their whole trip (who, how many, when they arrive), and **Subspace Tracking** to see

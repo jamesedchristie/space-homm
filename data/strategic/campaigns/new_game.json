@@ -716,6 +716,7 @@
       },
       "veltari": {
         "slot": 8,
+        "star": "white",
         "home_buildings": [
           "colony",
           "shipyard",
@@ -725,6 +726,7 @@
       },
       "kesh": {
         "slot": 2,
+        "star": "red",
         "home_buildings": [
           "colony",
           "shipyard",

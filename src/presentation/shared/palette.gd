@@ -3,7 +3,9 @@ extends RefCounted
 ## Placeholder visual identity. Replace with a Godot Theme once asset packs
 ## arrive; until then every color lives here.
 
-const TEAM_COLORS := [Color("3fb8d8"), Color("e8643c"), Color("9ad04a"), Color("c75bd6")]
+## One per faction, in the campaign's order: the powers first, then the raiders and minor powers.
+const TEAM_COLORS := [Color("3fb8d8"), Color("e8643c"), Color("9ad04a"), Color("c75bd6"),
+		Color("d9b23a"), Color("7a80f2"), Color("4fd6a0"), Color("f0709c")]
 ## Matching sprite color variants in the Kenney ship set, per team.
 const TEAM_SPRITE_COLORS := ["blue", "orange", "green", "red"]
 

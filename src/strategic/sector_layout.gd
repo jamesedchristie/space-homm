@@ -13,7 +13,8 @@ extends RefCounted
 ##   "star_names": [names for the neutral systems],
 ##   "system": a system_generate spec used for every system (orbits, one marked "home"; jump_points;
 ##             discoveries; anomalies...). Neutral systems drop the "home" flag (their best world is free),
-##   "homes": {faction id: {"slot": block index, "home_buildings", "home_pop", "homeworld_name"?, "star_name"?}},
+##   "homes": {faction id: {"slot": block index, "home_buildings", "home_pop", "homeworld_name"?, "star_name"?,
+##             "star"? (star type)}},
 ##   "home_system"?: extra system_generate keys for every major power's home system:
 ##             "dens" (added to the system's, e.g. a separatist stronghold), "anomalies", "story_anomalies"
 ##             (placed per home, ids prefixed with the system, "for": that power: StoryRules reveals a
@@ -90,6 +91,10 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 			minor_at[neutral[k]] = fid
 			k += 1
 	var occupied := {}  # layout cell -> true, for fleets placed later
+	# Star types (looks only): homes may name theirs, neutral systems roll one. Its own generator, so
+	# the rest of the sector doesn't depend on it.
+	var star_rng := RandomNumberGenerator.new()
+	star_rng.seed = seed_value * 7919 + 13
 	for i in cols * rows:
 		var col := i % cols
 		var row := i / cols
@@ -114,6 +119,8 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 		if star_name.is_empty():
 			star_name = names.pop_back() if not names.is_empty() else "System %d" % (i + 1)
 		spec["star_name"] = star_name
+		var rolled := SystemBuilder.random_star(data, star_rng)
+		spec["star"] = homes[owner].get("star", "yellow") if homes.has(owner) else rolled
 		spec["dens"] = [den_at[i]] if den_at.has(i) else []
 		var home_extra: Dictionary = gen.get("home_system", {}) if homes.has(owner) else {}
 		for key: String in home_extra:

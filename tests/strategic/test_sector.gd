@@ -184,3 +184,37 @@ func test_system_cells_split_the_sector() -> void:
 	for f: Fleet in e.state.fleets.values():
 		assert_true(on.has(f.cell), "every fleet starts on some system's map")
 	assert_true(e.system_cells("nowhere").is_empty())
+
+
+## Star types are looks only: home systems have the ones they name, the neutral ones vary.
+func test_star_types() -> void:
+	var e := _reach()
+	var seen := {}
+	for sys: Dictionary in e.systems():
+		assert_true(e.data.star_types.has(sys["star"]), "%s is a star type" % sys["star"])
+		assert_eq(sys["system"]["star"], sys["star"], "the system's own map agrees")
+		seen[sys["star"]] = true
+	assert_true(seen.size() >= 3, "not all the same sun")
+	assert_eq(e.system_def(e.state.home_planet("patrol").system_id)["star"], "yellow")
+	assert_eq(e.system_def(e.state.home_planet("kesh").system_id)["star"], "red")
+
+
+## The galaxy map only tells what you know: no unknown systems, no owners you haven't scouted.
+func test_galaxy_map_keeps_secrets() -> void:
+	var e := _reach()
+	var kesh_home := e.state.home_planet("kesh")
+	var view := SectorMapView.new()
+	view._engine = e
+	view._player = "patrol"
+	view._survey()
+	assert_false(view._info.has(kesh_home.system_id), "their system isn't on your charts")
+	e.state.known_systems["patrol"][kesh_home.system_id] = true
+	view._survey()
+	var info: Dictionary = view._info[kesh_home.system_id]
+	assert_true(info["bodies"].size() > 5, "now its worlds are charted")
+	assert_true(info["owners"].is_empty() and info["home_of"] == "" and info["fleets"].is_empty(), "but not who is there")
+	e.state.explored["patrol"][kesh_home.cell] = true
+	e._update_explored()
+	view._survey()
+	assert_eq(view._info[kesh_home.system_id]["home_of"], "kesh", "scouted: it's their homeworld")
+	view.free()
