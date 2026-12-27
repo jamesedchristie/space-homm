@@ -25,6 +25,10 @@ uniform float seams = 0.0;
 uniform float wear = 0.3;
 uniform vec4 grime_color : source_color = vec4(0.06, 0.05, 0.04, 1.0);
 uniform float cell_size = 1.8;
+// Natural ground (DeckTerrain): bumps, mottling and cracks; glowing veins (Vrask resin).
+uniform float natural = 0.0;
+uniform float vein = 0.0;
+uniform vec4 vein_color : source_color = vec4(0.6, 1.0, 0.35, 1.0);
 
 uniform sampler2D fog_mask : filter_linear, repeat_disable;
 uniform vec2 fog_origin = vec2(0.0);
@@ -92,6 +96,22 @@ void fragment() {
 			dirt = max(dirt, grime * 0.5 * smoothstep(0.7, 0.95, vnoise(vec2(uv.x * 9.0, uv.y * 0.6))));
 		}
 		float detail = 1.0;
+		float dim = 1.0;
+		if (natural > 0.0) {
+			float e = 0.08;
+			float n0 = fbm(uv * 2.1);
+			vec2 slope = vec2(fbm((uv + vec2(e, 0.0)) * 2.1) - n0, fbm((uv + vec2(0.0, e)) * 2.1) - n0) / e * 0.3 * natural;
+			vec3 lean = up ? vec3(slope.x, 0.0, slope.y) : (n.x > n.z ? vec3(0.0, slope.y, slope.x) : vec3(slope.x, slope.y, 0.0));
+			NORMAL = normalize((VIEW_MATRIX * vec4(normalize(wnrm - lean), 0.0)).xyz);
+			float crack = 1.0 - smoothstep(0.0, 0.03, abs(vnoise(uv * 1.5 + n0 * 0.8 + 3.0) - 0.5));
+			dim = (0.8 + n0 * 0.4) * (1.0 - 0.4 * crack * natural);
+			if (vein > 0.0) {
+				float v = abs(vnoise(uv * 1.15 + n0 * 0.5 + 21.0) - 0.5);
+				float pulse = 0.6 + 0.4 * sin(TIME * 1.3 + vnoise(uv * 0.5) * 9.0);
+				float lit = (1.0 - smoothstep(0.0, 0.022, v)) * smoothstep(0.5, 0.62, vnoise(uv * 0.55 + 8.0));
+				EMISSION = vein_color.rgb * lit * vein * pulse * 0.9 * seen * mix(0.4, 1.0, fog.y) * min(1.0, dot(COLOR.rgb, vec3(12.0)));
+			}
+		}
 		// Diamond tread on walkway plates.
 		if (up && tread > 0.0) {
 			vec2 t = uv * 11.0;
@@ -131,7 +151,7 @@ void fragment() {
 				burn = smoothstep(edge, edge * 0.2, d) * (0.55 + 0.45 * vnoise(wpos.xz * 7.0));
 			}
 		}
-		vec3 col = base * detail;
+		vec3 col = base * detail * dim;
 		col = mix(col, col * grime_color.rgb * 6.0, dirt * 0.65);
 		col = mix(col, col * 1.6 + vec3(0.04), scuff * 0.6);
 		col = mix(col, vec3(0.02, 0.016, 0.013), burn * 0.8);

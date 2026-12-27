@@ -211,3 +211,10 @@ func test_a_boarded_ship_is_taken_after_the_battle() -> void:
 	assert_eq(ours.ships.size(), before + 1)
 	assert_eq(ours.ships[-1]["unit"], "cruiser", "she flies for us now")
 	assert_false(s.fleets.has(b["theirs"].id), "nothing left of their fleet")
+	# Every ship is its own floor plan, and asking again (the odds, then the battle) gives the same one.
+	var seeds := {}
+	for ref in ["a", "b", "c"]:
+		e.state.pending_mission = {"op": "op_boarding", "fleet": ours.id, "ship": ref, "ship_fleet": ours.id}
+		seeds[e.pending_mission_map_seed()] = true
+		assert_eq(e.pending_mission_scenario()["map_def"], e.pending_mission_scenario()["map_def"])
+	assert_eq(seeds.size(), 3)

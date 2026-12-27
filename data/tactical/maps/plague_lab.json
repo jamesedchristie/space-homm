@@ -325,9 +325,9 @@
   },
   "floor": "deck",
   "mood": {
-    "ambient": "#1c3324",
+    "ambient": "#28383c",
     "ambient_energy": 0.2,
-    "light": "#d6ffd8",
+    "light": "#ecfff0",
     "light_energy": 0.95,
     "accent": "#6dff8e",
     "accent2": "#c8ff4a",
@@ -341,6 +341,6 @@
     "flicker": 0.25,
     "grime": 0.55,
     "scorch": 0.05,
-    "props": "lab"
+    "props": "lab", "walls": "lab", "ground": "lab"
   }
 }

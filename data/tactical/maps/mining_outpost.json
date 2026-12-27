@@ -201,9 +201,9 @@
   },
   "floor": "deck",
   "mood": {
-    "ambient": "#3a2618",
+    "ambient": "#2c2c3a",
     "ambient_energy": 0.2,
-    "light": "#ffc27e",
+    "light": "#ffd6a8",
     "light_energy": 1.0,
     "accent": "#ff8a2a",
     "accent2": "#ffd04a",
@@ -212,11 +212,11 @@
     "shadows": "#1c0c04",
     "highlights": "#ffe8cc",
     "exposure": 1.0,
-    "saturation": 1.05,
+    "saturation": 0.92,
     "emergency": 0.25,
     "flicker": 0.15,
     "grime": 0.75,
     "scorch": 0.08,
-    "props": "industrial"
+    "props": "industrial", "walls": "hull", "ground": "dust", "around": "dust", "stone": "#e8b8a0", "sun": 0.75
   }
 }

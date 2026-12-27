@@ -24,6 +24,22 @@ const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 ## Ceiling lamps that cast shadows (the rest light without): keeps the M1 at 60 fps.
 const MAX_SHADOWED := 7
 const LAMP_HEIGHT := 3.4
+## What built walls and floors are made of (DeckMood "walls" and "ground"), high quality.
+const BUILT := {
+	"hull": {"wall": Color(0.24, 0.255, 0.285), "cap": Color(0.115, 0.125, 0.15), "inset": Color(0.17, 0.185, 0.215),
+			"trim": Color(0.33, 0.35, 0.39), "rib": Color(0.26, 0.28, 0.33), "band": Color(0.10, 0.11, 0.13)},
+	"lab": {"wall": Color(0.50, 0.53, 0.56), "cap": Color(0.25, 0.27, 0.30), "inset": Color(0.36, 0.385, 0.41),
+			"trim": Color(0.58, 0.61, 0.64), "rib": Color(0.42, 0.45, 0.48), "band": Color(0.17, 0.19, 0.21)},
+	"wreck": {"wall": Color(0.25, 0.205, 0.17), "cap": Color(0.13, 0.115, 0.105), "inset": Color(0.20, 0.165, 0.14),
+			"trim": Color(0.34, 0.27, 0.21), "rib": Color(0.22, 0.17, 0.14), "band": Color(0.09, 0.08, 0.075)},
+	"ruin": {"wall": Color(0.17, 0.19, 0.27), "cap": Color(0.12, 0.135, 0.20), "inset": Color(0.20, 0.225, 0.31),
+			"trim": Color(0.27, 0.30, 0.41), "rib": Color(0.20, 0.22, 0.31), "band": Color(0.10, 0.11, 0.17)},
+}
+const FLOORS := {
+	"plate": Color(0.155, 0.165, 0.19),
+	"lab": Color(0.34, 0.36, 0.38),
+	"flag": Color(0.17, 0.185, 0.25),
+}
 const SURFACE := preload("res://src/presentation/shaders/deck_surface.gdshader")
 const HAZE := preload("res://src/presentation/shaders/deck_haze.gdshader")
 const GRID := preload("res://src/presentation/shaders/deck_grid.gdshader")
@@ -42,6 +58,7 @@ var _dark := SurfaceTool.new()
 var _cyan := SurfaceTool.new()
 var _amber := SurfaceTool.new()
 var _hazard := SurfaceTool.new()
+var _built: Dictionary = BUILT["hull"]
 var _k := 1.0  # wall height scale (1 on the classic look)
 var _fog_image: Image
 var _fog_texture: ImageTexture
@@ -60,6 +77,8 @@ static func build(board: BattleBoard3D, parent: Node3D, p_hq: bool = false, p_mo
 	if p_hq:
 		kit.wall_h = HQ_WALL_H
 		kit._k = HQ_WALL_H / WALL_H
+		kit._built = BUILT.get(kit.mood.walls, BUILT["hull"])
+		kit._setup_fog_mask()
 	for st: SurfaceTool in [kit._plate, kit._metal, kit._dark, kit._cyan, kit._amber, kit._hazard]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var open_cells: Array[Vector2i] = []
@@ -80,7 +99,9 @@ static func build(board: BattleBoard3D, parent: Node3D, p_hq: bool = false, p_mo
 				kit._floor(c)
 				open_cells.append(c)
 	if p_hq:
-		kit._setup_fog_mask()
+		if not DeckTerrain.has(kit.mood.around):
+			kit._outer_hull()
+		DeckTerrain.build(kit, parent, kit._fog_size, kit.mood.walls, kit.mood.ground, kit.mood.around)
 		kit._animator = DeckLightAnimator.new()
 		parent.add_child(kit._animator)
 		var rooms := kit._rooms()
@@ -125,15 +146,20 @@ func _accent2(classic: Color) -> Color:
 # --- Floor ----------------------------------------------------------------------
 
 func _floor(c: Vector2i) -> void:
+	if hq and DeckTerrain.has(mood.ground):
+		return  # DeckTerrain sculpts it
 	var o := _board.world(c)
 	var r := _rng(c)
+	if hq and mood.ground == "flag":
+		_flagstones(c, o, r)
+		return
 	var tone := r.randf_range(-0.02, 0.02)
 	var base := Color(0.13 + tone, 0.15 + tone, 0.19 + tone)
 	if hq:
-		base = Color(0.12 + tone, 0.13 + tone, 0.15 + tone)
+		base = (FLOORS.get(mood.ground, FLOORS["plate"]) as Color) + Color(tone, tone, tone, 0)
 	# Sub-plating under the panels.
 	_box(_dark, o + Vector3(0, 0.01, 0), Vector3(HALF * 2.0, 0.02, HALF * 2.0), Color(0.05, 0.06, 0.08))
-	if r.randf() < 0.09:
+	if r.randf() < (0.09 if not hq else (0.05 if mood.ground == "plate" else 0.0)):
 		# A grate: dark slats over a faintly lit pit.
 		for i in 6:
 			var z := -HALF * 0.8 + i * HALF * 0.32
@@ -149,9 +175,14 @@ func _floor(c: Vector2i) -> void:
 						Vector3(HALF * 0.94, DECK_H, HALF * 0.94), shade)
 		# Rivets / bolt heads at the centre.
 		_box(_metal, o + Vector3(0, DECK_H + 0.005, 0), Vector3(0.08, 0.02, 0.08), Color(0.3, 0.32, 0.36))
-	# Floor light strip along any edge that meets a wall.
+	# Floor light strip along any edge that meets a wall (natural walls: a work lamp here and there).
 	for d: Vector2i in DIRS:
-		if _is_wall(c + d):
+		if _is_wall(c + d) and hq and DeckTerrain.has(mood.walls):
+			if r.randf() < 0.3:
+				var foot := o + Vector3(d.x, 0, d.y) * HALF * 0.74 + Vector3(0, DECK_H, 0)
+				_box(_dark, foot + Vector3(0, 0.09, 0), Vector3(0.12, 0.18, 0.12), Color(0.12, 0.12, 0.13))
+				_box(_amber, foot + Vector3(0, 0.2, 0), Vector3(0.09, 0.06, 0.09), mood.accent2 * 0.9)
+		elif _is_wall(c + d):
 			var along := Vector3(absf(d.y), 0, absf(d.x)) * HALF * 1.6 + Vector3(0.04, 0.01, 0.04)
 			var edge := Vector3(d.x, 0, d.y) * HALF * 0.86
 			if hq:
@@ -162,17 +193,33 @@ func _floor(c: Vector2i) -> void:
 # --- Walls ----------------------------------------------------------------------
 
 func _wall(c: Vector2i) -> void:
+	if hq and DeckTerrain.has(mood.walls):
+		return  # DeckTerrain sculpts it
 	var o := _board.world(c)
 	var r := _rng(c, 1)
-	var k := _k
+	if hq and mood.walls == "ruin":
+		_ruin_wall(c, o, r)
+		return
 	var h := wall_h
+	if hq and mood.walls == "wreck":
+		# Broken off at different heights, with bent ribs standing proud of the breaks.
+		h *= r.randf_range(0.62, 1.0)
+		for i in r.randi_range(1, 3):
+			_obox(_metal, o + Vector3(r.randf_range(-0.7, 0.7), h + 0.12, r.randf_range(-0.7, 0.7)),
+					Vector3(0.07, r.randf_range(0.3, 0.7), 0.07), r.randf() * TAU, _built["trim"])
+		if r.randf() < 0.5:
+			_obox(_plate, o + Vector3(r.randf_range(-0.3, 0.3), h + 0.07, r.randf_range(-0.3, 0.3)),
+					Vector3(r.randf_range(0.6, 1.1), 0.04, r.randf_range(0.4, 0.8)), r.randf() * TAU, _built["wall"])
+	var k := h / WALL_H
 	_box(_metal, o + Vector3(0, h / 2.0, 0), Vector3(HALF * 2.0, h, HALF * 2.0),
-			Color(0.16, 0.18, 0.22) if not hq else Color(0.2, 0.215, 0.24))
+			Color(0.16, 0.18, 0.22) if not hq else _built["wall"])
 	# Top cap: dark armour plate, an inset panel and vent slits (the camera
 	# mostly sees wall tops, so keep them dark and busy rather than bright).
-	_box(_dark, o + Vector3(0, h + 0.01, 0), Vector3(HALF * 2.0, 0.02, HALF * 2.0), Color(0.07, 0.08, 0.1))
-	_box(_plate, o + Vector3(0, h + 0.025, 0), Vector3(HALF * 1.55, 0.02, HALF * 1.55), Color(0.12, 0.13, 0.16))
-	if r.randf() < 0.6:
+	_box(_dark, o + Vector3(0, h + 0.01, 0), Vector3(HALF * 2.0, 0.02, HALF * 2.0), Color(0.07, 0.08, 0.1) if not hq else _built["cap"])
+	_box(_plate, o + Vector3(0, h + 0.025, 0), Vector3(HALF * 1.55, 0.02, HALF * 1.55), Color(0.12, 0.13, 0.16) if not hq else _built["inset"])
+	if hq:
+		_roof(o, h, r)
+	elif r.randf() < 0.6:
 		for i in 4:
 			_box(_dark, o + Vector3(0, h + 0.04, -HALF * 0.45 + i * HALF * 0.3), Vector3(HALF * 0.9, 0.01, 0.06), Color(0.04, 0.05, 0.06))
 	else:
@@ -187,17 +234,17 @@ func _wall(c: Vector2i) -> void:
 		if hq:
 			# A raised lip along the top edge so the wall's outline reads from above,
 			# with a thin lit line under it.
-			_box(_metal, face - n * 0.06 + Vector3(0, h + 0.035, 0), across * HALF * 2.0 + n.abs() * 0.12 + Vector3(0, 0.05, 0), Color(0.3, 0.32, 0.36))
+			_box(_metal, face - n * 0.06 + Vector3(0, h + 0.035, 0), across * HALF * 2.0 + n.abs() * 0.12 + Vector3(0, 0.05, 0), _built["trim"])
 			_box(_cyan, face + n * 0.012 + Vector3(0, h - 0.06, 0), across * HALF * 1.9 + n.abs() * 0.01 + Vector3(0, 0.018, 0), mood.accent * 0.5)
 		# Trim band and a lit strip near the floor.
-		_box(_dark, face + n * 0.02 + Vector3(0, 0.38 * k, 0), across * HALF * 1.9 + n.abs() * 0.04 + Vector3(0, 0.07, 0), Color(0.09, 0.1, 0.12))
+		_box(_dark, face + n * 0.02 + Vector3(0, 0.38 * k, 0), across * HALF * 1.9 + n.abs() * 0.04 + Vector3(0, 0.07, 0), Color(0.09, 0.1, 0.12) if not hq else _built["band"])
 		var light := _amber if r.randf() < 0.3 else _cyan
 		_box(light, face + n * 0.025 + Vector3(0, 0.16, 0), across * HALF * 1.6 + n.abs() * 0.02 + Vector3(0, 0.025, 0),
 				_accent2(Color(1.0, 0.7, 0.3)) if light == _amber else _accent(Color(0.3, 0.85, 1.0)))
 		# Vertical ribs.
 		for s in [-0.62, 0.0, 0.62]:
 			_box(_metal, face + n * 0.04 + across * s * HALF * 1.1 + Vector3(0, h / 2.0, 0),
-					across * 0.08 + n.abs() * 0.08 + Vector3(0, h, 0), Color(0.21, 0.23, 0.28))
+					across * 0.08 + n.abs() * 0.08 + Vector3(0, h, 0), Color(0.21, 0.23, 0.28) if not hq else _built["rib"])
 		# Sometimes a run of pipes or a wall panel with a status light.
 		if r.randf() < 0.45:
 			for i in 2:
@@ -217,6 +264,127 @@ func _wall(c: Vector2i) -> void:
 			for i in 3:
 				_box(_cyan, face + n * 0.064 + at + across * (-0.08 + r.randf_range(-0.04, 0.04)) + Vector3(0, y + 0.07 - i * 0.07, 0),
 						across * r.randf_range(0.12, 0.3) + n.abs() * 0.01 + Vector3(0, 0.025, 0), mood.accent * 0.9)
+
+
+## What stands on a bulkhead's top (the camera sees more of it than of the wall's face):
+## conduits, a fan housing, a hatch, or just panel lines.
+func _roof(o: Vector3, h: float, r: RandomNumberGenerator) -> void:
+	var y := h + 0.035
+	var cap: Color = _built["cap"]
+	var trim: Color = _built["trim"]
+	match r.randi_range(0, 5):
+		0:
+			for i in 3:
+				_box(_metal, o + Vector3(-0.3 + i * 0.3, y + 0.05, 0), Vector3(0.09, 0.09, HALF * 2.0), trim.darkened(0.15 + i * 0.1))
+		1:
+			_cyl(_metal, o + Vector3(0, y, 0), 0.5, 0.09, trim.darkened(0.2), 14)
+			_cyl(_dark, o + Vector3(0, y + 0.01, 0), 0.41, 0.09, cap.darkened(0.5), 14)
+			for i in 3:
+				_obox(_metal, o + Vector3(0, y + 0.1, 0), Vector3(0.78, 0.015, 0.09), i * PI / 3.0 + 0.2, trim.darkened(0.3))
+		2:
+			_box(_dark, o + Vector3(0, y + 0.02, 0), Vector3(0.85, 0.05, 0.85), cap.darkened(0.2))
+			_box(_metal, o + Vector3(0, y + 0.055, 0), Vector3(0.7, 0.03, 0.7), trim.darkened(0.25))
+			_box(_amber, o + Vector3(0.25, y + 0.075, -0.25), Vector3(0.07, 0.015, 0.07), mood.accent2 * 0.7)
+		3:
+			for i in 5:
+				_box(_dark, o + Vector3(0, y + 0.012, -HALF * 0.55 + i * HALF * 0.27), Vector3(HALF * 1.2, 0.02, 0.09), cap.darkened(0.45))
+		_:
+			_box(_metal, o + Vector3(r.randf_range(-0.35, 0.35), y + 0.05, r.randf_range(-0.35, 0.35)),
+					Vector3(r.randf_range(0.3, 0.6), 0.1, r.randf_range(0.2, 0.45)), trim.darkened(0.3))
+
+
+## Precursor stonework: a dark monolithic block with a stepped crown and lines of glyphs that glow.
+func _ruin_wall(c: Vector2i, o: Vector3, r: RandomNumberGenerator) -> void:
+	var h := wall_h * 1.08
+	_box(_metal, o + Vector3(0, h * 0.44, 0), Vector3(HALF * 2.0, h * 0.88, HALF * 2.0), _built["wall"])
+	_box(_plate, o + Vector3(0, h * 0.94, 0), Vector3(HALF * 1.72, h * 0.12, HALF * 1.72), _built["inset"])
+	_box(_dark, o + Vector3(0, h + 0.012, 0), Vector3(HALF * 1.2, 0.025, HALF * 1.2), _built["cap"])
+	# An inlaid sign on the crown, on some blocks.
+	if r.randf() < 0.35:
+		for i in 3:
+			_obox(_cyan, o + Vector3(0, h + 0.03, 0), Vector3(0.62 - i * 0.18, 0.012, 0.035), i * PI / 3.0, mood.accent * 0.25)
+	for d: Vector2i in DIRS:
+		if _is_wall(c + d):
+			continue
+		var n := Vector3(d.x, 0, d.y)
+		var across := Vector3(absf(d.y), 0, absf(d.x))
+		var face := o + n * HALF
+		_box(_plate, face + n * 0.03 + Vector3(0, 0.13, 0), across * HALF * 2.0 + n.abs() * 0.08 + Vector3(0, 0.26, 0), _built["trim"])
+		for s: float in [-0.92, 0.92]:
+			_box(_metal, face + n * 0.03 + across * s * HALF + Vector3(0, h * 0.44, 0), across * 0.13 + n.abs() * 0.08 + Vector3(0, h * 0.88, 0), _built["rib"])
+		# Rows of glyphs: short strokes, some gone dark.
+		for line in 2:
+			var y := h * (0.42 + line * 0.24)
+			for i in 6:
+				if r.randf() < 0.32:
+					continue
+				var at := face + n * 0.008 + across * (-0.6 + i * 0.24) + Vector3(0, y, 0)
+				var tall := r.randf() < 0.5
+				_box(_cyan, at, across * (0.03 if tall else 0.13) + n.abs() * 0.012 + Vector3(0, 0.17 if tall else 0.035, 0),
+						(mood.accent if line == 0 else mood.accent2) * r.randf_range(0.35, 1.0))
+
+
+## Large worn slabs, with a thread of light in the joints here and there.
+func _flagstones(c: Vector2i, o: Vector3, r: RandomNumberGenerator) -> void:
+	var base: Color = FLOORS["flag"]
+	_box(_dark, o + Vector3(0, 0.01, 0), Vector3(HALF * 2.0, 0.02, HALF * 2.0), Color(0.05, 0.055, 0.08))
+	var halves := r.randf() < 0.45
+	var turn := r.randf() < 0.5
+	for i in (2 if halves else 1):
+		var size := Vector3(HALF * 1.95, DECK_H, HALF * 1.95)
+		var at := o + Vector3(0, DECK_H / 2.0, 0)
+		if halves:
+			var off := (i - 0.5) * HALF
+			at += Vector3(off, 0, 0) if turn else Vector3(0, 0, off)
+			size = Vector3(HALF * 0.95, DECK_H, HALF * 1.95) if turn else Vector3(HALF * 1.95, DECK_H, HALF * 0.95)
+		_box(_plate, at, size, base.lightened(r.randf_range(0.0, 0.09)))
+	if (c.x * 3 + c.y * 5) % 7 == 0:
+		for i in 4:
+			var a := i * PI / 2.0 + PI / 4.0
+			_obox(_cyan, o + Vector3(cos(a), 0, sin(a)) * 0.38 + Vector3(0, DECK_H + 0.004, 0), Vector3(0.6, 0.008, 0.028), -a - PI / 2.0, mood.accent * 0.22)
+
+
+## Past the map's edge: a low cutaway of the outer hull (so it never hides the squad), then
+## plating that slopes away with running lights and spars, then open space.
+func _outer_hull() -> void:
+	var lip := 0.5
+	for y in range(-2, _fog_size.y + 2):
+		for x in range(-2, _fog_size.x + 2):
+			var c := Vector2i(x, y)
+			if _grid.has_cell(c):
+				continue
+			var o := _board.world(c)
+			var r := _rng(c, 21)
+			var ring := maxi(maxi(-x, x - _fog_size.x + 1), maxi(-y, y - _fog_size.y + 1))
+			if ring == 1:
+				_box(_metal, o + Vector3(0, lip / 2.0, 0), Vector3(HALF * 2.0, lip, HALF * 2.0), _built["wall"])
+				_box(_dark, o + Vector3(0, lip + 0.01, 0), Vector3(HALF * 2.0, 0.02, HALF * 2.0), _built["cap"])
+				_box(_plate, o + Vector3(0, lip + 0.02, 0), Vector3(HALF * 1.6, 0.03, HALF * 1.6), _built["inset"])
+				for d: Vector2i in DIRS:
+					if not _grid.has_cell(c + d) or _is_wall(c + d):
+						continue
+					var n := Vector3(d.x, 0, d.y)
+					var across := Vector3(absf(d.y), 0, absf(d.x))
+					_box(_metal, o + n * (HALF - 0.05) + Vector3(0, lip + 0.04, 0), across * HALF * 2.0 + n.abs() * 0.14 + Vector3(0, 0.06, 0), _built["trim"])
+					_box(_cyan, o + n * (HALF + 0.012) + Vector3(0, lip - 0.07, 0), across * HALF * 1.7 + n.abs() * 0.012 + Vector3(0, 0.02, 0), mood.accent * 0.55)
+				if r.randf() < 0.35:
+					_roof(o, lip - 0.01, r)
+			else:
+				# Outer plating, a step down, with things bolted to it.
+				var drop := -0.35 - r.randf_range(0.0, 0.12)
+				_box(_metal, o + Vector3(0, drop, 0), Vector3(HALF * 2.0, 0.5, HALF * 2.0), (_built["wall"] as Color).darkened(0.35 + r.randf_range(0.0, 0.15)))
+				var top := drop + 0.25
+				var pick := r.randf()
+				if pick < 0.3:
+					_box(_plate, o + Vector3(r.randf_range(-0.3, 0.3), top + 0.05, r.randf_range(-0.3, 0.3)), Vector3(r.randf_range(0.5, 1.1), 0.1, r.randf_range(0.4, 0.9)), (_built["inset"] as Color).darkened(0.2))
+				elif pick < 0.45:
+					_cyl(_metal, o + Vector3(0, top, 0), 0.34, 0.22, (_built["trim"] as Color).darkened(0.35), 12)
+				elif pick < 0.6:
+					_box(_metal, o + Vector3(0, top + 0.45, 0), Vector3(0.06, 0.9, 0.06), _built["rib"])
+					_box(_amber, o + Vector3(0, top + 0.93, 0), Vector3(0.08, 0.08, 0.08), mood.accent2 * 1.2)
+				if r.randf() < 0.3:
+					for i in 3:
+						_box(_cyan, o + Vector3(-0.3 + i * 0.3, top + 0.008, 0.6), Vector3(0.16, 0.012, 0.09), Color(1.0, 0.85, 0.6) * r.randf_range(0.2, 0.8))
 
 
 # --- Doors ----------------------------------------------------------------------
@@ -684,7 +852,7 @@ func _lamps(parent: Node3D, rooms: Array[Dictionary]) -> void:
 	var plans: Array = []  # [cell, rank in its room, room key]
 	for room in rooms:
 		var cells: Array[Vector2i] = room["open"]
-		var count := clampi(roundi(float((room["cells"] as Array).size()) / 14.0), 1, 4)
+		var count := clampi(roundi(float((room["cells"] as Array).size()) / 14.0), 1, 7)
 		var spots := _spread(cells, count)
 		for i in spots.size():
 			plans.append([spots[i], i, room["cells"][0]])
@@ -693,14 +861,14 @@ func _lamps(parent: Node3D, rooms: Array[Dictionary]) -> void:
 	order.sort_custom(func(a: Array, b: Array) -> bool: return int(a[1]) < int(b[1]))
 	var shadowed := {}
 	for p in order:
-		if shadowed.size() >= MAX_SHADOWED:
+		if shadowed.size() >= (MAX_SHADOWED if mood.sun <= 0.0 else 3):  # the sun casts its own
 			break
 		shadowed[p[0]] = true
 	for p in plans:
 		var c: Vector2i = p[0]
 		var lamp := SpotLight3D.new()
 		lamp.light_color = mood.light
-		lamp.light_energy = 6.0 * mood.light_energy * (0.35 if emergency.has(p[2]) else 1.0)
+		lamp.light_energy = (7.5 if mood.sun <= 0.0 else 3.5) * mood.light_energy * (0.35 if emergency.has(p[2]) else 1.0)
 		lamp.spot_range = 7.5
 		lamp.spot_angle = 64.0
 		lamp.spot_angle_attenuation = 2.2
@@ -751,6 +919,8 @@ func _lamps(parent: Node3D, rooms: Array[Dictionary]) -> void:
 	var fire_cells: Array[Vector2i] = []
 	for room in rooms:
 		fire_cells.append_array(room["open"] as Array[Vector2i])
+	var units := _board.engine.state
+	fire_cells = fire_cells.filter(func(c: Vector2i) -> bool: return not units.is_occupied(c))
 	for i in mini(mood.fires, fire_cells.size()):
 		var c: Vector2i = fire_cells[r.randi() % fire_cells.size()]
 		_fire(parent, c, r)
@@ -808,6 +978,8 @@ const SEGMENTS := {
 
 
 func _stencils(rooms: Array[Dictionary]) -> void:
+	if mood.ground not in ["plate", "lab"]:
+		return
 	var r := _rng(Vector2i(5, 11), 9)
 	var paint := Color(0.62, 0.6, 0.5)
 	var number := r.randi_range(1, 6)
@@ -893,7 +1065,8 @@ func _underlay(parent: Node3D) -> void:
 	var hi := _board.world(_fog_size - Vector2i.ONE)
 	var slab := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(hi.x - lo.x + HALF * 2.0, hi.z - lo.z + HALF * 2.0)
+	var past := HALF * 2.0 if not DeckTerrain.has(mood.around) else HALF * 14.0
+	plane.size = Vector2(hi.x - lo.x + past, hi.z - lo.z + past)
 	slab.mesh = plane
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -901,7 +1074,7 @@ func _underlay(parent: Node3D) -> void:
 	m.disable_fog = true
 	slab.material_override = m
 	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	slab.position = Vector3((lo.x + hi.x) / 2.0, -0.04, (lo.z + hi.z) / 2.0)
+	slab.position = Vector3((lo.x + hi.x) / 2.0, -0.04 if past < 2.0 else -0.12, (lo.z + hi.z) / 2.0)
 	parent.add_child(slab)
 
 

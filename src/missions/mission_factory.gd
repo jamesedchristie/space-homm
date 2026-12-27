@@ -50,7 +50,7 @@ static func scenario(data: DataRegistry, mission: Dictionary, squad: Array[Dicti
 	# Wiping out the hostiles also wins (unless the mission says otherwise,
 	# e.g. a hold-out with waves still to come); losing the squad loses.
 	if mission.get("eliminate_all_wins", true):
-		objectives.append({"type": "eliminate_all", "description": "or eliminate all hostiles"})
+		objectives.append({"type": "eliminate_all", "description": "Eliminate all hostiles" if objectives.is_empty() else "or eliminate all hostiles"})
 
 	return {
 		"id": "mission_" + mission["id"],

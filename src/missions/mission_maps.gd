@@ -200,12 +200,13 @@ static func _try(data: DataRegistry, mission: Dictionary, hand: Dictionary, kind
 	# hunting the squad start at least as many steps away as on the original, and sleepers lie
 	# deeper where there are no doors to keep them from noticing.
 	var margin := 3 if now.doors.is_empty() else 0
+	var watched := _in_sight(plan, start, 9)
 	for e: Dictionary in moved.get("enemies", []):
 		var from := _cell(e["at"])
 		var steps := int(old.steps.get(from, 6))
 		var room := clampi(steps, 5, 11) if e.get("alert", false) else clampi(steps - 1, 4, 7) + margin
 		var at := _pick(plan, now, old, from, used, rng, 1.0, func(c: Vector2i) -> bool:
-			return int(now.steps[c]) >= room and plan.at(c) != MissionLayouts.DOOR)
+			return int(now.steps[c]) >= room and plan.at(c) != MissionLayouts.DOOR, Callable(), watched)
 		if at == Vector2i(-1, -1):
 			return {}
 		e["at"] = [at.x, at.y]
@@ -254,8 +255,10 @@ static func _move_spawns(effects: Array, plan: MissionLayouts.Plan, now: Survey,
 
 ## The free cell most like `from` on the old map; (-1, -1) if none will do. `side` weighs being on
 ## the same side of the map against being as far in. `fits` is a slower check, for the best ones only.
+## Cells in `avoid` are taken only if nothing else comes close.
 static func _pick(plan: MissionLayouts.Plan, now: Survey, old: Survey, from: Vector2i, used: Dictionary,
-		rng: RandomNumberGenerator, side: float, allowed: Callable = Callable(), fits: Callable = Callable()) -> Vector2i:
+		rng: RandomNumberGenerator, side: float, allowed: Callable = Callable(), fits: Callable = Callable(),
+		avoid: Dictionary = {}) -> Vector2i:
 	var depth := old.depth(from)
 	var share := old.share(from)
 	var was_door := old.doors.has(from)
@@ -269,12 +272,36 @@ static func _pick(plan: MissionLayouts.Plan, now: Survey, old: Survey, from: Vec
 			score += 1.5
 		if on_route and now.route.has(c):
 			score -= 0.4
+		if avoid.has(c):
+			score += 2.5
 		ranked.append([score, c])
 	ranked.sort()
 	for entry: Array in ranked:
 		if not fits.is_valid() or fits.call(entry[1]):
 			return entry[1]
 	return Vector2i(-1, -1)
+
+
+## Cells in plain sight of the landing zone: nobody should start there, or they would open fire
+## before the squad has done anything.
+static func _in_sight(plan: MissionLayouts.Plan, start: Array[Vector2i], within: int) -> Dictionary:
+	var out := {}
+	for y in plan.h:
+		for x in plan.w:
+			var c := Vector2i(x, y)
+			for s in start:
+				var steps := maxi(absi(c.x - s.x), absi(c.y - s.y))
+				if steps > within or out.has(c):
+					continue
+				var clear := true
+				for i in range(1, steps):
+					var p := Vector2(s).lerp(Vector2(c), float(i) / steps).round()
+					if plan.at(Vector2i(p)) in [MissionLayouts.WALL, MissionLayouts.DOOR]:
+						clear = false
+						break
+				if clear:
+					out[c] = true
+	return out
 
 
 static func _near(spots: Dictionary, c: Vector2i, distance: int) -> bool:
@@ -395,4 +422,7 @@ static func _map_def(data: DataRegistry, mission: Dictionary, hand: Dictionary, 
 		out["name"] = look.get("name", out["name"])
 		out["backdrop"] = look.get("backdrop", base.get("backdrop", {}))
 		out["mood"] = (base.get("mood", {}) as Dictionary).merged(look.get("mood", {}), true)
+	if kind in ["cavern", "burrow"] and out["mood"].get("walls", "hull") not in ["rock", "ice", "resin"]:
+		# A cave is a cave, whatever the place around it is built of.
+		out["mood"] = (out["mood"] as Dictionary).merged({"walls": "rock", "around": "rock", "sun": 0.0}, true)
 	return out

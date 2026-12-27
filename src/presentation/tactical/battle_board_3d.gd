@@ -67,8 +67,9 @@ func setup(p_engine: BattleEngine, p_data: DataRegistry, floor_style: String) ->
 		lo = Vector3(minf(lo.x, w.x), 0, minf(lo.z, w.z))
 		hi = Vector3(maxf(hi.x, w.x), 0, maxf(hi.z, w.z))
 	var in_system := not engine.state.scenery.is_empty()
-	BoardGeometry.space_scenery(_world, (lo + hi) / 2.0, Vector2(hi.x - lo.x, hi.z - lo.z) / 2.0,
-			engine.state.seed_value, _floor == "deck", not in_system)
+	if not (_deck_hq and DeckTerrain.has(_mood.around)):  # underground, or on a moon: no stars below
+		BoardGeometry.space_scenery(_world, (lo + hi) / 2.0, Vector2(hi.x - lo.x, hi.z - lo.z) / 2.0,
+				engine.state.seed_value, _floor == "deck", not in_system)
 	if in_system:  # a battle inside a star system: its planets and star (SystemBattleMap)
 		SystemScenery3D.build(_world, engine.state.scenery, data, engine.state.grid, world, lo, hi, engine.state.seed_value)
 	_overlay_mesh = BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material())
@@ -594,6 +595,12 @@ func _build_fuel() -> void:
 		_fuel_nodes[c] = root
 
 
+## Drums and tanks in rooms nobody has seen yet stay a surprise.
+func _hide_unseen_fuel() -> void:
+	for c: Vector2i in _fuel_nodes:
+		(_fuel_nodes[c] as Node3D).visible = not engine.state.fog_enabled or _explored.has(c)
+
+
 func explode_cell(cell: Vector2i, radius: int) -> void:
 	var node: Node3D = _fuel_nodes.get(cell)
 	if node != null:
@@ -716,6 +723,7 @@ func set_fog(explored: Dictionary, visible_now: Dictionary) -> void:
 	for c: Vector2i in _props:
 		for n: Node3D in _props[c]:
 			n.visible = not engine.state.fog_enabled or explored.has(c)
+	_hide_unseen_fuel()
 	if _deck_hq and _deck != null:
 		# The deck's own materials hide unexplored cells and dim the ones out of sight.
 		_deck.set_fog(explored, visible_now, engine.state.fog_enabled)
@@ -730,32 +738,79 @@ func set_fog(explored: Dictionary, visible_now: Dictionary) -> void:
 	_fog_mesh.mesh = BoardGeometry.commit(im)
 
 
+const MARKER_SHADER := preload("res://src/presentation/shaders/deck_marker.gdshader")
+
+
+## Marked cells: a glow on every cell, and one column of light and one label for each group of
+## neighbouring cells with the same label (one story beat, one goal).
 func set_markers(markers: Dictionary) -> void:
 	for child in _marker_root.get_children():
 		child.queue_free()
 	marker_labels.clear()
+	var shown := {}
 	for c: Vector2i in markers:
-		var m: Dictionary = markers[c]
-		if engine.state.fog_enabled and not _explored.has(c) and not m.get("always", false):
+		if not engine.state.fog_enabled or _explored.has(c) or markers[c].get("always", false):
+			shown[c] = markers[c]
+	var done := {}
+	for start: Vector2i in shown:
+		if done.has(start):
 			continue
-		var beam := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.35
-		cyl.bottom_radius = 0.5
-		cyl.height = 1.6
-		cyl.radial_segments = 16
-		cyl.cap_top = false
-		cyl.cap_bottom = false
-		beam.mesh = cyl
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mat.albedo_color = m["color"] * 0.35
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		beam.material_override = mat
-		beam.position = world(c, _floor_y + 0.8)
-		_marker_root.add_child(beam)
-		marker_labels.append({"pos": world(c, _floor_y + 1.7), "label": m.get("label", ""), "color": m["color"]})
+		var label: String = shown[start].get("label", "")
+		var group: Array[Vector2i] = [start]
+		done[start] = true
+		var i := 0
+		while i < group.size():
+			for n in engine.state.grid.neighbors(group[i]):
+				if shown.has(n) and not done.has(n) and shown[n].get("label", "") == label:
+					done[n] = true
+					group.append(n)
+			i += 1
+		var color: Color = shown[start]["color"]
+		var middle := Vector3.ZERO
+		for c in group:
+			_marker_glow(c, color)
+			middle += world(c)
+		middle /= group.size()
+		var at := start
+		for c in group:
+			if world(c).distance_squared_to(middle) < world(at).distance_squared_to(middle):
+				at = c
+		_marker_beam(at, color)
+		marker_labels.append({"pos": world(at, _floor_y + 1.55), "label": label, "color": color})
+
+
+func _marker_material(color: Color, beam: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = MARKER_SHADER
+	m.set_shader_parameter("color", color)
+	m.set_shader_parameter("beam", 1.0 if beam else 0.0)
+	return m
+
+
+func _marker_glow(c: Vector2i, color: Color) -> void:
+	var node := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * GridMapView.CELL_SIZE * SCALE * 0.96
+	node.mesh = plane
+	node.material_override = _marker_material(color, false)
+	node.position = world(c, _floor_y + 0.02)
+	_marker_root.add_child(node)
+
+
+func _marker_beam(c: Vector2i, color: Color) -> void:
+	var node := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.16
+	cyl.bottom_radius = 0.16
+	cyl.height = 1.5
+	cyl.radial_segments = 20
+	cyl.rings = 1
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	node.mesh = cyl
+	node.material_override = _marker_material(color, true)
+	node.position = world(c, _floor_y + 0.75)
+	_marker_root.add_child(node)
 
 
 func _fill_cell(im: Dictionary, c: Vector2i, y: float, color: Color) -> void:

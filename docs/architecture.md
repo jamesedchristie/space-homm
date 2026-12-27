@@ -1163,3 +1163,18 @@ a campaign names them, not in random sectors).
   screens, door lamps), `haze` / `haze_density`, `shadows` / `highlights` (colour grade),
   `exposure`, `saturation`, `emergency` and `flicker` (0..1 shares of rooms / lamps), `fires`
   (count), `grime`, `scorch` (share of cells), `props` (cover theme). Every key is optional.
+- What a place is made of (same `"mood"`): `walls` (hull, lab, wreck, ruin are built by `DeckKit`
+  from its `BUILT` colours; rock, ice, resin are sculpted by `DeckTerrain`), `ground` (plate, lab,
+  flag; or rock, ice, resin, dust), `around` (hull: a low cutaway of the outer hull, then space; or
+  natural ground that fades into the dark), `stone` (tint of natural ground), `sun` (out of doors:
+  low sunlight with shadows; fewer lamps cast them then). `DeckTerrain` is one faceted heightfield
+  per material, using the distance to the nearest floor cell, so banks meet without seams.
+- Markers (`BattleBoard3D.set_markers`): neighbouring cells with the same label are one group: every
+  cell glows (`deck_marker.gdshader`), the middle one has the light column and the label.
+- Mission maps (`src/missions/`): `MissionMaps.place(data, mission, seed)` picks one of the mission's
+  `layouts`, has `MissionLayouts` draw the plan, and moves the squad, hostiles, triggers, spawns,
+  goals and fuel to the cells most like the originals (`_pick`: share of the way to the goal, side of
+  the map, doorway for doorway; hostiles stay out of sight of the landing zone). A plan that does not
+  fit (goal too near or far, no room) is redrawn, and after `TRIES` the hand-made map is used.
+  Seed 0 is the hand-made map. `GalaxyEngine.pending_mission_map_seed` derives the seed from the
+  campaign, the mission and the place, so saves store nothing and the odds match the battle.

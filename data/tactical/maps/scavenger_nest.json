@@ -343,6 +343,6 @@
     "fires": 2,
     "grime": 0.85,
     "scorch": 0.15,
-    "props": "nest"
+    "props": "nest", "walls": "resin", "ground": "resin", "around": "resin"
   }
 }

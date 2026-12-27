@@ -478,6 +478,10 @@ marks the objective, yellow **?** marks something to investigate, and enemies st
 (and mostly asleep) until your squad can see them.
 
 Squad missions play like XCOM with story beats like a tabletop RPG:
+- **Different every time.** A mission can happen in several places: its own hand-made map, or one drawn
+  for this game (corridor ships, blocks of rooms, ring stations around a sealed core, container holds,
+  caverns, burrows, pillared halls, wreck yards, bunkers, crossroads), in different light and materials.
+  The guards, story beats and goal move with it. A place stays the same place if you come back to it.
 - **Cover is directional.** Walls next to you are full cover (-50% damage) and crates half
   cover (-30%) against attacks from that side; get hit from an open side while hugging cover
   and you're **flanked** (+25%). Hovering a move shows the cover you'd have against each
@@ -553,7 +557,8 @@ the main menu returns. Press **F3** anywhere for a frame-rate readout.
 - Ship sprites are set per unit in JSON (`visual.sprite`, with `{team}` replaced by the team's
   color variant). Battle maps can set `backdrop` colors and `floor: "deck"` for interiors; deck
   maps can set a `mood` (lamp, accent and haze colours, colour grade, emergency lights, fires,
-  grime, cover theme) for the Forward+ look (see docs/architecture.md, "Station decks").
+  grime, cover theme, and what walls, floor and surroundings are made of: hull, lab, wreck, ruin,
+  rock, ice, resin, dust) for the Forward+ look (see docs/architecture.md, "Station decks").
   Body types set `surface` colors for the planet shader.
 
 ## Tests and tools (headless, no editor needed)
@@ -616,7 +621,9 @@ CI runs the tests and both smoke tests on every push (`.github/workflows/tests.y
   effects); a campaign switches them on with `"events": true`.
 - **Victory:** a campaign's `victory` block (`eliminate`, `science`, `score`, `peace`).
 - **New mission:** `data/missions/<id>.json` (map, enemies, objectives, story triggers with choices,
-  rewards, follow-up on failure), plus a square-grid map with `deployment.squad`.
+  rewards, follow-up on failure), plus a square-grid map with `deployment.squad`. `"layouts"` lists the
+  kinds of place it can also be drawn as (`"map"` is the hand-made one) and `"places"` their looks
+  (`data/tactical/places.json`). Write everything for the hand-made map; the rest is moved to match.
 
 The content test catches broken references (unknown ability, status, map, unit, ...).
 Field reference: [docs/architecture.md](docs/architecture.md#content-schema).
@@ -630,7 +637,7 @@ src/tactical/            shared tactical engine: pure logic, no nodes
 src/strategic/           galaxy engine: pure logic, no nodes
 src/heroes/              hero state, unit building, XP/levels
 src/empire/              economy, research and diplomacy rules
-src/missions/            mission -> tactical scenario factory
+src/missions/            mission -> tactical scenario factory, floor plans drawn per mission
 src/presentation/        scenes and visuals (read engines, never change rules)
   game.gd, main.tscn     top-level flow: galaxy ⇄ battle
   shared/                hex map view (with fog), fx, starfield, palette, UI kit

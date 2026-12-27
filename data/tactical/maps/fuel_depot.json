@@ -373,6 +373,6 @@
   "flicker": 0.15,
   "grime": 0.35,
   "scorch": 0.04,
-  "props": "ice"
+  "props": "ice", "walls": "ice", "ground": "plate", "around": "ice"
  }
 }

@@ -17,6 +17,11 @@ extends RefCounted
 ##     "grime": 0.4, "scorch": 0.0,   floor dirt; share of cells with blast scorch marks
 ##     "props": "cargo"    cover dressing: cargo, lab, industrial, derelict, wreck, ice (ice-cut posts),
 ##                         ruin (precursor halls), nest (Vrask resin and egg sacs)
+##     "walls": "hull",    what the walls are: hull, lab, wreck, ruin (built); rock, ice, resin (natural)
+##     "ground": "plate",  the floor: plate, lab, flag (built); rock, ice, resin, dust (natural)
+##     "around": "hull",   past the map's edge: hull (then open space); rock, ice, resin, dust
+##     "stone": "#ffffff", tint of natural ground
+##     "sun": 0.0          out of doors: strength of low sunlight with long shadows (0 inside)
 ##   }
 
 var ambient := Color(0.24, 0.3, 0.42)
@@ -37,6 +42,11 @@ var fires := 0
 var grime := 0.4
 var scorch := 0.0
 var props := "cargo"
+var walls := "hull"
+var ground := "plate"
+var around := "hull"
+var stone := Color.WHITE
+var sun := 0.0
 
 
 static func from_map(map_def: Dictionary) -> DeckMood:
@@ -60,6 +70,11 @@ static func from_map(map_def: Dictionary) -> DeckMood:
 	m.grime = clampf(float(d.get("grime", m.grime)), 0.0, 1.0)
 	m.scorch = clampf(float(d.get("scorch", m.scorch)), 0.0, 1.0)
 	m.props = str(d.get("props", m.props))
+	m.walls = str(d.get("walls", m.walls))
+	m.ground = str(d.get("ground", m.ground))
+	m.around = str(d.get("around", m.around))
+	m.stone = _color(d, "stone", m.stone)
+	m.sun = float(d.get("sun", m.sun))
 	return m
 
 

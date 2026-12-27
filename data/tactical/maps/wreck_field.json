@@ -306,6 +306,6 @@
     "fires": 4,
     "grime": 0.7,
     "scorch": 0.35,
-    "props": "wreck"
+    "props": "wreck", "walls": "wreck", "ground": "dust", "around": "dust", "sun": 0.7
   }
 }

@@ -28,7 +28,7 @@
   "outpost": {"name": "Mining Outpost", "like": "mining_outpost"},
   "rock_base": {
     "name": "Tunnel Base", "like": "mining_outpost",
-    "mood": {"ambient": "#2c3040", "light": "#ffe2b8", "light_energy": 1.0, "accent": "#ff6a4a", "accent2": "#7fd8ff", "haze": "#7c746c", "haze_density": 0.04, "shadows": "#0c0e18", "saturation": 0.95, "grime": 0.6, "props": "cargo"}
+    "mood": {"ambient": "#2c3040", "light": "#ffe2b8", "light_energy": 1.0, "accent": "#ff6a4a", "accent2": "#7fd8ff", "haze": "#7c746c", "haze_density": 0.04, "shadows": "#0c0e18", "saturation": 0.95, "grime": 0.6, "props": "cargo", "walls": "rock", "ground": "plate", "around": "rock", "stone": "#ffffff", "sun": 0.0}
   },
   "ice_base": {"name": "Ice Base", "like": "listening_post"},
   "ice_halls": {"name": "The Buried Halls", "like": "ice_cave"},
@@ -39,7 +39,7 @@
   "nest": {"name": "The Nest", "like": "scavenger_nest"},
   "nest_deep": {
     "name": "Brood Tunnels", "like": "scavenger_nest",
-    "mood": {"ambient": "#2c1c2c", "light": "#ffb890", "accent": "#ff5a8c", "accent2": "#ffb03a", "haze": "#7a4a50", "shadows": "#14060e", "highlights": "#ffe6d0", "fires": 0}
+    "mood": {"ambient": "#2a2430", "light": "#ffdcc0", "saturation": 0.88, "accent": "#ff5a8c", "accent2": "#ffb03a", "haze": "#7a4a50", "shadows": "#14060e", "highlights": "#ffe6d0", "fires": 0, "stone": "#e8d0d4"}
   },
   "lab_sick": {"name": "Quarantine Wing", "like": "plague_lab"},
   "lab_clean": {
@@ -53,10 +53,10 @@
   "wreck": {"name": "Wreck Field", "like": "wreck_field"},
   "wreck_dusk": {
     "name": "Wreck at Dusk", "like": "wreck_field",
-    "mood": {"ambient": "#3a2c3c", "ambient_energy": 0.24, "light": "#ffcfa0", "light_energy": 0.95, "accent": "#ffa04a", "accent2": "#5ad0ff", "haze": "#8a6458", "shadows": "#180c14", "highlights": "#ffe8d0", "fires": 3}
+    "mood": {"ambient": "#3a2c3c", "ambient_energy": 0.24, "light": "#ffcfa0", "light_energy": 0.95, "accent": "#ffa04a", "accent2": "#5ad0ff", "haze": "#8a6458", "shadows": "#180c14", "highlights": "#ffe8d0", "fires": 3, "stone": "#ffb8b0", "sun": 1.1}
   },
   "camp": {
     "name": "Salvage Camp", "like": "wreck_field",
-    "mood": {"ambient": "#30303c", "ambient_energy": 0.22, "light": "#ffd8a0", "light_energy": 1.0, "accent": "#ffc04a", "accent2": "#ff6a3a", "haze": "#7c6a54", "shadows": "#0e0c14", "fires": 3, "scorch": 0.15, "emergency": 0.1, "flicker": 0.25}
+    "mood": {"ambient": "#30303c", "ambient_energy": 0.22, "light": "#ffd8a0", "light_energy": 1.0, "accent": "#ffc04a", "accent2": "#ff6a3a", "haze": "#7c6a54", "shadows": "#0e0c14", "fires": 3, "scorch": 0.15, "emergency": 0.1, "flicker": 0.25, "stone": "#ffd0a8", "sun": 0.7}
   }
 }

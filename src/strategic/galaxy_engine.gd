@@ -1041,7 +1041,7 @@ func pending_mission_map_seed() -> int:
 	var pm := state.pending_mission
 	var where: String = pm.get("anomaly", pm.get("planet", ""))
 	if pm.has("ship"):
-		where = "%s/%d" % [pm["ship"], state.turn]
+		where = "%s/%d" % [pm["ship"], state.turn_number]
 	return maxi(1, ("%d/%s/%s" % [state.seed_value, pending_mission_def()["id"], where]).hash())
 
 

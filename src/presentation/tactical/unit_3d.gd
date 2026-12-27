@@ -150,7 +150,7 @@ func setup(u: BattleUnit, data: DataRegistry, color: Color, style: String = "", 
 	disc.height = 0.01
 	disc.radial_segments = 32
 	disc_node.mesh = disc
-	disc_node.material_override = _flat_material(Color(color, 0.035 if BoardGeometry.high_quality() else 0.1))
+	disc_node.material_override = _flat_material(Color(color, 0.02 if BoardGeometry.high_quality() else 0.1))
 	disc_node.position.y = 0.012
 	add_child(disc_node)
 	var ring := MeshInstance3D.new()
@@ -188,8 +188,8 @@ func setup(u: BattleUnit, data: DataRegistry, color: Color, style: String = "", 
 ## and a glowing team ring at their feet.
 func add_deck_light() -> void:
 	var lamp := OmniLight3D.new()
-	lamp.light_color = team_color.lerp(Color.WHITE, 0.55)
-	lamp.light_energy = 0.35
+	lamp.light_color = team_color.lerp(Color.WHITE, 0.7)
+	lamp.light_energy = 0.6
 	lamp.omni_range = 2.1
 	lamp.omni_attenuation = 1.4
 	lamp.light_specular = 0.6
@@ -202,7 +202,7 @@ func add_deck_light() -> void:
 			mi.material_override = _additive_material(team_color * 0.9)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif mi != null and mi.mesh is CylinderMesh:
-			mi.material_override = _flat_material(Color(team_color, 0.07))
+			mi.material_override = _flat_material(Color(team_color, 0.025))
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

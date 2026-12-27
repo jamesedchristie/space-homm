@@ -162,8 +162,10 @@ static func _build_deck_environment(parent: Node3D, mood: DeckMood) -> Environme
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = mood.shadows * 0.35
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = mood.ambient
-	env.ambient_light_energy = mood.ambient_energy
+	# Mostly neutral fill: a strong tint here would paint the whole place one colour.
+	var grey := mood.ambient.get_luminance()
+	env.ambient_light_color = mood.ambient.lerp(Color(grey, grey, grey * 1.12), 0.45)
+	env.ambient_light_energy = mood.ambient_energy * 1.25
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 0.9 * mood.exposure
@@ -210,11 +212,20 @@ static func _build_deck_environment(parent: Node3D, mood: DeckMood) -> Environme
 	key.light_energy = 0.08
 	key.light_color = mood.ambient.lerp(Color.WHITE, 0.6)
 	key.light_volumetric_fog_energy = 0.0
+	if mood.sun > 0.0:
+		# Out of doors: low sunlight, with long shadows from the ridges and the wreckage.
+		key.rotation_degrees = Vector3(-34, -52, 0)
+		key.light_color = mood.light.lerp(mood.highlights, 0.4)
+		key.light_energy = mood.sun
+		key.shadow_enabled = true
+		key.shadow_blur = 1.4
+		key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		key.directional_shadow_max_distance = 60.0
 	parent.add_child(key)
 	var rim := DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-28, 160, 0)
-	rim.light_energy = 0.3
-	rim.light_color = mood.accent.lerp(Color.WHITE, 0.5)
+	rim.light_energy = 0.24
+	rim.light_color = (mood.accent2 if mood.around == "ice" else mood.accent).lerp(Color.WHITE, 0.75)
 	rim.light_volumetric_fog_energy = 0.0
 	rim.light_specular = 0.0
 	parent.add_child(rim)
