@@ -757,6 +757,11 @@ func _play(events: Array[Dictionary], token: int) -> void:
 				board.refresh_planet(e["planet"])
 				if _visible.has(engine.state.planets[e["planet"]].cell) or e["faction"] == player_faction:
 					board.float_text_at_planet(e["planet"], "Captured", Palette.team_color(engine.state.faction(e["faction"])["team"]))
+			GalaxyEvents.BORDER_ANSWERED:
+				for id: String in e.get("worlds", []):
+					board.refresh_planet(id)
+					if _visible.has(engine.state.planets[id].cell):
+						board.float_text_at_planet(id, "Handed over", Palette.team_color(engine.state.faction(e["target"])["team"]))
 			GalaxyEvents.BATTLE_TRIGGERED:
 				board.pulse(e["cell"], Palette.BAD)
 			GalaxyEvents.FLEET_DESTROYED:
@@ -895,7 +900,7 @@ func _show_diplomacy(other: String, mode: String) -> void:
 
 
 ## At the start of the player's turn: first contacts made during AI turns, then any
-## peace offers waiting for an answer.
+## peace offers and border claims waiting for an answer.
 func _flush_diplomacy(token: int) -> void:
 	if autoplay:
 		_queued_contacts.clear()
@@ -913,6 +918,26 @@ func _flush_diplomacy(token: int) -> void:
 			continue
 		_offers_shown[key] = true
 		await _show_diplomacy(offer["from"], "peace_offer")
+	for c in BorderRules.claims_on(engine.state, player_faction):
+		var key := "claim:%s@%d" % [c["from"], int(c["turn"])]
+		if token != _token or engine.state.is_over:
+			return
+		if c["status"] == "pending" and not _offers_shown.has(key):
+			_offers_shown[key] = true
+			await _show_diplomacy(c["from"], "border_claim")
+
+
+## A log line about a border claim: bright when it is the player's business, dim gossip about powers
+## the player has met, nothing otherwise.
+func _border_text(e: Dictionary, what: String, color: Color) -> String:
+	var s := engine.state
+	for id: String in [e["faction"], e["target"]]:
+		if id != player_faction and not s.has_met(player_faction, id):
+			return ""
+	var mine: bool = player_faction in [e["faction"], e["target"]]
+	var text := "%s %s %s" % ["You" if e["faction"] == player_faction else s.faction(e["faction"])["name"], what,
+			"you" if e["target"] == player_faction else s.faction(e["target"])["name"]]
+	return UiKit.color_tag("[b]%s[/b]" % text if mine else text, color if mine else Palette.TEXT_DIM)
 
 
 func _on_contact_requested(other: String) -> void:
@@ -1097,6 +1122,8 @@ func _refresh_attention(human: bool) -> void:
 						"index": StoryRules.step_index(engine, step.get("id", "")), "recall": true})})
 	if int(engine.state.resources[f]["credits"]) < 0:
 		items.append({"text": "In debt: no growth, no repairs, hull loss", "color": Palette.BAD, "action": _toggle_empire})
+	for c in BorderRules.claims_on(engine.state, f):
+		items.append(_claim_item(c))
 	if String(engine.state.research[f]["current"]).is_empty():
 		items.append({"text": "Choose a research project", "color": Palette.ACTIVE, "action": _toggle_tech_tree})
 	# Settlers and workers waiting for orders.
@@ -1184,6 +1211,35 @@ func _refresh_attention(human: bool) -> void:
 			items.append({"text": "%s is waiting at %s" % [hero.name, engine.state.planets[hero.planet_id].name],
 					"color": Palette.GOOD, "action": _toggle_roster})
 	hud.set_attention(items)
+
+
+## The attention entry for a border claim on the player: answer it, settle it, or (at war) go and look.
+func _claim_item(c: Dictionary) -> Dictionary:
+	var system := BorderRules.system_name(engine, c["system"])
+	var who: String = engine.state.faction(c["from"])["name"]
+	var from: String = c["from"]
+	match c["status"]:
+		"pending":
+			return {"text": "⚑ %s claimed: answer by turn %d" % [system, int(c["since"]) + BorderRules.ANSWER_TURNS],
+					"color": Palette.BAD, "tooltip": "%s want %s. No answer counts as a refusal." % [who, system],
+					"action": func() -> void: _open_claim(from, "border_claim")}
+		"refused":
+			var left := BorderRules.turns_to_war(engine.state, c)
+			return {"text": "⚑ %s disputed: war %s" % [system, "any turn" if left <= 0 else "from turn %d" % (engine.state.turn_number + left)],
+					"color": Palette.BAD, "tooltip": "%s may attack: you refused their claim. Defend %s, or contact them to pay or hand it over." % [who, system],
+					"action": func() -> void: _open_claim(from, "hail")}
+	var worlds := BorderRules.worlds_in(engine, player_faction, c["system"])
+	return {"text": "⚔ War over %s" % system, "color": Palette.BAD,
+			"tooltip": "%s want %s. The war ends when they hold it, when you hand it over, or when they tire of it." % [who, system],
+			"action": func() -> void:
+				if not worlds.is_empty():
+					board.focus_cell(worlds[0].cell)
+					_refresh()}
+
+
+func _open_claim(from: String, mode: String) -> void:
+	if not _busy and _is_human_turn():
+		await _show_diplomacy(from, mode)
 
 
 ## The keyboard shortcuts shown as keycaps on the right of the hint bar.
@@ -2477,6 +2533,13 @@ func _describe(e: Dictionary) -> String:
 			if e["faction"] != player_faction:
 				return ""
 			return UiKit.color_tag("You refuse peace with %s" % s.faction(e["target"])["name"], Palette.TEXT_DIM)
+		GalaxyEvents.BORDER_DEMANDED:
+			return _border_text(e, "claim %s from" % BorderRules.system_name(engine, e["system"]), Palette.BAD)
+		GalaxyEvents.BORDER_CLAIM_DROPPED:
+			return _border_text(e, "no longer claim %s from" % BorderRules.system_name(engine, e["system"]), Palette.GOOD)
+		GalaxyEvents.BORDER_ANSWERED:
+			var did: String = {"ceded": "hand %s over to", "paid": "pay to keep %s:", "refused": "refuse to give %s to"}[e["answer"]]
+			return _border_text(e, did % BorderRules.system_name(engine, e["system"]), Palette.ACTIVE)
 		GalaxyEvents.POP_GREW:
 			var gp: Planet = s.planets[e["planet"]]
 			if gp.owner != player_faction or not e.get("new_slot", false):

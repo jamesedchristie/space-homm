@@ -63,6 +63,22 @@
         "A generous gesture. I will see it is noted in the right ledgers.",
         "Well, well. I will take it, and I will remember who sent it."
       ],
+      "border_claim": [
+        "{player}, we need to talk about {system}. Two flags over one star is one too many. Hand it over, or pay for the privilege of staying.",
+        "The Council has drawn a line on the map, and {system} is on our side of it. I would rather settle this with a signature than a fleet."
+      ],
+      "border_ceded": [
+        "Sensible. Our people will take over at {system}, and yours will be treated properly. You have my word.",
+        "Thank you. That cannot have been easy to sign. {system} will be looked after."
+      ],
+      "border_paid": [
+        "Received. The Council will look the other way over {system}, for now.",
+        "That buys you some quiet. It does not buy you {system}, but we will let the matter rest."
+      ],
+      "border_refused": [
+        "I was afraid you would say that. Then I would reinforce {system}, if I were you.",
+        "Noted. I will take that answer back to the Council, and they will not like it."
+      ],
       "farewell": [
         "Voss out. Keep your shields up.",
         "Until next time, {player}."
@@ -132,6 +148,22 @@
         "A gift, freely given. The Concord will not forget it, and neither shall I.",
         "How thoughtful. Such small acts are how great friendships begin.",
         "We receive this with gratitude, {player}. May it be returned a hundredfold."
+      ],
+      "border_claim": [
+        "{system} sings with two voices, {player}, and they do not agree. Let it pass to the Concord, or offer something to quiet the discord.",
+        "Our charts knew {system} before your people had charts. We ask for it back. We are asking gently, this once."
+      ],
+      "border_ceded": [
+        "The song of {system} is whole again. We will remember that you chose this freely.",
+        "Gracefully done. Your people at {system} will find us kind neighbours, and kinder hosts."
+      ],
+      "border_paid": [
+        "Your offering is accepted. We will let {system} rest between us a while longer.",
+        "So be it. A little patience can be bought, it seems, even from us."
+      ],
+      "border_refused": [
+        "Then the discord remains, and discord has only one ending. Consider it well, while there is time.",
+        "You hold {system} tightly, {player}. We shall see whether you can hold it long."
       ],
       "farewell": [
         "Go gently, {player}.",
@@ -205,6 +237,22 @@
         "Keep them coming, {player}, and I might even smile.",
         "Good. I like a man who pays before I have to ask."
       ],
+      "border_claim": [
+        "{system} is MINE, {player}! Your people are squatting in it. Pack them up, or pay me for my patience.",
+        "I look out of my window and I see your flag over {system}. I do not like it. Fix that, or I will."
+      ],
+      "border_ceded": [
+        "HA! {system} is mine! And not a shot fired. My warriors are disappointed, but I am not.",
+        "Good. You know when you are beaten, {player}. That is rarer than you think."
+      ],
+      "border_paid": [
+        "Hm. Heavy enough. Keep your huts at {system}, until I am hungry again.",
+        "You pay well for a patch of rock. Fine. The Dominion will look elsewhere today."
+      ],
+      "border_refused": [
+        "NO? Good! I was hoping you would say no. Sharpen something, {player}.",
+        "Hah! Then I will come to {system} and ask again, with more ships."
+      ],
       "farewell": [
         "Now go. Honour the Dominion.",
         "Hmph. Do not waste my time again."
@@ -275,6 +323,22 @@
         "Received, and recorded in your favour. The Directorate returns kindness in kind.",
         "Unexpected, and welcome. I shall allocate it somewhere useful.",
         "A thoughtful contribution, {player}. Our regard for you has been adjusted."
+      ],
+      "border_claim": [
+        "Our records assign {system} to the Directorate, {player}. Your presence there is an error. You may correct it, or compensate us for it.",
+        "Two administrations in {system} is inefficient. We require yours to withdraw. A fee is an acceptable alternative."
+      ],
+      "border_ceded": [
+        "The transfer of {system} is complete. The error has been corrected, and we consider the matter closed.",
+        "Efficient. {system} will be integrated by the end of the cycle. Your cooperation is recorded."
+      ],
+      "border_paid": [
+        "Payment received. The claim to {system} is suspended. Not deleted. Suspended.",
+        "The sum is adequate. We will tolerate the irregularity in {system} for the present."
+      ],
+      "border_refused": [
+        "Your refusal is recorded. The Directorate will now consider less economical methods.",
+        "Unfortunate. I had projected a higher probability of reason. Please see to your defences at {system}."
       ],
       "farewell": [
         "The channel is closed. Be well.",

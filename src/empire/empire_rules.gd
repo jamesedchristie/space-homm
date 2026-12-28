@@ -315,7 +315,9 @@ static func body_build_error(engine: GalaxyEngine, b: Dictionary, building_id: S
 			return "Needs a colony on this world"
 		if building_id in b["buildings"]:
 			return "Already built here"
-		if main_buildings(engine, b).size() - 1 >= colony_slots(engine, b, faction_id):
+		# (An empire that lost its last shipyard can squeeze one in anywhere: it could never fight back otherwise.)
+		if main_buildings(engine, b).size() - 1 >= colony_slots(engine, b, faction_id) \
+				and not (def.get("shipyard", false) and lacks_shipyard(engine, faction_id)):
 			return "No free colony slots"
 		return ""
 	return "Can't be built here"
@@ -352,6 +354,14 @@ static func constructor_options(engine: GalaxyEngine, faction_id: String, b: Dic
 		out.append({"id": b_id, "name": def.get("name", b_id), "cost": cost, "turns": int(def.get("turns", 1)),
 				"ok": reason.is_empty(), "reason": reason})
 	return out
+
+
+## Whether the empire has no shipyard at all, nor one under construction.
+static func lacks_shipyard(engine: GalaxyEngine, faction_id: String) -> bool:
+	for p in engine.state.planets_of(faction_id):
+		if has_shipyard(engine, p) or engine.data.buildings.get(p.queue.get("item", ""), {}).get("shipyard", false):
+			return false
+	return true
 
 
 static func has_shipyard(engine: GalaxyEngine, planet: Planet) -> bool:

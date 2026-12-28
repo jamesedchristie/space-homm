@@ -44,16 +44,21 @@ const AID_COST_OPINION := -10
 ## start with of the other powers, how fast and how far time at peace alone builds their trust (past
 ## drift_cap it takes gifts, convoys, aid or an alliance), how much stronger than
 ## a rival they must be to start a war and from which turn, how far they must trust you to make peace,
-## and how far to ally with you.
+## and how far to ally with you. border_friend, border_ratio and border_nerve are for BorderRules: the
+## opinion that keeps them from claiming your systems, how strong they must be to risk a war over one,
+## and how badly outgunned they must be to give one up.
 const TEMPERAMENTS := {
 	"peaceful": {"name": "Peaceful", "weight": 35, "opinion": 15, "drift": 2, "drift_cap": 60, "war_ratio": 4.0, "war_turn": 80, "hate_opinion": -60,
 			"peace_opinion": 0, "ally_opinion": 45,
+			"border_friend": 25, "border_ratio": 1.5, "border_nerve": 1.4,
 			"text": "Slow to anger and quick to forgive. They seldom start wars and make good allies."},
 	"pragmatic": {"name": "Pragmatic", "weight": 40, "opinion": 0, "drift": 1, "drift_cap": 40, "war_ratio": 2.5, "war_turn": 45, "hate_opinion": -40,
 			"peace_opinion": 10, "ally_opinion": 60,
+			"border_friend": 45, "border_ratio": 1.15, "border_nerve": 1.8,
 			"text": "They weigh every deal. They attack the weak and ally with friends who have earned it."},
 	"hostile": {"name": "Hostile", "weight": 25, "opinion": -15, "drift": 1, "drift_cap": 20, "war_ratio": 1.6, "war_turn": 30, "hate_opinion": -20,
 			"peace_opinion": 25, "ally_opinion": 75,
+			"border_friend": 70, "border_ratio": 0.85, "border_nerve": 2.6,
 			"text": "Expansionist and suspicious. They start wars early and need a lot of persuading to ally."},
 }
 
@@ -227,13 +232,16 @@ static func peace_refusal(engine: GalaxyEngine, target: String, proposer: String
 	# A power well ahead on score is content once a war has dragged on: it takes the peace.
 	var content := s.turn_number - int(s.relation(target, proposer)["since"]) >= CONTENT_WAR_TURNS \
 			and float(EmpireRules.score(engine, target)) > float(EmpireRules.score(engine, proposer)) * CONTENT_SCORE_RATIO
+	if t.get("controller", "") != "player" and BorderRules.pressing(engine, target, proposer):
+		return "%s refuse: this war is about %s. Hand it over and it ends." % [t["name"],
+				BorderRules.system_name(engine, BorderRules.claim(s, target, proposer)["system"])]
 	var need := int(temper(s, target, "peace_opinion", PEACE_OPINION))
 	# A rival about to finish the Ascension Gate gets no peace while there is a chance to stop it.
 	if t.get("controller", "") != "player" and s.faction(proposer).get("role", "major") == "major" \
 			and VictoryRules.enabled(engine, "science") and VictoryRules.science_progress(engine, proposer) >= SCIENCE_ALARM \
 			and not military_strength(engine, target) < military_strength(engine, proposer) * 0.4:
 		return "%s refuse: you are too close to the Ascension Gate." % t["name"]
-	if s.opinion(target, proposer) >= need or losing or content:
+	if s.opinion(target, proposer) >= need or losing or content or BorderRules.war_over(engine, target, proposer):
 		return ""
 	return "%s refuse: they don't trust you enough (opinion %d, need %d). Gifts help." % [
 			t["name"], s.opinion(target, proposer), need]
@@ -263,6 +271,10 @@ static func wants_to_offer_peace(engine: GalaxyEngine, ai: String, target: Strin
 		return false
 	var last: Dictionary = s.peace_offers.get(offer_key(ai, target), {})
 	if not last.is_empty() and s.turn_number - int(last["turn"]) < OFFER_COOLDOWN:
+		return false
+	if BorderRules.war_over(engine, ai, target):
+		return true
+	if BorderRules.pressing(engine, ai, target):
 		return false
 	var mine := military_strength(engine, ai)
 	var theirs := military_strength(engine, target)

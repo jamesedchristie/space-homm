@@ -1655,6 +1655,7 @@ func _begin_faction_turn() -> void:
 	if not state.alliances.is_empty():
 		_check_eliminations()  # an alliance may have just grown old enough to win together
 	_update_blockades()
+	BorderRules.update(self, faction_id)
 	_run_economy(faction_id)
 	_barbarian_spawns(faction_id)
 	var in_debt := int(state.resources[faction_id].get("credits", 0)) < 0
@@ -1794,12 +1795,15 @@ func _run_economy(faction_id: String) -> void:
 					"name": active[i]["name"]})
 			active.remove_at(i)
 
-	# Time at peace slowly builds trust.
+	# Time at peace slowly builds trust, except between crowded neighbours (BorderRules.friction).
 	for f in state.factions:
 		if f["id"] != faction_id and not state.is_eliminated(f["id"]) and not state.at_war(faction_id, f["id"]):
 			var cap := int(DiplomacyRules.temper(state, faction_id, "drift_cap", 100))
 			var now := state.opinion(faction_id, f["id"])
 			var drift := clampi(cap - now, 0, int(DiplomacyRules.temper(state, faction_id, "drift", DiplomacyRules.PEACE_DRIFT)))
+			var rub := BorderRules.friction(self, faction_id, f["id"])
+			if rub > 0:
+				drift = -rub
 			drift += int(EmpireRules.modifier(self, faction_id, "opinion_drift"))
 			if DiplomacyRules.allied(state, faction_id, f["id"]):
 				drift += DiplomacyRules.ALLY_DRIFT
@@ -2608,6 +2612,10 @@ func _validate_diplomacy(cmd: DiplomacyCommand) -> String:
 				return "%s are run by a player: ask them yourself" % target["name"]
 			if DiplomacyRules.aid_enemy(self, cmd.faction_id).is_empty():
 				return "You are at war with nobody"
+		"claim_border":
+			return BorderRules.claim_error(self, cmd.faction_id, cmd.target)
+		"cede_border", "pay_border", "refuse_border":
+			return BorderRules.answer_error(self, BorderRules.claim(state, cmd.target, cmd.faction_id), cmd.action)
 		_:
 			return "Unknown diplomatic action"
 	return ""
@@ -2622,9 +2630,7 @@ func _do_diplomacy(cmd: DiplomacyCommand) -> void:
 		"propose_peace":
 			var refusal := DiplomacyRules.peace_refusal(self, cmd.target, cmd.faction_id)
 			if refusal.is_empty():
-				state.set_relation(cmd.faction_id, cmd.target, "peace")
-				emit({"type": GalaxyEvents.PEACE_SIGNED, "factions": [cmd.faction_id, cmd.target]})
-				_check_eliminations()
+				_sign_peace(cmd.faction_id, cmd.target)
 			else:
 				emit({"type": GalaxyEvents.PEACE_REFUSED, "faction": cmd.faction_id, "target": cmd.target,
 						"reason": refusal})
@@ -2634,9 +2640,17 @@ func _do_diplomacy(cmd: DiplomacyCommand) -> void:
 			emit({"type": GalaxyEvents.PEACE_OFFERED, "faction": cmd.faction_id, "target": cmd.target})
 		"accept_peace":
 			state.peace_offers.erase(DiplomacyRules.offer_key(cmd.target, cmd.faction_id))
-			state.set_relation(cmd.faction_id, cmd.target, "peace")
-			emit({"type": GalaxyEvents.PEACE_SIGNED, "factions": [cmd.faction_id, cmd.target]})
-			_check_eliminations()
+			_sign_peace(cmd.faction_id, cmd.target)
+		"claim_border":
+			BorderRules.demand(self, cmd.faction_id, cmd.target)
+		"cede_border":
+			BorderRules.cede(self, BorderRules.claim(state, cmd.target, cmd.faction_id))
+			if state.at_war(cmd.faction_id, cmd.target):
+				_sign_peace(cmd.faction_id, cmd.target)
+		"pay_border":
+			BorderRules.pay(self, BorderRules.claim(state, cmd.target, cmd.faction_id))
+		"refuse_border":
+			BorderRules.refuse(self, BorderRules.claim(state, cmd.target, cmd.faction_id))
 		"refuse_peace":
 			state.peace_offers[DiplomacyRules.offer_key(cmd.target, cmd.faction_id)]["status"] = "refused"
 			emit({"type": GalaxyEvents.PEACE_OFFER_REFUSED, "faction": cmd.faction_id, "target": cmd.target})
@@ -2655,6 +2669,7 @@ func _do_diplomacy(cmd: DiplomacyCommand) -> void:
 			var enemy := DiplomacyRules.aid_enemy(self, cmd.faction_id)
 			if not state.at_war(cmd.target, enemy):
 				state.set_relation(cmd.target, enemy, "war")
+				BorderRules.note_war(state, cmd.target, enemy)
 				emit({"type": GalaxyEvents.WAR_DECLARED, "faction": cmd.target, "target": enemy})
 			var best: Fleet = null
 			for f in state.fleets_of(cmd.target):
@@ -2677,6 +2692,7 @@ func _do_diplomacy(cmd: DiplomacyCommand) -> void:
 			if TradeRules.has_pact(state, cmd.faction_id, cmd.target):
 				emit({"type": GalaxyEvents.TRADE_ENDED, "factions": [cmd.faction_id, cmd.target]})
 			state.set_relation(cmd.faction_id, cmd.target, "war")
+			BorderRules.note_war(state, cmd.faction_id, cmd.target)
 			DiplomacyRules.change_opinion(state, cmd.target, cmd.faction_id, DiplomacyRules.WAR_DECLARED_OPINION)
 			emit({"type": GalaxyEvents.WAR_DECLARED, "faction": cmd.faction_id, "target": cmd.target})
 			_call_allies(cmd.target, cmd.faction_id)
@@ -2700,6 +2716,36 @@ func _do_diplomacy(cmd: DiplomacyCommand) -> void:
 					"credits": DiplomacyRules.GIFT_CREDITS})
 
 
+func _sign_peace(a: String, b: String) -> void:
+	state.set_relation(a, b, "peace")
+	BorderRules.note_peace(state, a, b)
+	emit({"type": GalaxyEvents.PEACE_SIGNED, "factions": [a, b]})
+	_check_eliminations()
+
+
+## A world changes hands by agreement (BorderRules.cede): its people and buildings stay, what was under
+## construction is lost, and the old owner's heroes and working ships there go home.
+func hand_over(planet: Planet, new_owner: String) -> void:
+	var previous := planet.owner
+	planet.owner = new_owner
+	planet.queue = {}
+	planet.backlog.clear()
+	planet.blockade = ""
+	planet.auto_build = false
+	_evacuate_heroes(planet, previous)
+	var home := state.home_planet(previous)
+	for ship in planet.civilians.duplicate():
+		if ship["owner"] != previous:
+			continue
+		planet.civilians.erase(ship)
+		if home != null:
+			ship["loc"] = ""
+			ship["job"] = {}
+			home.civilians.append(ship)
+	_update_explored()
+	_check_eliminations()
+
+
 ## A defensive alliance: everyone allied with `victim` joins its war against `aggressor`. An ally of
 ## both sides stands by the victim and breaks with the aggressor.
 func _call_allies(victim: String, aggressor: String) -> void:
@@ -2711,6 +2757,7 @@ func _call_allies(victim: String, aggressor: String) -> void:
 		if TradeRules.has_pact(state, ally, aggressor):
 			emit({"type": GalaxyEvents.TRADE_ENDED, "factions": [ally, aggressor]})
 		state.set_relation(ally, aggressor, "war")
+		BorderRules.note_war(state, ally, aggressor)
 		DiplomacyRules.change_opinion(state, ally, aggressor, DiplomacyRules.WAR_DECLARED_OPINION)
 		emit({"type": GalaxyEvents.ALLY_JOINED_WAR, "faction": ally, "for": victim, "against": aggressor})
 		emit({"type": GalaxyEvents.WAR_DECLARED, "faction": ally, "target": aggressor})

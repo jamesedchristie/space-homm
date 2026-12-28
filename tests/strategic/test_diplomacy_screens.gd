@@ -47,8 +47,9 @@ func test_every_shipped_campaign_faction_has_a_leader_with_every_line() -> void:
 				continue
 			var def := LeaderRules.leader(data, f)
 			assert_false(def.is_empty(), "%s: faction %s has a leader" % [campaign_id, f["id"]])
-			for key in LeaderRules.LINE_KEYS:
-				var text := LeaderRules.line(data, f, key, "Terran Alliance", 3)
+			var keys: Array = LeaderRules.LINE_KEYS + (LeaderRules.BORDER_KEYS if f.get("role", "major") == "major" else [])
+			for key: String in keys:
+				var text := LeaderRules.line(data, f, key, "Terran Alliance", 3, "Marrow")
 				assert_false(text.is_empty(), "%s/%s: line %s" % [campaign_id, f["id"], key])
 				assert_false(text.contains("{"), "%s/%s: placeholders filled in %s" % [campaign_id, f["id"], key])
 

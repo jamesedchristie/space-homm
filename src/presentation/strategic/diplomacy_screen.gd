@@ -7,7 +7,8 @@ extends Control
 ##
 ## Modes (see open()): "first_contact" (their welcome), "hail" (you opened contact),
 ## "war_on_you" (they declared war: nothing to answer, it is not your turn) and
-## "peace_offer" (accept or refuse).
+## "peace_offer" (accept or refuse) and "border_claim" (they claim a system you share, see BorderRules:
+## hand it over, pay, refuse, or close the channel and answer later).
 
 signal command_requested(cmd: GalaxyCommand)
 signal closed
@@ -158,6 +159,8 @@ func open(engine: GalaxyEngine, player_id: String, other_id: String, mode: Strin
 	_engine = engine
 	_player = player_id
 	_other = other_id
+	if mode == "hail" and BorderRules.claim(engine.state, other_id, player_id).get("status", "") == "pending":
+		mode = "border_claim"  # that first
 	_mode = mode
 	_can_act = can_act
 	_salt = engine.state.turn_number * 7 + hash(other_id) % 13 + hash(mode) % 5
@@ -179,9 +182,15 @@ func open(engine: GalaxyEngine, player_id: String, other_id: String, mode: Strin
 		"war_on_you":
 			_say("war_on_you", "angry")
 			_state = "war_notice"
+			var over := BorderRules.live_claim(engine.state, other_id, player_id)
+			if not over.is_empty():
+				_note.text = "They are coming for %s. Hold it until they tire of the war, or hand it over to end it now." % _system_name(over)
 		"peace_offer":
 			_say("peace_offer", "neutral")
 			_state = "offer"
+		"border_claim":
+			_say("border_claim", "grim", _claim_note())
+			_state = "claim"
 		_:
 			_say("hail_war" if _at_war() else "greeting", "grim" if _at_war() else "neutral")
 			_state = "menu"
@@ -237,6 +246,19 @@ func show_result(events: Array[Dictionary], error: String = "") -> void:
 		"war":
 			key = "you_declare_war"
 			mood = "angry"
+		"cede_border":
+			key = "border_ceded"
+			mood = "pleased"
+			note = "%s is theirs now." % _system_name(_claim())
+		"pay_border":
+			key = "border_paid"
+			mood = "neutral"
+			note = "You paid %d credits. They drop the claim, for now." % int(_claim().get("tribute", 0))
+		"refuse_border":
+			key = "border_refused"
+			mood = "angry"
+			note = "They may attack from turn %d. Until then you can still pay them or hand %s over." % [
+					_engine.state.turn_number + BorderRules.GRACE, _system_name(_claim())]
 		"gift":
 			key = "gift"
 			mood = "pleased"
@@ -290,7 +312,7 @@ func show_result(events: Array[Dictionary], error: String = "") -> void:
 					note = "%s %d %s for %d credits." % ["Bought" if int(e["amount"]) > 0 else "Sold", absi(int(e["amount"])),
 							DepositRules.resource_name(_engine.data, e["resource"]).to_lower(), absi(int(e["credits"]))]
 	_say(key, mood, note)
-	_state = "menu" if kind not in ["accept", "refuse"] else "after"
+	_state = "menu" if kind not in ["accept", "refuse", "cede_border", "pay_border", "refuse_border"] else "after"
 	if not LeaderRules.negotiates(faction):
 		_state = "barbarian"
 
@@ -307,7 +329,7 @@ func _at_war() -> bool:
 
 func _say(key: String, mood: String, note: String = "") -> void:
 	var faction := _faction()
-	var text := LeaderRules.line(_engine.data, faction, key, _engine.state.faction(_player)["name"], _salt)
+	var text := LeaderRules.line(_engine.data, faction, key, _engine.state.faction(_player)["name"], _salt, _system_name(_claim()))
 	_salt += 1
 	_speech.clear()
 	_speech.append_text("[i]“%s”[/i]" % text)
@@ -351,7 +373,7 @@ func _input(event: InputEvent) -> void:
 				_skip_reveal()
 				get_viewport().set_input_as_handled()
 		KEY_ESCAPE:
-			if _state in ["menu", "first_contact", "war_notice", "barbarian", "after"] and not _revealing:
+			if _state in ["menu", "first_contact", "war_notice", "barbarian", "after", "claim"] and not _revealing:
 				get_viewport().set_input_as_handled()
 				close()
 
@@ -402,6 +424,16 @@ func _show_choices() -> void:
 			_choice("Refuse.", func() -> void:
 				_awaiting = "refuse"
 				command_requested.emit(DiplomacyCommand.new(_player, _other, "refuse_peace")))
+		"claim":
+			_claim_choices()
+			_choice("Refuse. %s is ours." % _system_name(_claim()), _answer_claim.bind("refuse_border"), _can_act,
+					"They may go to war over it after %d turns." % BorderRules.GRACE)
+			_choice("We will answer later.", farewell, true, "No answer by turn %d counts as a refusal." % (int(_claim()["since"]) + BorderRules.ANSWER_TURNS))
+		"confirm_cede":
+			_choice("Yes. %s is theirs." % _system_name(_claim()), _answer_claim.bind("cede_border"))
+			_choice("On second thought, no.", func() -> void:
+				_state = "claim" if _claim().get("status", "") == "pending" else "menu"
+				_show_choices())
 		"barbarian":
 			_choice("Answer with defiance.", func() -> void:
 				_awaiting = "threat"
@@ -433,6 +465,8 @@ func _menu_choices(faction: Dictionary, credits: int) -> void:
 		_state = "confirm_war"
 		_show_choices()
 		_note.text = "War ends any trade and lets fleets attack each other. They will not forget it."
+	if not BorderRules.live_claim(_engine.state, _other, _player).is_empty():
+		_claim_choices()
 	if war:
 		var proposable: bool = LeaderRules.negotiates(faction) and faction.get("controller", "") != "player"
 		_choice("Propose peace.", do_peace, _can_act and proposable, "" if _can_act else wait_tip)
@@ -500,6 +534,56 @@ func _menu_choices(faction: Dictionary, credits: int) -> void:
 	_choice("Farewell.", func() -> void: close())
 
 
+# --- Border claims (BorderRules) ----------------------------------------------
+
+## Their latest claim on a system of ours.
+func _claim() -> Dictionary:
+	return BorderRules.claim(_engine.state, _other, _player)
+
+
+func _system_name(claim: Dictionary) -> String:
+	return "" if claim.is_empty() else BorderRules.system_name(_engine, claim["system"])
+
+
+func _answer_claim(action: String) -> void:
+	_awaiting = action
+	command_requested.emit(DiplomacyCommand.new(_player, _other, action))
+
+
+## What is at stake: your worlds there and how their fleets compare with yours.
+func _claim_note() -> String:
+	var worlds := BorderRules.worlds_in(_engine, _player, _claim()["system"])
+	var pop := 0
+	for p in worlds:
+		for b in p.colonies():
+			pop += EmpireRules.pop(b)
+	var ratio := DiplomacyRules.military_strength(_engine, _other) / maxf(1.0, DiplomacyRules.military_strength(_engine, _player))
+	var odds := "much stronger than yours" if ratio >= 1.6 else ("stronger than yours" if ratio >= 1.15 \
+			else ("a match for yours" if ratio >= 0.85 else "weaker than yours"))
+	return "You hold %d world%s in %s%s. Their fleets are %s." % [worlds.size(), "" if worlds.size() == 1 else "s",
+			_system_name(_claim()), " with %d pop" % pop if pop > 0 else "", odds]
+
+
+## The two ways to settle a claim: hand the system over, or (before it comes to war) pay.
+func _claim_choices() -> void:
+	var c := _claim()
+	var name := _system_name(c)
+	var worlds := BorderRules.worlds_in(_engine, _player, c["system"])
+	var names := PackedStringArray()
+	for p in worlds:
+		names.append(p.name)
+	_choice("Hand over %s (%d world%s)%s." % [name, worlds.size(), "" if worlds.size() == 1 else "s", " to end the war" if _at_war() else ""], func() -> void:
+		_state = "confirm_cede"
+		_show_choices()
+		_note.text = "You lose %s, with everything built there. Your ships and heroes come home." % ", ".join(names),
+		_can_act, ", ".join(names))
+	if BorderRules.answer_error(_engine, c, "pay_border") == "There is no claim to answer":
+		return
+	var poor := BorderRules.answer_error(_engine, c, "pay_border")
+	_choice("Pay them off (%d credits)." % int(c["tribute"]), _answer_claim.bind("pay_border"), _can_act and poor.is_empty(),
+			poor if not poor.is_empty() else "They drop the claim for at least %d turns." % int(BorderRules.COOLDOWN["paid"]))
+
+
 func _refresh_status() -> void:
 	var s := _engine.state
 	var war := _at_war()
@@ -519,6 +603,11 @@ func _refresh_status() -> void:
 		_opinion_label.text += " · " + DiplomacyRules.TEMPERAMENTS[t]["name"]
 		_opinion_label.tooltip_text = DiplomacyRules.TEMPERAMENTS[t]["text"]
 		_opinion_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	var rub := 0 if war else BorderRules.friction(_engine, _other, _player)
+	if rub > 0:
+		_opinion_label.text += " · crowded, %d a turn" % -rub
+		_opinion_label.tooltip_text += "\nThey are running out of worlds to settle, and you share %d star systems with them. That sours them by %d a turn. Gifts and trade help." % [
+				BorderRules.shared_systems(_engine, _other, _player).size(), rub]
 	_treasury_label.text = "Treasury: %d" % int(s.resources[_player].get("credits", 0))
 
 

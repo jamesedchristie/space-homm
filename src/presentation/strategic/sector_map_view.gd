@@ -36,6 +36,8 @@ var _card_key := "-"
 ## What the player knows of each known system (see _survey); refreshed twice a second while open.
 var _info: Dictionary = {}
 var _transits: Array[Fleet] = []
+## Star systems the player and another power quarrel over (BorderRules): system id -> badge text.
+var _disputed: Dictionary = {}
 var _age := 0.0
 
 
@@ -190,6 +192,10 @@ func _survey() -> void:
 		var at := _engine.system_at(a["cell"])
 		if _info.has(at) and explored.has(a["cell"]):
 			_info[at]["sites"] += 1
+	_disputed.clear()
+	for c: Dictionary in s.border_claims.values():
+		if c["status"] in BorderRules.LIVE and _player in [c["from"], c["to"]]:
+			_disputed[c["system"]] = "war" if c["status"] == "war" else "disputed"
 	var waking := _engine.gate_activity(_player)
 	for id: String in waking:
 		if _info.has(id):
@@ -426,6 +432,8 @@ func _draw_system(s: Dictionary, origin: String, t: float) -> void:
 			_text(c + Vector2(x + 8.0, y), str(fleets[fid]["fleets"]), 12, color.lightened(0.35))
 			x += 34.0
 		y += 18.0
+	if _disputed.has(id):
+		_badge(c + Vector2(0, -ORBIT_R - 20.0), _disputed[id], Palette.BAD)
 	if _jumping() and id != origin:
 		var turns := _engine.jump_turns(_player, origin, id)
 		if id != _hover:

@@ -373,6 +373,11 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 				if engine.is_sector() and p.system_id != here_sys:
 					return engine.knows_system(fleet.owner, p.system_id) and engine.jump_turns(fleet.owner, here_sys, p.system_id) <= 2
 				return s.grid.distance(fleet.cell, p.cell) <= hunt_range + 2)
+		# A war over a border: the claimed system first.
+		if role == "major":
+			var claimed := candidates.filter(func(p: Planet) -> bool: return BorderRules.is_war_goal(s, fleet.owner, p))
+			if not claimed.is_empty():
+				candidates = claimed
 		var planet := _nearest(s, fleet.cell, candidates)
 		if planet != null:
 			target = planet.cell
@@ -739,6 +744,9 @@ func choose_build(engine: GalaxyEngine, planet: Planet) -> Dictionary:
 			if keep.is_empty() or _body_pop(planet, option["body"]) > _body_pop(planet, keep["body"]):
 				if _building_sensible(engine, planet, option):
 					buildings[option["id"]] = option
+	# Without any shipyard a faction can never rebuild its fleet: fix that first.
+	if buildings.has("shipyard") and EmpireRules.lacks_shipyard(engine, faction_id):
+		return buildings["shipyard"]
 	# Exotic matter is all that stands between us and Hyperdrive and nothing yields it: this colony
 	# builds a Particle Collider, saving up for it rather than buying more ships unless enemies are at the door.
 	if not collider.is_empty() and _needs_collider(engine, faction_id):
@@ -777,13 +785,6 @@ func choose_build(engine: GalaxyEngine, planet: Planet) -> Dictionary:
 		if int(stock.get("credits", 0)) >= RICH_CREDITS + int(reserve.get("credits", 0)) \
 				and int(stock.get("alloys", 0)) >= RICH_ALLOYS + int(reserve.get("alloys", 0)):
 			return _pick_ship(engine, faction_id, affordable_ships)
-	# Without any shipyard a faction can never rebuild its fleet: fix that first.
-	if buildings.has("shipyard"):
-		var any_yard := false
-		for p in engine.state.planets_of(faction_id):
-			any_yard = any_yard or EmpireRules.has_shipyard(engine, p)
-		if not any_yard:
-			return buildings["shipyard"]
 	for b_id in BUILD_PRIORITY:
 		if buildings.has(b_id) and (not saving or b_id in SAVING_OK):
 			return buildings[b_id]
@@ -1468,6 +1469,10 @@ func _diplomacy(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 				and VictoryRules.science_progress(engine, other) >= SCIENCE_ALARM
 		var runaway: bool = rival_major and other == leader and s.turn_number >= CONTAIN_MIN_TURN \
 				and float(EmpireRules.score(engine, other)) > float(my_score) * CONTAIN_RATIO
+		# Hopelessly outgunned: even a rival about to win gets peace.
+		if mine < theirs * 0.4:
+			racing = false
+			runaway = false
 		# Allies: stand by them, or break off once the friendship has soured.
 		if DiplomacyRules.allied(s, faction_id, other):
 			if s.opinion(faction_id, other) < DiplomacyRules.ALLY_BREAK_OPINION:
@@ -1476,20 +1481,32 @@ func _diplomacy(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 		var bloc := DiplomacyRules.bloc_strength(engine, other)
 		# A peace offer waiting for us (we are AI-driven, e.g. autoplay): take it unless crushing them.
 		if not DiplomacyRules.pending_offer(s, other, faction_id).is_empty():
-			var take := mine < theirs * 1.5 and not racing and not runaway
+			var take := (mine < theirs * 1.5 or BorderRules.war_over(engine, faction_id, other)) and not racing and not runaway
 			return DiplomacyCommand.new(faction_id, other, "accept_peace" if take else "refuse_peace")
+		# A border claim waiting for our answer (likewise).
+		var claim := BorderRules.claim(s, other, faction_id)
+		if claim.get("status", "") == "pending":
+			return DiplomacyCommand.new(faction_id, other, BorderRules.ai_answer(engine, claim) + "_border")
+		var truce := BorderRules.in_truce(s, faction_id, other)
 		if s.at_war(faction_id, other):
 			# Make peace with AI factions that would accept, unless we're crushing them
 			# or they are about to win by science.
-			if f["controller"] != "player" and mine < theirs * 1.5 and not racing and not runaway \
+			if f["controller"] != "player" and not racing and not runaway \
+					and (mine < theirs * 1.5 or BorderRules.war_over(engine, faction_id, other)) \
+					and not BorderRules.pressing(engine, faction_id, other) \
 					and DiplomacyRules.peace_refusal(engine, other, faction_id).is_empty():
 				return DiplomacyCommand.new(faction_id, other, "propose_peace")
 			# Player-run factions can't be proposed to: offer them peace when losing or war-weary.
 			if f["controller"] == "player" and not racing and not runaway \
 					and DiplomacyRules.wants_to_offer_peace(engine, faction_id, other):
 				return DiplomacyCommand.new(faction_id, other, "offer_peace")
-		elif s.opinion(faction_id, other) <= int(DiplomacyRules.temper(s, faction_id, "hate_opinion", -40)) and mine > bloc * 1.5:
+		elif s.opinion(faction_id, other) <= int(DiplomacyRules.temper(s, faction_id, "hate_opinion", -40)) and mine > bloc * 1.5 \
+				and not truce and not BorderRules.embattled(s, other):
 			return DiplomacyCommand.new(faction_id, other, "declare_war")
+		elif rival_major and BorderRules.wants_war(engine, faction_id, other):
+			return DiplomacyCommand.new(faction_id, other, "declare_war")
+		elif rival_major and BorderRules.wants_to_claim(engine, faction_id, other):
+			return DiplomacyCommand.new(faction_id, other, "claim_border")
 		elif engine.is_sector() and rival_major and f["controller"] != "player" and not s.at_war(faction_id, other) \
 				and _needs_help(engine, faction_id, mine) and DiplomacyRules.aid_refusal(engine, other, faction_id).is_empty():
 			return DiplomacyCommand.new(faction_id, other, "request_aid")
@@ -1507,7 +1524,7 @@ func _diplomacy(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 		elif rival_major and racing and mine > bloc * 0.5 and VictoryRules.science_progress(engine, faction_id) < SCIENCE_ALARM:
 			return DiplomacyCommand.new(faction_id, other, "declare_war")
 		elif rival_major and s.turn_number >= int(DiplomacyRules.temper(s, faction_id, "war_turn", WAR_MIN_TURN)) \
-				and mine > bloc * _war_ratio(engine, faction_id) \
+				and mine > bloc * _war_ratio(engine, faction_id) and not BorderRules.embattled(s, other) \
 				and s.turn_number - int(s.relation(faction_id, other)["since"]) >= 20:
 			return DiplomacyCommand.new(faction_id, other, "declare_war")
 	return null

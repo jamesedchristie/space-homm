@@ -91,6 +91,7 @@ static func to_dict(engine: GalaxyEngine, campaign_id: String) -> Dictionary:
 			"opinions": s.opinions.duplicate(true),
 			"met": s.met.duplicate(true),
 			"peace_offers": s.peace_offers.duplicate(true),
+			"border_claims": s.border_claims.duplicate(true),
 			"trade_pacts": s.trade_pacts.duplicate(), "alliances": s.alliances.duplicate(), "op_ready": s.op_ready.duplicate(), "trade_visits": s.trade_visits.duplicate(true), "trade_routes": s.trade_routes.duplicate(true), "trade_offers": s.trade_offers.duplicate(true), "raided": s.raided.duplicate(), "intel": s.intel.duplicate(true), "known_systems": s.known_systems.duplicate(true), "aid": s.aid.duplicate(true),
 			"modifiers": s.modifiers.duplicate(true),
 			"event_log": s.event_log.duplicate(true),
@@ -209,6 +210,7 @@ static func from_dict(data: DataRegistry, save: Dictionary) -> Dictionary:
 	s.relations = d["relations"]
 	s.opinions = d["opinions"]
 	s.peace_offers = d.get("peace_offers", {})
+	s.border_claims = d.get("border_claims", {})
 	s.trade_pacts = d.get("trade_pacts", {})
 	s.alliances = d.get("alliances", {})
 	s.op_ready = d.get("op_ready", {})

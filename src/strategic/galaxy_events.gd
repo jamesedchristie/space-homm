@@ -75,6 +75,10 @@ const MARKET_DEAL := "market_deal"              # {faction, resource, amount (+ 
 const FIRST_CONTACT := "first_contact"          # {factions: [a, b]}: each can now see the other for the first time
 const PEACE_OFFERED := "peace_offered"          # {faction, target}: an AI faction offers a player-run one peace
 const PEACE_OFFER_REFUSED := "peace_offer_refused"  # {faction: the answerer, target: the offerer}
+# Border disputes (BorderRules)
+const BORDER_DEMANDED := "border_demanded"      # {faction, target, system, worlds: how many, tribute}
+const BORDER_ANSWERED := "border_answered"      # {faction: the answerer, target: the claimant, system, answer: "ceded"|"paid"|"refused", worlds?: ids handed over, credits?}
+const BORDER_CLAIM_DROPPED := "border_claim_dropped"  # {faction: the claimant, target, system}: a refused claim came to nothing
 
 # Empire depth
 const POP_GREW := "pop_grew"                    # {planet, body, pop}

@@ -290,7 +290,8 @@ func _build_diplomacy(engine: GalaxyEngine, faction_id: String, interactive: boo
 	rules.mouse_filter = Control.MOUSE_FILTER_PASS
 	rules.tooltip_text = "At peace, fleets can't attack each other or take each other's systems.\n" \
 			+ "Only major powers compete for victory: the game ends when one is left,\nor when none are at war (highest score wins).\n" \
-			+ "Minor powers pay trade income to friends at peace (opinion 30+: +3, 60+: +6 credits)."
+			+ "Minor powers pay trade income to friends at peace (opinion 30+: +3, 60+: +6 credits).\n" \
+			+ "When the free worlds run out, powers that share star systems with you grow colder every turn\nand may claim one. Gifts, trade and strong fleets keep them off."
 	top.add_child(rules)
 	list.add_child(top)
 	var grid := GridContainer.new()
@@ -340,6 +341,10 @@ func _faction_card(engine: GalaxyEngine, faction_id: String, f: Dictionary, inte
 	tags.add_theme_constant_override("v_separation", 4)
 	var role: Array = ROLE_PILLS.get(f.get("role", "major"), ROLE_PILLS["major"])
 	tags.add_child(UiKit.pill(role[0], Palette.TEXT_DIM, role[1], 11))
+	var dispute := BorderRules.live_claim(s, other, faction_id)
+	if not dispute.is_empty():
+		tags.add_child(UiKit.pill("Claims " + BorderRules.system_name(engine, dispute["system"]), Palette.BAD,
+				"They want this system. Contact them to pay, or to hand it over.", 11))
 	if f.get("market", false):
 		tags.add_child(UiKit.icon_chip("credits", "Market", Palette.ACTIVE, "They run the market: contact them to buy and sell strategic resources.", 11))
 	if f.get("role", "major") == "major":

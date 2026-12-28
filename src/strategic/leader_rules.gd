@@ -7,7 +7,10 @@ extends RefCounted
 ## Every leader has this many lines per situation (2 or 3 variants each), see validate().
 const LINE_KEYS := ["first_contact", "greeting", "hail_war", "war_on_you", "you_declare_war",
 		"peace_accepted", "peace_refused", "peace_offer", "offer_declined", "gift", "farewell"]
-const PLACEHOLDERS := ["{player}", "{empire}", "{leader}"]
+## The leaders of the great powers also have these (BorderRules): their claim to a system you share, and
+## what they say when you hand it over, pay them off or refuse.
+const BORDER_KEYS := ["border_claim", "border_ceded", "border_paid", "border_refused"]
+const PLACEHOLDERS := ["{player}", "{empire}", "{leader}", "{system}"]
 const WARLORD := "raider_warlord"
 const FACTOR := "trader_factor"
 ## Barbarians never negotiate: their screen is a contact screen with taunts only.
@@ -36,15 +39,15 @@ static func leader(data: DataRegistry, faction: Dictionary) -> Dictionary:
 
 
 ## One variant of a line with {player} (the addressed faction's name), {empire} (the
-## leader's faction) and {leader} filled in. `salt` picks the variant deterministically.
-static func line(data: DataRegistry, faction: Dictionary, key: String, player_name: String, salt: int = 0) -> String:
+## leader's faction), {leader} and {system} (border lines) filled in. `salt` picks the variant deterministically.
+static func line(data: DataRegistry, faction: Dictionary, key: String, player_name: String, salt: int = 0, system_name: String = "") -> String:
 	var def := leader(data, faction)
 	var options: Array = def.get("lines", {}).get(key, [])
 	if options.is_empty():
 		return ""
 	var text: String = options[absi(salt) % options.size()]
 	return text.replace("{player}", player_name).replace("{empire}", faction.get("name", "")) \
-			.replace("{leader}", def.get("name", ""))
+			.replace("{leader}", def.get("name", "")).replace("{system}", system_name)
 
 
 ## Problems with the leaders data, as messages (empty when fine).
@@ -70,7 +73,7 @@ static func validate(data: DataRegistry) -> PackedStringArray:
 			if portrait.has(key) and not Color.html_is_valid(portrait[key]):
 				errors.append("leader '%s': portrait.%s is not a colour" % [id, key])
 		var lines: Dictionary = def.get("lines", {})
-		for key in LINE_KEYS:
+		for key: String in LINE_KEYS + (BORDER_KEYS if data.species.has(id) else []):
 			var variants: Variant = lines.get(key, [])
 			if not variants is Array or variants.size() < 2 or variants.size() > 3:
 				errors.append("leader '%s': line '%s' needs 2-3 variants" % [id, key])

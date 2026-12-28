@@ -394,6 +394,7 @@ func test_galactic_exchange_boosts_trade_and_relations() -> void:
 
 func test_ai_builds_unlocked_megaprojects() -> void:
 	var e := _wonders(["archival_science"])
+	e.state.planets["home_a"].colonies()[0]["buildings"].append("shipyard")  # (without one, that would come first)
 	var choice := GalaxyAI.new().choose_build(e, e.state.planets["home_a"])
 	assert_eq(choice.get("kind", ""), "megaproject")
 	assert_eq(choice.get("id", ""), "grand_archive")
