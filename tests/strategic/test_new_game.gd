@@ -77,3 +77,21 @@ func test_no_jump_without_hyperdrive() -> void:
 	assert_true(e.reachable("patrol", target, here))
 	assert_true(e.submit(JumpCommand.new("patrol", fleet.id, target)).ok, "Hyperdrive opens the gate")
 	assert_true(fleet.in_transit())
+
+
+func test_story_skips_what_is_already_done() -> void:
+	var e := _game()
+	var before := StoryRules.step_index(e, "the_wardens")
+	var st := StoryRules.state_of(e, "patrol")
+	st["step"] = before
+	st["active"] = true
+	st["flags"]["beat:wardens"] = 2
+	e.state.research["patrol"]["known"].append("hyperdrive")  # ahead of its chapter
+	var banked := int(e.state.research["patrol"]["progress"])
+	StoryRules.update(e)
+	assert_eq(StoryRules.current(e, "patrol")["id"], "beyond_the_sun", "no order to research what we know")
+	assert_true(st["active"])
+	assert_true(st["done"].has("the_wardens") and st["done"].has("hyperdrive"))
+	var steps := StoryRules.steps(e)
+	assert_eq(int(e.state.research["patrol"]["progress"]), banked + int(steps[before]["reward"]["research"])
+			+ int(steps[before + 1]["reward"]["research"]), "both rewards are paid")

@@ -584,9 +584,9 @@
       {
         "id": "hyperdrive",
         "title": "Beyond the Sun",
-        "objective": "Research Hyperdrive (it burns 16 exotic matter and 30 volatiles)",
+        "objective": "Research Hyperdrive (it burns 8 exotic matter and 20 volatiles)",
         "briefing": "[i]Mission Control:[/i] \"Everything we have built leads here. Finish the Hyperdrive, fill its tanks, and the jump points at the edge of the system will wake for us. What waits on the other side, nobody knows.\"",
-        "hint": "Hyperdrive is in the last era of the tech tree. Keep the exotic matter and volatiles it needs in store.",
+        "hint": "Hyperdrive is in the Expansion Era, after Exotic Physics and Improved Drives. Keep the exotic matter and volatiles it needs in store.",
         "done_text": "",
         "goal": {
           "type": "tech",

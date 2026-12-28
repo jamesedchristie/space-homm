@@ -483,7 +483,7 @@
     "name": "Quantum Computing",
     "description": "+20% research.",
     "era": 3,
-    "cost": 100,
+    "cost": 180,
     "requires": [
       "scientific_method"
     ],
@@ -585,12 +585,12 @@
   },
   "hyperdrive": {
     "name": "Hyperdrive",
-    "description": "Lets your ships use the jump gates: from a gate, a fleet can jump to any system you know of. Building it burns exotic matter and volatiles.",
-    "era": 3,
-    "cost": 110,
+    "description": "Lets your ships use the jump gates: from a gate, a fleet can jump to any system you know of.",
+    "era": 2,
+    "cost": 90,
     "scale": "system",
-    "requires": ["quantum_computing", "improved_drives", "exotic_physics"],
-    "cost_resources": {"exotic_matter": 16, "volatiles": 30},
+    "requires": ["improved_drives", "exotic_physics"],
+    "cost_resources": {"exotic_matter": 8, "volatiles": 20},
     "effects": [
       {
         "type": "empire_modifier",

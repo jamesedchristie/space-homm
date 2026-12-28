@@ -261,11 +261,11 @@ func test_ai_sends_constructors_to_extract_what_hyperdrive_needs() -> void:
 	# And once Hyperdrive's era is open, it holds back what Hyperdrive will burn.
 	assert_true(GalaxyAI.strategic_reserve(e, "patrol").is_empty(), "not in sight yet: colony ships may use volatiles")
 	for tech_id: String in _data.techs:
-		if ResearchRules.era_of(e, tech_id) < 3 and tech_id not in s.known_techs("patrol"):
+		if ResearchRules.era_of(e, tech_id) < ResearchRules.era_of(e, "hyperdrive") and tech_id not in s.known_techs("patrol"):
 			s.research["patrol"]["known"].append(tech_id)
-	s.resources["patrol"]["volatiles"] = 10
 	var reserve := GalaxyAI.strategic_reserve(e, "patrol")
-	assert_true(int(reserve.get("volatiles", 0)) > 10)
+	assert_eq(reserve, ResearchRules.resource_cost(e, "hyperdrive"))
+	s.resources["patrol"]["volatiles"] = int(reserve["volatiles"]) + 7
 	assert_true(GalaxyAI._spends_reserve(e, "patrol", {"volatiles": 8}), "a colony ship would eat the hyperdrive fuel")
 
 

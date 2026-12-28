@@ -412,7 +412,7 @@ saves, assaults, plunder) works per body without new rules.
   research it wins (`GalaxyEngine._run_economy`). With a tech goal a lone major power doesn't win by
   default (`_check_eliminations` only ends the game when no major power is left). `VictoryRules.tech_goal`,
   `tech_progress` (research spent along the road) and a `tech` entry in `progress()`. Hyperdrive is a
-  final-era tech with `"scale": "system"`; `"research_cost_mul"` scales the shared tree per campaign
+  second-era tech with `"scale": "system"`; `"research_cost_mul"` scales the shared tree per campaign
   (`ResearchRules.cost`) instead of rebalancing it, and the AI researches the economy, then the road to
   the goal (`GalaxyAI.GOAL_ECONOMY`, `VictoryRules.tech_path`).
 - **Hostiles.** Separatists and scavengers are ordinary barbarian factions (dens, `spawn_every`,
@@ -808,8 +808,8 @@ taking a turn each. `ResearchRules.cost(engine, tech, faction)` therefore adds `
 `research.per_known` (0.3) of the base cost for every tech the faction knows, and a tech never completes in fewer
 than its era's `min_turns` (3, 3, 4), whatever is banked (`research[faction]["turns"]` counts turns since it was
 chosen; the surplus stays banked). `ResearchRules.turns_left` is what every screen shows. Aimed at, and measured
-by AI-only games: a tech every 4 turns or so, Hyperdrive around turn 50-75 with some 12 techs known, a science
-win around turn 200. While the AI's goal tech sits in a closed era it researches the era that opens it
+by AI-only games: a tech every 4 turns or so, Hyperdrive around turn 30-45 (the home system is full by turn 30,
+so it must not come much later; it is a second-era tech for that reason), a science win around turn 170-195. While the AI's goal tech sits in a closed era it researches the era that opens it
 (`ResearchRules.era_wanted`), and it buys one more ship per `FLEET_PER_BANKED` credits and alloys in store.
 
 **Megaprojects** (`data/empire/megaprojects.json`). Built like buildings (`QueueBuildCommand` with

@@ -403,7 +403,7 @@
         "objective": "Defeat the Warden sentinels that came through the jump points (win 2 battles against them)",
         "briefing": "[i]Deep Space Tracking:[/i] \"The moment the containment bottle sealed, every jump point in the system lit up. Something came through. Sentinels, Commander: machines, the same make as the jump points, and they're heading for our worlds. I think the builders left a guard on the door, and we just knocked.\"",
         "hint": "Bring warships: capital ships hit their escorts hard. They come for your colonies, so fight them near home.",
-        "done_text": "The last sentinel goes dark. Its core holds a map of the jump network and the field equations behind it: the Hyperdrive team is suddenly months ahead.",
+        "done_text": "The last sentinel goes dark. Its core holds a map of the jump network and the field equations behind it: our physicists are suddenly months ahead.",
         "goal": {
           "type": "flag",
           "flag": "beat:wardens",
@@ -424,10 +424,11 @@
       },
       {
         "id": "hyperdrive",
+        "skip_if_met": true,
         "title": "Beyond the Sun",
-        "objective": "Research Hyperdrive (it burns 16 exotic matter and 30 volatiles)",
+        "objective": "Research Hyperdrive (it burns 8 exotic matter and 20 volatiles)",
         "briefing": "[i]Mission Control:[/i] \"Everything we have built leads here. Finish the Hyperdrive, fill its tanks, and our ships can use the jump gate at the edge of the system, the same gate the Vrask come through. Others out there may already be working on theirs.\"",
-        "hint": "Hyperdrive is in the last era of the tech tree. Keep the exotic matter and volatiles it needs in store.",
+        "hint": "Hyperdrive is in the Expansion Era, after Exotic Physics and Improved Drives. Keep the exotic matter and volatiles it needs in store.",
         "done_text": "The Hyperdrive core spins up in a cradle of violet light. Our ships can use the jump gate now: from it, a fleet can jump to any system we know of, and the farther it is, the longer the trip.",
         "goal": {
           "type": "tech",
@@ -439,6 +440,7 @@
       },
       {
         "id": "beyond_the_sun",
+        "skip_if_met": true,
         "title": "New Horizons",
         "objective": "Settle a world in another star system",
         "briefing": "[i]Colonial Office:[/i] \"The gate is open to us. Send a Colony Ship or a Constructor through with an escort and plant our flag under another sun. We won't be the only ones trying.\"",

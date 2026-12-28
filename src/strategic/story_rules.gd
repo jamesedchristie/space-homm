@@ -18,6 +18,7 @@ extends RefCounted
 ##   "steps": [{"id", "title", "objective": short goal text, "briefing": shown when it starts,
 ##              "done_text": shown when it is complete, "hint"?: an advisor's nudge,
 ##              "min_turn"?: n (doesn't start before), "goal": {goal}, "reward"?: {reward},
+##              "skip_if_met"?: true (already met when its turn comes: paid with the one before, no briefing),
 ##              "on_start"?: [{"type": "raid", "faction", "count"?, "at"?: "jump_point"}]}],
 ##              (a raid by a "dormant" faction wakes it: it appears out of a jump point)
 ##   "ending": {"title", "text"}   // shown when the act is won
@@ -137,8 +138,9 @@ static func update(engine: GalaxyEngine) -> void:
 			continue
 		if goal_met(engine, fid, list[i].get("goal", {})):
 			_complete(engine, fid, i)
-			if i + 1 < list.size() and engine.state.turn_number >= int(list[i + 1].get("min_turn", 0)):
-				_start(engine, fid, i + 1)
+			var next := int(st["step"])
+			if next < list.size() and engine.state.turn_number >= int(list[next].get("min_turn", 0)):
+				_start(engine, fid, next)
 
 
 static func _start(engine: GalaxyEngine, faction_id: String, i: int) -> void:
@@ -217,7 +219,14 @@ static func _complete(engine: GalaxyEngine, faction_id: String, i: int) -> void:
 	st["done"][def.get("id", str(i))] = engine.state.turn_number
 	st["step"] = i + 1
 	st["active"] = false
+	# Milestones already behind us (Hyperdrive researched before its chapter) pay out along with this one
+	# instead of briefing the player to do what they have done.
 	var next: Dictionary = steps(engine)[i + 1] if i + 1 < steps(engine).size() else {}
+	while next.get("skip_if_met", false) and goal_met(engine, faction_id, next.get("goal", {})):
+		lines.append_array(apply_reward(engine, faction_id, next.get("reward", {})))
+		st["done"][next.get("id", str(st["step"]))] = engine.state.turn_number
+		st["step"] = int(st["step"]) + 1
+		next = steps(engine)[st["step"]] if int(st["step"]) < steps(engine).size() else {}
 	engine.emit({"type": GalaxyEvents.STORY_STEP_COMPLETED, "faction": faction_id, "step": def.get("id", ""),
 			"index": i, "reward": lines, "next": next.get("id", "")})
 
