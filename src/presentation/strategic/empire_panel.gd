@@ -191,7 +191,14 @@ func _colony_row(engine: GalaxyEngine, planet: Planet, faction_id: String, inter
 		bar.custom_minimum_size = Vector2(160, 8)
 		building.add_child(bar)
 		var more := planet.backlog.size()
-		building.add_child(UiKit.label("%d/%d turns%s" % [q["progress"], q["turns"], ("  ·  %d more queued" % more) if more > 0 else ""], 11, Palette.TEXT_DIM))
+		var under := HBoxContainer.new()
+		var turns := UiKit.label("%d/%d turns%s" % [q["progress"], q["turns"], ("  ·  %d more" % more) if more > 0 else ""], 11, Palette.TEXT_DIM)
+		turns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		under.add_child(turns)
+		var rush := SystemView.rush_button(engine, planet, interactive, func(cmd: GalaxyCommand) -> void: command_requested.emit(cmd))
+		if rush != null:
+			under.add_child(rush)
+		building.add_child(under)
 	elif not planet.backlog.is_empty():
 		building.add_child(UiKit.label("Waiting for resources", 13, Palette.ACTIVE))
 	elif planet.auto_build:

@@ -67,6 +67,7 @@ const CONVOY_DELIVERED := "convoy_delivered"  # {faction, fleet, planet, partner
 const AID_PROMISED := "aid_promised"            # {faction (helper), for, against, fleet, ships}
 const AID_REFUSED := "aid_refused"              # {faction (asker), target, reason}
 const BUILD_DROPPED := "build_dropped"          # {planet, kind, item, reason}: a backlog order that can't be built any more
+const BUILD_RUSHED := "build_rushed"            # {faction, planet, kind, item, credits}: paid to be finished next turn
 const QUEUE_CHANGED := "queue_changed"          # {planet, action}
 const FLEET_JUMPED := "fleet_jumped"            # {fleet, from, to: system ids, arrive: turn, cell: where it left}
 const FLEET_ARRIVED := "fleet_arrived"          # {fleet, system, cell}

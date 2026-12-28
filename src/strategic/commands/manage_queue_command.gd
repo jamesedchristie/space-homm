@@ -2,7 +2,8 @@ class_name ManageQueueCommand
 extends GalaxyCommand
 ## Edits a system's backlog (Planet.backlog): action "remove" (index), "up" (index: one place
 ## earlier; index 0 swaps with nothing), "repeat" (index: toggle), "cancel" (the build in
-## progress: half its cost back, or all of it if no turn of work went in yet).
+## progress: half its cost back, or all of it if no turn of work went in yet), "rush" (pay credits to have
+## the build in progress finished next turn, see RushRules).
 
 var planet_id: String
 var action: String

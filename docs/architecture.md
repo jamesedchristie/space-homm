@@ -342,6 +342,13 @@ does, for a body. Civilian ships need a colony in the system; a unit with `min_p
 (Colony Ship) also needs a colony of that size, and the biggest colony gives up the population when the
 item is queued. Deployed ships cost upkeep like fleet ships.
 
+**Rushing** (`RushRules`, `ManageQueueCommand` `rush`) pays credits to set the current build to its last turn,
+so it finishes in the owner's next `_run_economy`. Price: `economy.rush.rate` x the item's worth (alloys one for
+one, strategic resources at `economy.market` prices) x the share of its turns skipped. Megaprojects can't be
+rushed (the Ascension Gate is a win) and neither can blockaded systems. The AI rushes what costs at most
+`RUSH_SHARE` of its spare credits (`RUSH_SHARE_URGENT` for warships when outgunned and for a first shipyard);
+governors never spend the player's credits this way.
+
 **Claiming.** Entering a system never claims it. A system becomes owned by a colony founded there or a
 constructor job finished there. Discoveries and anomalies work as before.
 

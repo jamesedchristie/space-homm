@@ -215,6 +215,11 @@ queue doesn't tie up your treasury; one that can't be paid yet waits (the queue 
 be moved up, set to repeat or removed; the current build can be cancelled (all of it back before any work
 went in, half after).
 
+**Rush building.** Short of time, not of money? **Rush** next to the current build (also in the empire
+panel's list of colonies) pays credits to have it finished at the start of your next turn. It costs twice what
+the item is worth for the share of the work it skips, so the price falls as the work goes on. Wonders can't be
+rushed, nor can anything in a blockaded system. Rivals with full treasuries rush too.
+
 **Stacks.** Warships of the same class in a fleet form one **stack** (Heroes-style): eight Interceptors are
 one entry, "8× Interceptor", taking one slot of a fleet's six and one turn in battle. A stack hits with the
 combined weight of its ships, its shields are pooled, and damage chews through the hull of the top ship

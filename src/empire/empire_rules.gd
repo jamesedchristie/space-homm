@@ -210,6 +210,14 @@ static func cost_of(engine: GalaxyEngine, cost: Dictionary) -> Dictionary:
 	return out
 
 
+## What an item of the build queue costs (kind: "building" | "unit" | "megaproject").
+static func item_cost(engine: GalaxyEngine, kind: String, item: String) -> Dictionary:
+	var data := engine.data
+	var source: Dictionary = data.buildings.get(item, {}) if kind == "building" \
+			else (data.megaprojects.get(item, {}) if kind == "megaproject" else data.units.get(item, {}).get("strategic", {}))
+	return cost_of(engine, source.get("cost", {}))
+
+
 static func pay(engine: GalaxyEngine, faction_id: String, cost: Dictionary) -> void:
 	var stock: Dictionary = engine.state.resources[faction_id]
 	for k: String in cost:

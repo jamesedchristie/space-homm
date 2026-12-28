@@ -2072,15 +2072,15 @@ func _do_manage_queue(cmd: ManageQueueCommand) -> void:
 			planet.backlog[cmd.index]["repeat"] = not bool(planet.backlog[cmd.index].get("repeat", false))
 		"cancel":
 			var q := planet.queue
-			var source: Dictionary = data.buildings.get(q["item"], {}) if q["kind"] == "building" \
-					else (data.megaprojects.get(q["item"], {}) if q["kind"] == "megaproject" else data.units[q["item"]].get("strategic", {}))
-			var cost := EmpireRules.cost_of(self, source.get("cost", {}))
+			var cost := EmpireRules.item_cost(self, q["kind"], q["item"])
 			var share := 1.0 if int(q.get("progress", 0)) == 0 else 0.5
 			var stock: Dictionary = state.resources[cmd.faction_id]
 			for k: String in cost:
 				stock[k] = int(stock.get(k, 0)) + int(floor(float(cost[k]) * share))
 			planet.queue = {}
 			_start_next(planet, cmd.faction_id)
+		"rush":
+			RushRules.rush(self, planet)
 	emit({"type": GalaxyEvents.QUEUE_CHANGED, "planet": planet.id, "action": cmd.action})
 
 
@@ -2090,6 +2090,8 @@ func manage_queue_error(cmd: ManageQueueCommand) -> String:
 		return "Not your system"
 	if cmd.action == "cancel":
 		return "Nothing is being built" if planet.queue.is_empty() else ""
+	if cmd.action == "rush":
+		return RushRules.error(self, planet)
 	if cmd.index < 0 or cmd.index >= planet.backlog.size():
 		return "No such order"
 	if cmd.action == "up" and cmd.index == 0:

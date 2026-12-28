@@ -61,6 +61,10 @@ const MILITARY_TECHS := ["reinforced_hulls", "shield_harmonics", "strike_wings",
 const UPKEEP_MARGIN := 2
 ## A rich empire (this much in stock) builds ships up to FLEET_BASE + FLEET_PER_COLONY per colony.
 const RICH_CREDITS := 140
+## Rushing (RushRules): pay when the price is at most this share of what the treasury has to spare. More for
+## warships while an enemy is about as strong as we are, and for a first shipyard.
+const RUSH_SHARE := 0.1
+const RUSH_SHARE_URGENT := 0.4
 const RICH_ALLOYS := 90
 const FLEET_BASE := 5
 const FLEET_PER_COLONY := 2
@@ -686,12 +690,37 @@ func _empire_command(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 		var choice := choose_build(engine, planet)
 		if not choice.is_empty():
 			return QueueBuildCommand.new(faction_id, planet.id, choice["kind"], choice["id"], choice.get("body", ""))
+	var rush := _rush_command(engine, faction_id)
+	if rush != null:
+		return rush
 	if not _diplomacy_done:
 		_diplomacy_done = true
 		var deal := _diplomacy(engine, faction_id)
 		if deal != null:
 			return deal
 		return _market_command(engine, faction_id)
+	return null
+
+
+## Rush a build the treasury can easily pay for (each system once a turn: a rushed build has nothing left
+## to skip), or null.
+func _rush_command(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
+	var s := engine.state
+	if s.faction(faction_id).get("role", "major") != "major":
+		return null
+	var spare := int(s.resources[faction_id].get("credits", 0)) - RICH_CREDITS \
+			- int(_megaproject_reserve(engine, faction_id).get("credits", 0))
+	if spare <= 0:
+		return null
+	var pressed := _outgunned(engine, faction_id)
+	for planet in s.planets_of(faction_id):
+		if planet.queue.is_empty() or not RushRules.error(engine, planet).is_empty():
+			continue
+		var item: String = planet.queue["item"]
+		var urgent: bool = pressed and planet.queue["kind"] == "unit" and not Fleet.is_civilian_unit(engine.data, item) \
+				or item == "shipyard" and EmpireRules.lacks_shipyard(engine, faction_id)
+		if RushRules.price(engine, planet) <= spare * (RUSH_SHARE_URGENT if urgent else RUSH_SHARE):
+			return ManageQueueCommand.new(faction_id, planet.id, "rush")
 	return null
 
 

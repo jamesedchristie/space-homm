@@ -29,6 +29,11 @@
     "per_richness": 1,
     "start_stock": {"volatiles": 6, "rare_elements": 6}
   },
+  "rush": {
+    "_doc": "Paying credits to have a build finished next turn (RushRules): rate x what the item is worth x the share of its build time skipped, at least min_per_turn a turn.",
+    "rate": 2.0,
+    "min_per_turn": 10
+  },
   "jobs": {
     "_doc": "Cancelling a constructor job refunds this fraction of its cost.",
     "refund": 0.5

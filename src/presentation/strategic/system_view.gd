@@ -571,6 +571,9 @@ func _queue_card(planet: Planet) -> Control:
 		eta = left
 		var row := _queue_row(_queue_name(data, planet), _kind_color(q["kind"], q["item"]), "%d turn%s" % [left, "" if left == 1 else "s"],
 				float(q["progress"]) / maxf(float(q["turns"]), 1.0), q["kind"], q["item"])
+		var rush := rush_button(_engine, planet, _interactive, func(cmd: GalaxyCommand) -> void: command_requested.emit(cmd))
+		if rush != null:
+			row.add_child(rush)
 		row.add_child(_mini_button("✕", "Cancel: all the cost back before any work went in, half after.", func() -> void:
 			command_requested.emit(ManageQueueCommand.new(planet.owner, planet.id, "cancel"))))
 		box.add_child(row)
@@ -606,6 +609,31 @@ func _queue_card(planet: Planet) -> Control:
 		box.add_child(row)
 	box.tooltip_text = "Click a tile to queue it. Shift: ×5. Ctrl: repeat forever."
 	return _finish(box)
+
+
+## "Rush 120 ●": pays to have the planet's build finished next turn. Null when there is nothing to skip
+## (also used by the empire panel).
+static func rush_button(engine: GalaxyEngine, planet: Planet, interactive: bool, submit: Callable) -> Button:
+	if planet.queue.is_empty() or planet.queue["kind"] == "megaproject" or RushRules.turns_saved(planet) <= 0:
+		return null
+	var why := RushRules.error(engine, planet)
+	var saved := RushRules.turns_saved(planet)
+	var price := RushRules.price(engine, planet)
+	var b := UiKit.button("Rush %d" % price, func() -> void:
+		submit.call(ManageQueueCommand.new(planet.owner, planet.id, "rush")))
+	b.disabled = not interactive or not why.is_empty()
+	b.tooltip_text = "Pay %d credits to have it finished next turn, %d turn%s sooner. The price falls as work goes on, and isn't refunded if you cancel." \
+			% [price, saved, "" if saved == 1 else "s"] + ("" if why.is_empty() else "\n" + why + ".")
+	b.add_theme_font_size_override("font_size", 13)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var coin := UiKit.resource_pip(engine.data, "credits", 11.0)
+	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(coin)
+	UiKit.anchor(coin, 1.0, 0.5, 1.0, 0.5, -20.0, -5.5, -9.0, 5.5)
+	b.custom_minimum_size.x = b.get_theme_default_font().get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 40.0
+	if b.disabled:
+		coin.modulate.a = 0.4
+	return b
 
 
 ## A small picture of a queued ship or building (null for wonders).
@@ -783,7 +811,7 @@ func _item_turns(kind: String, item: String) -> int:
 
 
 func _item_cost(kind: String, item: String) -> Dictionary:
-	return EmpireRules.cost_of(_engine, _item_source(kind, item).get("cost", {}))
+	return EmpireRules.item_cost(_engine, kind, item)
 
 
 static func _queue_name(data: DataRegistry, planet: Planet) -> String:

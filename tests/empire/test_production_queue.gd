@@ -116,3 +116,66 @@ func test_backlog_survives_a_save() -> void:
 	e.submit(QueueBuildCommand.new("patrol", home.id, "unit", "corvette", "", 4, true))
 	var e2: GalaxyEngine = GalaxySave.from_dict(e.data, GalaxySave.to_dict(e, "new_game"))["engine"]
 	assert_eq(e2.state.planets[home.id].backlog, home.backlog)
+
+
+# --- Rush building ----------------------------------------------------------------
+
+func test_rushing_pays_to_finish_next_turn() -> void:
+	var e := _engine()
+	var home := _home(e)
+	e.submit(QueueBuildCommand.new("patrol", home.id, "unit", "frigate"))
+	var price := RushRules.price(e, home)
+	assert_true(price > 0)
+	var credits := int(e.state.resources["patrol"]["credits"])
+	var ships := e.state.fleets_of("patrol").reduce(func(n: int, f: Fleet) -> int: return n + f.ship_total(), 0) as int
+	var r := e.submit(ManageQueueCommand.new("patrol", home.id, "rush"))
+	assert_true(r.ok, r.error)
+	assert_eq(credits - int(e.state.resources["patrol"]["credits"]), price)
+	assert_true(r.events.any(func(ev: Dictionary) -> bool: return ev["type"] == GalaxyEvents.BUILD_RUSHED and ev["credits"] == price))
+	assert_false(e.submit(ManageQueueCommand.new("patrol", home.id, "rush")).ok, "once is enough")
+	_next_turn(e)
+	assert_true(home.queue.is_empty(), "launched")
+	assert_eq(e.state.fleets_of("patrol").reduce(func(n: int, f: Fleet) -> int: return n + f.ship_total(), 0), ships + 1)
+
+
+func test_the_rush_price_falls_as_work_goes_on() -> void:
+	var e := _engine()
+	var home := _home(e)
+	home.queue = {"kind": "unit", "item": "battleship", "body": "", "progress": 0, "turns": 7}
+	var last := RushRules.price(e, home)
+	assert_true(last > int(RushRules.value(e, "unit", "battleship")), "dearer than the ship itself (%d)" % last)
+	for i in 5:
+		home.queue["progress"] = i + 1
+		assert_true(RushRules.price(e, home) < last)
+		last = RushRules.price(e, home)
+	home.queue["progress"] = 6
+	assert_eq(RushRules.price(e, home), 0, "the last turn can't be skipped")
+	assert_false(RushRules.error(e, home).is_empty())
+
+
+func test_what_cannot_be_rushed() -> void:
+	var e := _engine()
+	var home := _home(e)
+	assert_false(e.submit(ManageQueueCommand.new("patrol", home.id, "rush")).ok, "nothing to rush")
+	home.queue = {"kind": "megaproject", "item": "ascension_gate", "body": "", "progress": 0, "turns": 30}
+	assert_true(RushRules.error(e, home).contains("Wonders"))
+	home.queue = {"kind": "unit", "item": "cruiser", "body": "", "progress": 0, "turns": 5}
+	assert_eq(RushRules.error(e, home), "")
+	home.blockade = "kesh"
+	assert_true(RushRules.error(e, home).contains("Blockaded"))
+	home.blockade = ""
+	e.state.resources["patrol"]["credits"] = 10
+	assert_true(EmpireRules.lacks_resources(RushRules.error(e, home)))
+	assert_eq(int(home.queue["progress"]), 0)
+
+
+func test_the_ai_rushes_only_what_it_can_easily_pay() -> void:
+	var e := _engine()
+	var home := _home(e)
+	var rushes := func() -> bool:
+		home.queue = {"kind": "unit", "item": "cruiser", "body": "", "progress": 0, "turns": 5}
+		return GalaxyAI.new()._rush_command(e, "patrol") != null
+	e.state.resources["patrol"]["credits"] = RushRules.price(e, home) + 200
+	assert_false(rushes.call(), "not with its last credits")
+	e.state.resources["patrol"]["credits"] = 40000
+	assert_true(rushes.call())

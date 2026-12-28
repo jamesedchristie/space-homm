@@ -2657,6 +2657,11 @@ func _describe(e: Dictionary) -> String:
 			if af == null or af.owner != player_faction:
 				return ""
 			return "   %s arrives at %s" % [af.name, engine.system_def(e["system"]).get("name", "?")]
+		GalaxyEvents.BUILD_RUSHED:
+			if e["faction"] != player_faction:
+				return ""
+			var hurried: Dictionary = data.buildings[e["item"]] if e["kind"] == "building" else data.units[e["item"]]
+			return "   %s at %s rushed for %d credits: finished next turn" % [hurried["name"], s.planets[e["planet"]].name, int(e["credits"])]
 		GalaxyEvents.MARKET_DEAL:
 			if e["faction"] != player_faction:
 				return ""
