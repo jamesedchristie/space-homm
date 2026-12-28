@@ -70,9 +70,9 @@ func _as(e: GalaxyEngine, faction_id: String) -> void:
 	e.state.pending_event = {}
 
 
-func _do(e: GalaxyEngine, from: String, to: String, action: String) -> CommandResult:
+func _do(e: GalaxyEngine, from: String, to: String, action: String, system: String = "") -> CommandResult:
 	_as(e, from)
-	return e.submit(DiplomacyCommand.new(from, to, action))
+	return e.submit(DiplomacyCommand.new(from, to, action, system))
 
 
 func _action(e: GalaxyEngine, faction_id: String) -> String:
@@ -286,3 +286,63 @@ func test_an_empire_without_a_shipyard_can_build_one_on_a_full_colony() -> void:
 	assert_eq(GalaxyAI.new().choose_build(e, home).get("id", ""), "shipyard", "and the AI does so before anything else")
 	home.queue = {"kind": "building", "item": "shipyard"}
 	assert_false(EmpireRules.lacks_shipyard(e, RIVAL), "one is enough")
+
+
+# --- The player's own claims ----------------------------------------------------
+
+func test_the_player_claims_a_system_and_the_rival_answers_by_the_odds() -> void:
+	for case: Array in [[1.0, "refused"], [1.6, "paid"], [2.6, "ceded"]]:
+		var g := _crowded_game()
+		var e: GalaxyEngine = g["e"]
+		for p in BorderRules.worlds_in(e, RIVAL, g["border"]).slice(2):
+			p.owner = PLAYER
+		e.state.alliances.clear()  # (on its own)
+		_arm(e, PLAYER, case[0])
+		e.state.resources[RIVAL]["credits"] = 5000
+		var before := int(e.state.resources[PLAYER]["credits"])
+		var result := _do(e, PLAYER, RIVAL, "claim_border", g["border"])
+		assert_true(result.ok, result.error)
+		var c := BorderRules.claim(e.state, PLAYER, RIVAL)
+		assert_eq(c["status"], case[1], "at %s to 1" % case[0])
+		assert_eq(BorderRules.worlds_in(e, RIVAL, g["border"]).is_empty(), case[1] == "ceded")
+		if case[1] == "paid":
+			assert_eq(int(e.state.resources[PLAYER]["credits"]) - before, int(c["tribute"]))
+		assert_true(e.state.opinion(RIVAL, PLAYER) < 0, "nobody likes being asked")
+
+
+func test_what_the_player_cannot_claim() -> void:
+	var g := _crowded_game()
+	var e: GalaxyEngine = g["e"]
+	var home: String = e.systems().filter(func(sys: Dictionary) -> bool: return sys.get("home", "") == RIVAL)[0]["id"]
+	assert_false(BorderRules.claim_error(e, PLAYER, RIVAL, home).is_empty(), "not their home")
+	for p in BorderRules.worlds_in(e, RIVAL, g["border"]).slice(4):
+		p.owner = PLAYER
+	assert_eq(BorderRules.claim_error(e, PLAYER, RIVAL, g["border"]), "")
+	_do(e, RIVAL, PLAYER, "claim_border")
+	assert_true(BorderRules.claim_error(e, PLAYER, RIVAL, g["border"]).contains("settle that first"))
+	_do(e, PLAYER, RIVAL, "refuse_border")
+	e.state.border_claims.clear()
+	_do(e, PLAYER, RIVAL, "claim_border")
+	assert_true(BorderRules.claim_error(e, PLAYER, RIVAL).contains("still open"))
+	e.state.turn_number += BorderRules.LAPSE
+	BorderRules.update(e, PLAYER)
+	assert_true(BorderRules.claim_error(e, PLAYER, RIVAL).contains("Too soon"))
+	e.state.turn_number += int(BorderRules.COOLDOWN["lapsed"])
+	assert_eq(BorderRules.claim_error(e, PLAYER, RIVAL), "")
+
+
+func test_a_beaten_rival_gives_up_the_system_the_player_fights_for() -> void:
+	var g := _crowded_game("hostile")
+	var e: GalaxyEngine = g["e"]
+	for p in BorderRules.worlds_in(e, RIVAL, g["border"]).slice(2):
+		p.owner = PLAYER
+	_do(e, PLAYER, RIVAL, "claim_border")
+	e.state.alliances.clear()  # (on its own)
+	_do(e, PLAYER, RIVAL, "declare_war")
+	e.state.turn_number += DiplomacyRules.MIN_WAR_TURNS
+	assert_ne(_action(e, RIVAL), "cede_border " + PLAYER, "it fights on while it can")
+	_arm(e, PLAYER, 3.0)
+	assert_eq(_action(e, RIVAL), "cede_border " + PLAYER)
+	assert_true(_do(e, RIVAL, PLAYER, "cede_border").ok)
+	assert_false(e.state.at_war(PLAYER, RIVAL))
+	assert_true(BorderRules.worlds_in(e, RIVAL, g["border"]).is_empty())

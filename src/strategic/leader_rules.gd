@@ -8,8 +8,9 @@ extends RefCounted
 const LINE_KEYS := ["first_contact", "greeting", "hail_war", "war_on_you", "you_declare_war",
 		"peace_accepted", "peace_refused", "peace_offer", "offer_declined", "gift", "farewell"]
 ## The leaders of the great powers also have these (BorderRules): their claim to a system you share, and
-## what they say when you hand it over, pay them off or refuse.
-const BORDER_KEYS := ["border_claim", "border_ceded", "border_paid", "border_refused"]
+## what they say when you hand it over, pay them off or refuse; then their own answers to a claim of yours.
+const BORDER_KEYS := ["border_claim", "border_ceded", "border_paid", "border_refused",
+		"claim_ceded", "claim_paid", "claim_refused"]
 const PLACEHOLDERS := ["{player}", "{empire}", "{leader}", "{system}"]
 const WARLORD := "raider_warlord"
 const FACTOR := "trader_factor"

@@ -1489,6 +1489,9 @@ func _diplomacy(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 			return DiplomacyCommand.new(faction_id, other, BorderRules.ai_answer(engine, claim) + "_border")
 		var truce := BorderRules.in_truce(s, faction_id, other)
 		if s.at_war(faction_id, other):
+			# Beaten in a war over a border: let them have it.
+			if BorderRules.gives_up(engine, faction_id, other):
+				return DiplomacyCommand.new(faction_id, other, "cede_border")
 			# Make peace with AI factions that would accept, unless we're crushing them
 			# or they are about to win by science.
 			if f["controller"] != "player" and not racing and not runaway \

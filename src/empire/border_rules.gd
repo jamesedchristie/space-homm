@@ -13,7 +13,9 @@ extends RefCounted
 ## demand, "tribute": credits, "status", "since": turn of that status}. Statuses: "pending" (waiting for
 ## an answer), "refused" (may turn into a war), "war"; then "ceded", "paid", "lapsed" or "settled" (over;
 ## the entry stays as a memory, so the same power doesn't ask again before COOLDOWN).
-## AI powers make the claims (GalaxyAI._border_command); player-run powers answer them.
+## AI powers claim by wants_to_claim(); a player claims what they like from claimable_systems(), and an AI
+## target answers at once by the odds (ai_answer()). An AI that is losing the war gives the system up
+## (gives_up()).
 
 ## A power is crowded when at most this share of the worlds it knows of is unclaimed.
 const CROWDED_SHARE := 0.12
@@ -40,6 +42,8 @@ const TANGLED := 3
 
 const EAGER_EASE := 0.4
 
+## Opinion changes: the target's, on being asked at all and on handing a system over; the claimant's.
+const CLAIMED_OPINION := -10
 const REFUSED_OPINION := -15
 const CEDED_OPINION := 25
 const PAID_OPINION := 10
@@ -105,9 +109,18 @@ static func live_claim(s: GalaxyState, from: String, to: String) -> Dictionary:
 
 ## Live claims against `faction_id`.
 static func claims_on(s: GalaxyState, faction_id: String) -> Array[Dictionary]:
+	return _live_claims(s, "to", faction_id)
+
+
+## Live claims `faction_id` has made.
+static func claims_by(s: GalaxyState, faction_id: String) -> Array[Dictionary]:
+	return _live_claims(s, "from", faction_id)
+
+
+static func _live_claims(s: GalaxyState, side: String, faction_id: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for c: Dictionary in s.border_claims.values():
-		if c["to"] == faction_id and c["status"] in LIVE:
+		if c[side] == faction_id and c["status"] in LIVE:
 			out.append(c)
 	return out
 
@@ -131,17 +144,17 @@ static func tribute(engine: GalaxyEngine, from_faction: String) -> int:
 	return maxi(TRIBUTE_MIN, roundi(gross * TRIBUTE_TURNS / 10.0) * 10)
 
 
-## The star system `from` would claim from `to` ("" if none): one they share, best its own home system,
-## where it is the bigger holder; failing that, a small foothold of theirs it can reach. Never the
+## The star systems `from` could claim from `to`, best first: ones they share, above all its own home
+## system and those where it is the bigger holder; also small footholds of theirs it knows of. Never the
 ## target's home system, its last system, or one where it is building a wonder.
-static func wanted_system(engine: GalaxyEngine, from: String, to: String) -> String:
+static func claimable_systems(engine: GalaxyEngine, from: String, to: String) -> Array[String]:
 	var s := engine.state
 	var theirs := holdings(engine, to)
+	var out: Array[String] = []
 	if theirs.size() < 2:
-		return ""
+		return out
 	var mine := holdings(engine, from)
-	var best := ""
-	var best_score := 0.0
+	var scores := {}
 	for id: String in theirs:
 		var home_of: String = str(engine.system_def(id).get("home", ""))
 		if home_of == to or not s.known_systems.get(from, {}).has(id):
@@ -153,14 +166,21 @@ static func wanted_system(engine: GalaxyEngine, from: String, to: String) -> Str
 			score += 10.0
 		if not mine.has(id):
 			score -= 4.0
-		if score > best_score or (score == best_score and id < best):
-			best = id
-			best_score = score
-	return best
+		if score > 0.0:
+			scores[id] = score
+			out.append(id)
+	out.sort_custom(func(x: String, y: String) -> bool: return scores[x] > scores[y] or (scores[x] == scores[y] and x < y))
+	return out
 
 
-## Why `from` can't claim a system from `to` ("" if it can).
-static func claim_error(engine: GalaxyEngine, from: String, to: String) -> String:
+## The one an AI power goes for ("" if there is none).
+static func wanted_system(engine: GalaxyEngine, from: String, to: String) -> String:
+	var options := claimable_systems(engine, from, to)
+	return "" if options.is_empty() else options[0]
+
+
+## Why `from` can't claim a system from `to` ("" if it can): `system`, or any at all if that is empty.
+static func claim_error(engine: GalaxyEngine, from: String, to: String, system: String = "") -> String:
 	var s := engine.state
 	if not engine.is_sector() or not _major(engine, from) or not _major(engine, to):
 		return "Only the great powers of a sector claim systems from each other"
@@ -170,9 +190,18 @@ static func claim_error(engine: GalaxyEngine, from: String, to: String) -> Strin
 		return "They are your allies"
 	if not s.has_met(from, to):
 		return "You haven't met them"
+	if not live_claim(s, to, from).is_empty():
+		return "They have a claim on you: settle that first"
 	var last := claim(s, from, to)
-	if not last.is_empty() and (last["status"] in LIVE or s.turn_number - int(last["since"]) < int(COOLDOWN[last["status"]])):
-		return "You have claimed a system from them already"
+	if last.get("status", "") in LIVE:
+		return "Your claim on %s is still open" % system_name(engine, last["system"])
+	var wait := 0 if last.is_empty() else int(last["since"]) + int(COOLDOWN[last["status"]]) - s.turn_number
+	if in_truce(s, from, to):
+		wait = maxi(wait, int(s.relation(from, to)["since"]) + TRUCE - s.turn_number)
+	if wait > 0:
+		return "Too soon after the last quarrel (%d more turn%s)" % [wait, "" if wait == 1 else "s"]
+	if not system.is_empty() and system not in claimable_systems(engine, from, to):
+		return "You can't claim that system from them"
 	return "They hold no system you could claim" if wanted_system(engine, from, to).is_empty() else ""
 
 
@@ -191,7 +220,7 @@ static func answer_error(engine: GalaxyEngine, c: Dictionary, action: String) ->
 ## not too fond of them, and neither of the two has another war or dispute to settle first.
 static func wants_to_claim(engine: GalaxyEngine, from: String, to: String) -> bool:
 	var s := engine.state
-	if not engine.is_sector() or s.turn_number < int(DiplomacyRules.temper(s, from, "war_turn", 45)) or in_truce(s, from, to) \
+	if not engine.is_sector() or s.turn_number < int(DiplomacyRules.temper(s, from, "war_turn", 45)) \
 			or s.opinion(from, to) >= int(DiplomacyRules.temper(s, from, "border_friend", 50)):
 		return false
 	for c: Dictionary in s.border_claims.values():
@@ -230,13 +259,30 @@ static func wants_war(engine: GalaxyEngine, from: String, to: String) -> bool:
 static func ai_answer(engine: GalaxyEngine, c: Dictionary) -> String:
 	var s := engine.state
 	var to: String = c["to"]
-	var odds := DiplomacyRules.military_strength(engine, c["from"]) / maxf(1.0, DiplomacyRules.bloc_strength(engine, to))
-	var nerve := float(DiplomacyRules.temper(s, to, "border_nerve", 1.7))
+	var odds := _odds(engine, c)
+	var nerve := _nerve(s, to)
 	if odds >= nerve and worlds_in(engine, to, c["system"]).size() <= 4:
 		return "cede"
 	if odds >= nerve * 0.75 and int(s.resources[to].get("credits", 0)) >= int(c["tribute"]) * 2:
 		return "pay"
 	return "refuse"
+
+
+## Whether AI power `faction_id`, at war over a system `other` claims, is beaten and gives it up.
+static func gives_up(engine: GalaxyEngine, faction_id: String, other: String) -> bool:
+	var s := engine.state
+	var c := claim(s, other, faction_id)
+	return c.get("status", "") == "war" and s.turn_number - int(s.relation(faction_id, other)["since"]) >= DiplomacyRules.MIN_WAR_TURNS \
+			and _odds(engine, c) >= _nerve(s, faction_id) and not worlds_in(engine, faction_id, c["system"]).is_empty()
+
+
+## The claimant's strength over the target's (with its allies).
+static func _odds(engine: GalaxyEngine, c: Dictionary) -> float:
+	return DiplomacyRules.military_strength(engine, c["from"]) / maxf(1.0, DiplomacyRules.bloc_strength(engine, c["to"]))
+
+
+static func _nerve(s: GalaxyState, faction_id: String) -> float:
+	return float(DiplomacyRules.temper(s, faction_id, "border_nerve", 1.7))
 
 
 ## Whether a border war between the two has run its course: the claimant holds the system, or it has
@@ -278,11 +324,12 @@ static func update(engine: GalaxyEngine, faction_id: String) -> void:
 
 # --- Carrying it out (GalaxyEngine._do_diplomacy) -----------------------------
 
-static func demand(engine: GalaxyEngine, from: String, to: String) -> void:
+static func demand(engine: GalaxyEngine, from: String, to: String, system: String = "") -> void:
 	var s := engine.state
-	var c := {"from": from, "to": to, "system": wanted_system(engine, from, to), "turn": s.turn_number,
+	var c := {"from": from, "to": to, "system": system if not system.is_empty() else wanted_system(engine, from, to), "turn": s.turn_number,
 			"tribute": tribute(engine, to), "status": "pending", "since": s.turn_number}
 	s.border_claims[DiplomacyRules.offer_key(from, to)] = c
+	DiplomacyRules.change_opinion(s, to, from, CLAIMED_OPINION)
 	engine.emit({"type": GalaxyEvents.BORDER_DEMANDED, "faction": from, "target": to, "system": c["system"],
 			"worlds": worlds_in(engine, to, c["system"]).size(), "tribute": c["tribute"]})
 	if s.faction(to).get("controller", "") != "player":

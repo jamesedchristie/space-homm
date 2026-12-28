@@ -197,7 +197,7 @@ backdrop (`PortraitBackdrop`), and three-point lighting with coloured rims. Idle
 breathing, sway, blinks, glances; `set_speaking` moves the mouth, `set_mood` changes brows and
 smile. It needs no shadows or post effects, so it runs on GL Compatibility / Web.
 `DiplomacyScreen` (`src/presentation/strategic/diplomacy_screen.gd`) is the full-screen modal
-(modes `first_contact`, `hail`, `war_on_you`, `peace_offer`, `border_claim`): it reads the engine, types out the
+(modes `first_contact`, `hail`, `war_on_you`, `peace_offer`, `border_claim`, `border_yield`): it reads the engine, types out the
 leader's line, offers replies and emits `DiplomacyCommand`s; `GalaxyScreen` submits them and
 passes the events back with `show_result` so the leader answers. First contacts and offers that
 arrive during AI turns wait until the player's turn; autoplay skips all screens.
@@ -754,15 +754,17 @@ Events: `WAR_DECLARED`, `PEACE_SIGNED`, `PEACE_REFUSED`, `GIFT_SENT`, `FIRST_CON
 shares star systems with slides by `friction()` a turn (2, or 3 from three shared systems) instead of
 drifting up. Once it falls below the temperament's `border_friend`, and the power is strong enough
 (`border_ratio`, eased by up to 40% as it grows bitter), the AI claims one star system
-(`DiplomacyCommand` `claim_border`; `wanted_system()` picks it: shared, best its own home system, never the
-target's home or a system where it builds a megaproject). Nobody claims from an ally, during a truce, or
-when either side is already at war with a major power or in another dispute. The target answers with
+(`DiplomacyCommand` `claim_border`; `wanted_system()` is the best of `claimable_systems()`: shared, above all
+its own home system, never the target's home or a system where it builds a megaproject). A player claims
+any of those from the leader screen (the command's `system`), crowded or not, with the same cooldowns.
+Nobody claims from an ally or during a truce, and an AI doesn't when either side is already at war with a
+major power or in another dispute. The target answers with
 `cede_border` (every world it holds there changes hands as it stands, `GalaxyEngine.hand_over`),
 `pay_border` (tribute: five turns of its gross credit income) or `refuse_border`; AI powers answer by the
 odds (`ai_answer`, `border_nerve`), a player gets the leader screen and `ANSWER_TURNS` to decide, and can
 still pay or cede after refusing. From `GRACE` turns after a refusal the claimant may declare war; the claim
 is then the war's goal: its fleets go for that system first (`is_war_goal`), it refuses peace while it is
-winning and hasn't got it (`pressing`), and either side takes peace once it holds the system or after
+winning and hasn't got it (`pressing`), an AI target that is badly beaten cedes it (`gives_up`), and either side takes peace once it holds the system or after
 `WEARY_TURNS` (`war_over`). Peace lifts opinions just above hatred and starts a `TRUCE`. State:
 `GalaxyState.border_claims` ("from>to" -> claim), saved without a version bump. Events: `BORDER_DEMANDED`,
 `BORDER_ANSWERED`, `BORDER_CLAIM_DROPPED`. The leaders of the great powers have extra lines for it

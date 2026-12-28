@@ -2613,7 +2613,7 @@ func _validate_diplomacy(cmd: DiplomacyCommand) -> String:
 			if DiplomacyRules.aid_enemy(self, cmd.faction_id).is_empty():
 				return "You are at war with nobody"
 		"claim_border":
-			return BorderRules.claim_error(self, cmd.faction_id, cmd.target)
+			return BorderRules.claim_error(self, cmd.faction_id, cmd.target, cmd.system)
 		"cede_border", "pay_border", "refuse_border":
 			return BorderRules.answer_error(self, BorderRules.claim(state, cmd.target, cmd.faction_id), cmd.action)
 		_:
@@ -2642,7 +2642,7 @@ func _do_diplomacy(cmd: DiplomacyCommand) -> void:
 			state.peace_offers.erase(DiplomacyRules.offer_key(cmd.target, cmd.faction_id))
 			_sign_peace(cmd.faction_id, cmd.target)
 		"claim_border":
-			BorderRules.demand(self, cmd.faction_id, cmd.target)
+			BorderRules.demand(self, cmd.faction_id, cmd.target, cmd.system)
 		"cede_border":
 			BorderRules.cede(self, BorderRules.claim(state, cmd.target, cmd.faction_id))
 			if state.at_war(cmd.faction_id, cmd.target):

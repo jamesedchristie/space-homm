@@ -53,6 +53,8 @@ var permadeath_override: Variant = null
 var _busy := false
 ## First contacts made during an AI turn, shown when the player's turn starts.
 var _queued_contacts: Array[String] = []
+## Rivals that gave up a system the player fought them for during their own turn: shown at the next one.
+var _queued_yields: Array[String] = []
 ## Peace offers already presented ("from>to@turn").
 var _offers_shown: Dictionary = {}
 ## True while the opening events play, before the campaign briefing is shown.
@@ -226,6 +228,7 @@ func _begin(new_engine: GalaxyEngine) -> int:
 	hud.empire.visible = false
 	hud.diplomacy.visible = false
 	_queued_contacts.clear()
+	_queued_yields.clear()
 	_offers_shown.clear()
 	_story_shown.clear()
 	hud.close_dialog()
@@ -762,6 +765,8 @@ func _play(events: Array[Dictionary], token: int) -> void:
 					board.refresh_planet(id)
 					if _visible.has(engine.state.planets[id].cell):
 						board.float_text_at_planet(id, "Handed over", Palette.team_color(engine.state.faction(e["target"])["team"]))
+				if e["target"] == player_faction and e["answer"] == "ceded" and engine.current_faction_id() != player_faction and not autoplay:
+					_queued_yields.append(e["faction"])
 			GalaxyEvents.BATTLE_TRIGGERED:
 				board.pulse(e["cell"], Palette.BAD)
 			GalaxyEvents.FLEET_DESTROYED:
@@ -904,11 +909,14 @@ func _show_diplomacy(other: String, mode: String) -> void:
 func _flush_diplomacy(token: int) -> void:
 	if autoplay:
 		_queued_contacts.clear()
+		_queued_yields.clear()
 		return
 	while not _queued_contacts.is_empty() and token == _token:
 		var met: String = _queued_contacts.pop_front()
 		if not engine.state.is_eliminated(met):
 			await _show_diplomacy(met, "first_contact")
+	while not _queued_yields.is_empty() and token == _token:
+		await _show_diplomacy(_queued_yields.pop_front(), "border_yield")
 	for offer: Dictionary in engine.state.peace_offers.values().duplicate():
 		if token != _token or engine.state.is_over:
 			return
@@ -1124,6 +1132,8 @@ func _refresh_attention(human: bool) -> void:
 		items.append({"text": "In debt: no growth, no repairs, hull loss", "color": Palette.BAD, "action": _toggle_empire})
 	for c in BorderRules.claims_on(engine.state, f):
 		items.append(_claim_item(c))
+	for c in BorderRules.claims_by(engine.state, f):
+		items.append(_our_claim_item(c))
 	if String(engine.state.research[f]["current"]).is_empty():
 		items.append({"text": "Choose a research project", "color": Palette.ACTIVE, "action": _toggle_tech_tree})
 	# Settlers and workers waiting for orders.
@@ -1234,6 +1244,27 @@ func _claim_item(c: Dictionary) -> Dictionary:
 			"action": func() -> void:
 				if not worlds.is_empty():
 					board.focus_cell(worlds[0].cell)
+					_refresh()}
+
+
+## ... and for one the player has made: go to war over it before it lapses, or finish the war.
+func _our_claim_item(c: Dictionary) -> Dictionary:
+	var system := BorderRules.system_name(engine, c["system"])
+	var who: String = engine.state.faction(c["to"])["name"]
+	var target: String = c["to"]
+	if c["status"] != "war":
+		return {"text": "⚑ %s: your claim lapses on turn %d" % [system, int(c["since"]) + BorderRules.LAPSE], "color": Palette.ACTIVE,
+				"tooltip": "%s refused to hand %s over. Declare war over it, or let it go." % [who, system],
+				"action": func() -> void: _open_claim(target, "hail")}
+	var left: Array[Planet] = []
+	for p in BorderRules.worlds_in(engine, target, c["system"]):
+		if engine.known_owner(player_faction, p, _visible) == target:
+			left.append(p)
+	return {"text": "⚔ War over %s: %s" % [system, "%d world%s to take" % [left.size(), "" if left.size() == 1 else "s"] if not left.is_empty() else "won"],
+			"color": Palette.BAD, "tooltip": "%s make peace once you hold all of %s, and give it up if they are badly beaten." % [who, system],
+			"action": func() -> void:
+				if not left.is_empty():
+					board.focus_cell(left[0].cell)
 					_refresh()}
 
 
@@ -2538,7 +2569,7 @@ func _describe(e: Dictionary) -> String:
 		GalaxyEvents.BORDER_CLAIM_DROPPED:
 			return _border_text(e, "no longer claim %s from" % BorderRules.system_name(engine, e["system"]), Palette.GOOD)
 		GalaxyEvents.BORDER_ANSWERED:
-			var did: String = {"ceded": "hand %s over to", "paid": "pay to keep %s:", "refused": "refuse to give %s to"}[e["answer"]]
+			var did: String = {"ceded": "hand %s over to", "paid": "pay tribute for %s to", "refused": "refuse to give %s to"}[e["answer"]]
 			return _border_text(e, did % BorderRules.system_name(engine, e["system"]), Palette.ACTIVE)
 		GalaxyEvents.POP_GREW:
 			var gp: Planet = s.planets[e["planet"]]

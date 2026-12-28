@@ -345,6 +345,10 @@ func _faction_card(engine: GalaxyEngine, faction_id: String, f: Dictionary, inte
 	if not dispute.is_empty():
 		tags.add_child(UiKit.pill("Claims " + BorderRules.system_name(engine, dispute["system"]), Palette.BAD,
 				"They want this system. Contact them to pay, or to hand it over.", 11))
+	var our_claim := BorderRules.live_claim(s, faction_id, other)
+	if not our_claim.is_empty():
+		tags.add_child(UiKit.pill("You claim " + BorderRules.system_name(engine, our_claim["system"]), Palette.ACTIVE,
+				"They refused. Declare war over it, or let the claim lapse." if not war else "They make peace once you hold all of it.", 11))
 	if f.get("market", false):
 		tags.add_child(UiKit.icon_chip("credits", "Market", Palette.ACTIVE, "They run the market: contact them to buy and sell strategic resources.", 11))
 	if f.get("role", "major") == "major":

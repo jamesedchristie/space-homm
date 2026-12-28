@@ -124,8 +124,11 @@ One continuous game (**New game** on the title screen, `data/strategic/campaigns
   pay tribute, or refuse and defend it: they may attack from five turns later. The war is about that one
   system, and it ends when they hold it, when you hand it over, or when they tire of it. Gifts, trade, an
   alliance or a strong fleet keep the claims away. If a war costs you your last shipyard, any colony
-  can fit a new one, even a full one. Disputed systems are flagged in the list at the top left
-  and on the galaxy map.
+  can fit a new one, even a full one. You can **claim systems from them** too:
+  contact a rival, pick one of the systems you share, and it hands it over, pays you to drop the claim, or
+  refuses, depending on how your fleets compare (and likes you less for asking). After a refusal you have 18
+  turns to declare war over it; a badly beaten rival gives the system up. Disputed systems are flagged in the
+  list at the top left and on the galaxy map.
 - **Alliances.** Once you trade with an empire and it trusts you enough, **propose an alliance**.
   Allies defend each other: declaring war on one brings in the others. The AI empires make alliances
   among themselves too, so check who your target's friends are before you attack. Stay allied 20 turns

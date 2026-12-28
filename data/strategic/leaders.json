@@ -79,6 +79,18 @@
         "I was afraid you would say that. Then I would reinforce {system}, if I were you.",
         "Noted. I will take that answer back to the Council, and they will not like it."
       ],
+      "claim_ceded": [
+        "The Council has voted, and I have lost. {system} is yours, {player}. Look after the people there.",
+        "I can count ships as well as you can. Take {system}, and let that be the end of it."
+      ],
+      "claim_paid": [
+        "You will have your money. {system} stays under our flag, and I will remember the price.",
+        "Call it a fee, call it robbery. The credits are on their way. Leave {system} alone."
+      ],
+      "claim_refused": [
+        "No. {system} was settled by our people, and they are staying. Think carefully about what you do next.",
+        "Request denied, {player}. If you want {system}, you will have to come and take it."
+      ],
       "farewell": [
         "Voss out. Keep your shields up.",
         "Until next time, {player}."
@@ -164,6 +176,18 @@
       "border_refused": [
         "Then the discord remains, and discord has only one ending. Consider it well, while there is time.",
         "You hold {system} tightly, {player}. We shall see whether you can hold it long."
+      ],
+      "claim_ceded": [
+        "A leaf that will not bend is torn away. We bend. {system} is yours, {player}.",
+        "We release {system}. All things pass from hand to hand, and we have time to see them pass back."
+      ],
+      "claim_paid": [
+        "Let this offering quiet your hunger. {system} will go on singing our song.",
+        "We give you credits, so that we need not give you {system}. Spend them more kindly than you ask."
+      ],
+      "claim_refused": [
+        "You ask the river to give up its bed. No, {player}. {system} remains with the Concord.",
+        "We have heard you, and we have forgotten the question. {system} is ours."
       ],
       "farewell": [
         "Go gently, {player}.",
@@ -253,6 +277,18 @@
         "NO? Good! I was hoping you would say no. Sharpen something, {player}.",
         "Hah! Then I will come to {system} and ask again, with more ships."
       ],
+      "claim_ceded": [
+        "Grrr. Take {system}, then. TAKE it! A warlord knows when the bigger axe is in the other hand.",
+        "You have the ships and I do not. {system} is yours, {player}. Enjoy it while you can hold it."
+      ],
+      "claim_paid": [
+        "Credits? You can be BOUGHT? Hah! Here. Now stay away from {system}.",
+        "Take the coin and go. The next time you ask about {system}, I will pay you in cannon fire."
+      ],
+      "claim_refused": [
+        "HAHAHA! You want {system}? Come and get it! I will put the kettle on.",
+        "NO. My banner stays over {system}. Yours would look better on my wall."
+      ],
       "farewell": [
         "Now go. Honour the Dominion.",
         "Hmph. Do not waste my time again."
@@ -339,6 +375,18 @@
       "border_refused": [
         "Your refusal is recorded. The Directorate will now consider less economical methods.",
         "Unfortunate. I had projected a higher probability of reason. Please see to your defences at {system}."
+      ],
+      "claim_ceded": [
+        "We have run the figures. Holding {system} costs more than losing it. It is transferred to you.",
+        "Your terms are accepted. {system} is struck from our records. This has been noted, {player}."
+      ],
+      "claim_paid": [
+        "A payment is the cheaper outcome. {system} remains with the Directorate.",
+        "The sum has been sent. We have filed it as a loss, under your name."
+      ],
+      "claim_refused": [
+        "Your claim to {system} has been reviewed and rejected. There is no appeal.",
+        "We see no basis for this request, {player}. {system} is not available."
       ],
       "farewell": [
         "The channel is closed. Be well.",
