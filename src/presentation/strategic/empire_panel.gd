@@ -223,8 +223,9 @@ func _build_research(engine: GalaxyEngine, faction_id: String, interactive: bool
 	if r["current"].is_empty():
 		list.add_child(_text(UiKit.color_tag("Choose a technology. Research points are banked until you do (%d banked, +%d per turn)." % [r["progress"], per_turn], Palette.ACTIVE)))
 	else:
+		var points := ResearchRules.cost(engine, r["current"], faction_id)
 		list.add_child(_text("Researching [b]%s[/b]: %d / %d (+%d per turn)" % [data.techs[r["current"]]["name"],
-				r["progress"], ResearchRules.cost(engine, r["current"]), per_turn]))
+				mini(int(r["progress"]), points), points, per_turn]))
 	list.add_child(UiKit.button("Open the tech tree  [T]", func() -> void: tech_tree_requested.emit()))
 	var era := ResearchRules.current_era(engine, faction_id)
 	list.add_child(_text(UiKit.color_tag("Current era: %s. Each era opens once enough techs of the one before are known." % ResearchRules.era_name(engine, era), Palette.TEXT_DIM)))
@@ -242,7 +243,7 @@ func _build_research(engine: GalaxyEngine, faction_id: String, interactive: bool
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		var status := ResearchRules.status(engine, faction_id, tech_id)
-		var info := _text("[b]%s[/b]  %s\n%s" % [tech["name"], UiKit.color_tag("%d research" % ResearchRules.cost(engine, tech_id), Palette.TEXT_DIM),
+		var info := _text("[b]%s[/b]  %s\n%s" % [tech["name"], UiKit.color_tag("%d research" % ResearchRules.cost(engine, tech_id, faction_id), Palette.TEXT_DIM),
 				tech.get("description", "")])
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)

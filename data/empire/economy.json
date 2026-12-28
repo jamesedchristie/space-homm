@@ -8,6 +8,10 @@
     "capture_pop_loss": 0.25,
     "plunder_pop_loss": 1, "slot_base": 1, "pop_per_slot": 2
   },
+  "research": {
+    "_doc": "Every tech a power knows makes the rest dearer by per_known of their base cost, so techs keep taking turns as research income grows (ResearchRules.cost). Each era's min_turns is in eras.json.",
+    "per_known": 0.3
+  },
   "upkeep": {
     "free_base": 4,
     "free_per_colony": 3

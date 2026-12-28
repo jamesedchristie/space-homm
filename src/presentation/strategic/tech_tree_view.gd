@@ -18,6 +18,8 @@ var _canvas: TreeCanvas
 var _scroll: ScrollContainer
 var _title: Label
 var _status: RichTextLabel
+## Research points a turn, for the cards.
+var _per_turn := 0
 
 
 func _init() -> void:
@@ -60,18 +62,19 @@ func show_tree(engine: GalaxyEngine, faction_id: String, interactive: bool) -> v
 	var data := engine.data
 	var r: Dictionary = engine.state.research[faction_id]
 	var per_turn := int(EmpireRules.income(engine, faction_id)["research"])
+	_per_turn = per_turn
 	if String(r["current"]).is_empty():
 		_status.text = UiKit.color_tag("Choose a technology: research is banked until you do (%d banked, +%d per turn)." % [r["progress"], per_turn], Palette.ACTIVE)
 	else:
-		var cost := ResearchRules.cost(engine, r["current"])
-		var turns := ceili(float(cost - int(r["progress"])) / maxf(1.0, per_turn))
+		var cost := ResearchRules.cost(engine, r["current"], faction_id)
+		var turns := ResearchRules.turns_left(engine, faction_id, r["current"], per_turn)
 		var missing := EmpireRules.afford_error(engine, faction_id, ResearchRules.resource_cost(engine, r["current"]))
 		if turns <= 0 and not missing.is_empty():
 			_status.text = "[b]%s[/b] is researched, %s: %s. It completes once they are in store." % [
 					data.techs[r["current"]]["name"], UiKit.color_tag("but waits", Palette.BAD), missing.to_lower()]
 		else:
 			_status.text = "Researching [b]%s[/b]  %d / %d  (+%d per turn, %d turn%s)" % [data.techs[r["current"]]["name"],
-					r["progress"], cost, per_turn, turns, "" if turns == 1 else "s"]
+					mini(int(r["progress"]), cost), cost, per_turn, turns, "" if turns == 1 else "s"]
 
 	var layout := _layout(data, ResearchRules.tech_ids(engine))
 	var cells: Dictionary = layout["cells"]
@@ -218,9 +221,19 @@ func _card(engine: GalaxyEngine, faction_id: String, tech_id: String, tech: Dict
 	text.position = Vector2(56, 6)
 	text.size = Vector2(text_w, rect.size.y - 10)
 	# Cost top-right; the card's colour says its state (green known, blue open, gold researching).
-	var cost := UiKit.icon_stat("science", str(ResearchRules.cost(engine, tech_id)), Palette.TEXT_DIM, 11)
-	cost.position = Vector2(rect.size.x - 46, 5)
-	card.add_child(cost)
+	var points := ResearchRules.cost(engine, tech_id, faction_id)
+	if status != ResearchRules.KNOWN:
+		var cost := UiKit.icon_stat("science", str(points), Palette.TEXT_DIM, 11)
+		cost.position = Vector2(rect.size.x - 46, 5)
+		card.add_child(cost)
+	if available or current:
+		var turns := ResearchRules.turns_left(engine, faction_id, tech_id, _per_turn)
+		card.tooltip_text += "\n%d research: %d turn%s at +%d a turn (never under %d). Each technology you know makes the rest dearer." % [
+				points, turns, "" if turns == 1 else "s", _per_turn, ResearchRules.min_turns(engine, tech_id)]
+		# Under the icon: how long it would take, chosen now.
+		var wait := UiKit.label("%d turn%s" % [turns, "" if turns == 1 else "s"], 11, accent)
+		wait.position = Vector2(8, rect.size.y - 24)
+		card.add_child(wait)
 	if status == ResearchRules.KNOWN:
 		var done := UiKit.label("✓", 16, Palette.GOOD)
 		done.position = Vector2(14, rect.size.y - 28)
@@ -251,7 +264,7 @@ func _card(engine: GalaxyEngine, faction_id: String, tech_id: String, tech: Dict
 		bar.color = Palette.ACTIVE
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar.position = Vector2(4, rect.size.y - 4)
-		bar.size = Vector2((rect.size.x - 6) * clampf(float(r["progress"]) / maxf(1.0, ResearchRules.cost(engine, tech_id)), 0.0, 1.0), 3)
+		bar.size = Vector2((rect.size.x - 6) * clampf(float(r["progress"]) / maxf(1.0, points), 0.0, 1.0), 3)
 		card.add_child(bar)
 	return card
 

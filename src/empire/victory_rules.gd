@@ -39,7 +39,7 @@ static func tech_progress(engine: GalaxyEngine, faction_id: String) -> float:
 	var total := 0.0
 	var have := 0.0
 	for t in tech_path(engine, goal):
-		var c := float(ResearchRules.cost(engine, t))
+		var c := float(ResearchRules.cost(engine, t, faction_id))
 		total += c
 		if t in known:
 			have += c

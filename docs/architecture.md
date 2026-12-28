@@ -475,7 +475,7 @@ advantages, which drives expansion, trade, raiding and war. Rules: `DepositRules
   (the AI and standing orders wait or save on them).
 - **Techs that burn resources.** `_run_economy`: when the current tech's research is complete but its
   `ResearchRules.resource_cost` isn't in store, it waits (points keep banking; `RESEARCH_WAITING {faction, tech,
-  reason}` the turn it stalls) and completes, paying, on the first turn they are. Hyperdrive needs exotic matter
+  reason}` once, when it stalls) and completes, paying, on the first turn they are. Hyperdrive needs exotic matter
   and volatiles, and Exotic Physics.
 - **Surveys.** `GalaxyEngine.known_deposits(faction, planet, b)` is empty until the body is surveyed (always known in
   campaigns without surveys). The UI shows "Deposits: ?"; the AI only values what it knows.
@@ -799,9 +799,18 @@ carry `free_base + free_per_colony x colonies` credits of it for free; `upkeep_m
 `debt.hull_loss` of its max hull (never below 1) each turn, until it is positive again.
 
 **Eras.** Techs carry `era` (1-3). `data/empire/eras.json` gives each era a `name`, a
-`cost_mul` (research cost multiplier) and `requires: {era, count}`: it opens once the faction knows
-`count` techs of that earlier era. `ResearchRules.status` is LOCKED until the era is open and the
-`requires` prerequisites are known.
+`min_turns`, an optional `cost_mul` (research cost multiplier) and `requires: {era, count}`: it opens once
+the faction knows `count` techs of that earlier era. `ResearchRules.status` is LOCKED until the era is open and
+the `requires` prerequisites are known.
+
+**Research pace.** Research income grows about fifty-fold over a game, so flat costs would leave the cheap techs
+taking a turn each. `ResearchRules.cost(engine, tech, faction)` therefore adds `economy.json`
+`research.per_known` (0.3) of the base cost for every tech the faction knows, and a tech never completes in fewer
+than its era's `min_turns` (3, 3, 4), whatever is banked (`research[faction]["turns"]` counts turns since it was
+chosen; the surplus stays banked). `ResearchRules.turns_left` is what every screen shows. Aimed at, and measured
+by AI-only games: a tech every 4 turns or so, Hyperdrive around turn 50-75 with some 12 techs known, a science
+win around turn 200. While the AI's goal tech sits in a closed era it researches the era that opens it
+(`ResearchRules.era_wanted`), and it buys one more ship per `FLEET_PER_BANKED` credits and alloys in store.
 
 **Megaprojects** (`data/empire/megaprojects.json`). Built like buildings (`QueueBuildCommand` with
 kind `"megaproject"`, paid up front, one item per system) in a system with a colony, once the
@@ -1050,7 +1059,8 @@ may list `"civilians": [{unit, name?, owner?}]` (ships deployed in it at the sta
   "hero_names": ["..."], "megaproject_score": 150, "pop_score": 8 }
 ```
 
-**Eras** (`data/empire/eras.json`): `{"2": {"name", "description", "requires": {"era": 1, "count": 5}, "cost_mul": 1.6}}`.
+**Eras** (`data/empire/eras.json`): `{"2": {"name", "description", "requires": {"era": 1, "count": 5}, "min_turns": 3}}`
+(also `"cost_mul"`, default 1).
 A tech's `"era"` (default 1) puts it in one; a tech can't require one of a later era.
 
 **Buildings** (`data/empire/buildings.json`) gained: `pop_yields` (per pop above the first, like

@@ -31,6 +31,15 @@ static func era_open(engine: GalaxyEngine, faction_id: String, era: int) -> bool
 	return known_in_era(engine, faction_id, int(need["era"])) >= int(need["count"])
 
 
+## The era whose techs the faction needs more of before `era` opens; 0 once it is open.
+static func era_wanted(engine: GalaxyEngine, faction_id: String, era: int) -> int:
+	var wanted := 0
+	while not era_open(engine, faction_id, era):
+		era = int(engine.data.eras[str(era)]["requires"]["era"])
+		wanted = era
+	return wanted
+
+
 ## The highest era the faction has opened.
 static func current_era(engine: GalaxyEngine, faction_id: String) -> int:
 	var best := 1
@@ -101,10 +110,16 @@ static func tech_ids(engine: GalaxyEngine) -> Array[String]:
 
 
 ## Research points a tech costs: its base cost times its era's multiplier (and the campaign's
-## "research_cost_mul", which tunes the shared tree for a shorter or slower campaign).
-static func cost(engine: GalaxyEngine, tech_id: String) -> int:
+## "research_cost_mul", which tunes the shared tree for a shorter or slower campaign). For a faction,
+## every tech it already knows adds economy.json "research" `per_known` of that (0.3: 30%): research
+## income grows all game, so without this the cheap techs left behind would take a turn each.
+## Without a faction: the bare cost, for comparing techs.
+static func cost(engine: GalaxyEngine, tech_id: String, faction_id: String = "") -> int:
 	var mul := float(engine.data.eras.get(str(era_of(engine, tech_id)), {}).get("cost_mul", 1.0))
 	mul *= float(engine.campaign.get("research_cost_mul", 1.0))
+	if not faction_id.is_empty():
+		var per_known := float(engine.data.economy.get("research", {}).get("per_known", 0.0))
+		mul *= 1.0 + per_known * engine.state.known_techs(faction_id).size()
 	return roundi(float(engine.data.techs[tech_id].get("cost", 50)) * mul)
 
 
@@ -112,3 +127,31 @@ static func cost(engine: GalaxyEngine, tech_id: String) -> int:
 ## campaign charges them. Research finishes only once they are in store; points keep banking meanwhile.
 static func resource_cost(engine: GalaxyEngine, tech_id: String) -> Dictionary:
 	return EmpireRules.cost_of(engine, engine.data.techs.get(tech_id, {}).get("cost_resources", {}))
+
+
+## The fewest turns a tech takes, however many points are banked (its era's "min_turns").
+static func min_turns(engine: GalaxyEngine, tech_id: String) -> int:
+	return maxi(1, int(engine.data.eras.get(str(era_of(engine, tech_id)), {}).get("min_turns", 1)))
+
+
+## Whether the faction's current tech has had the points and the turns it needs.
+static func is_done(engine: GalaxyEngine, faction_id: String) -> bool:
+	var r: Dictionary = engine.state.research[faction_id]
+	var current: String = r["current"]
+	return not current.is_empty() and int(r["progress"]) >= cost(engine, current, faction_id) and _turns_owed(engine, r) <= 0
+
+
+## Turns until the faction would finish `tech_id` (its current tech, or one it could switch to now) at
+## `per_turn` research points a turn; 0 when it is done (and only waits for resources).
+static func turns_left(engine: GalaxyEngine, faction_id: String, tech_id: String, per_turn: int) -> int:
+	var r: Dictionary = engine.state.research[faction_id]
+	var points := ceili(float(cost(engine, tech_id, faction_id) - int(r["progress"])) / maxf(1.0, per_turn))
+	return maxi(maxi(points, 0), _turns_owed(engine, r) if r["current"] == tech_id else min_turns(engine, tech_id))
+
+
+## Turns the current tech still needs to reach its minimum. "turns" counts since it was chosen; without
+## it (an older save) the minimum counts as met.
+static func _turns_owed(engine: GalaxyEngine, r: Dictionary) -> int:
+	if not r.has("turns"):
+		return 0
+	return maxi(0, min_turns(engine, r["current"]) - int(r["turns"]))

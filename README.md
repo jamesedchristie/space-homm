@@ -78,7 +78,7 @@ and press **F6** (run current scene).
 | `Space` / `Enter` | Next fleet or idle colony waiting for you; end turn when nothing is (`Shift+Space` always ends it) |
 | `E` | Empire panel: systems (population, upkeep), research by era, diplomacy, victory progress |
 | `H` | Heroes panel: gear, levels, assign/relieve fleet commanders |
-| `T` / research chip | Tech tree: every technology by era; click one to research it |
+| `T` / research chip | Tech tree: every technology by era, with the turns it would take; click one to research it (a tech always takes a few turns, and costs more the more you know) |
 | Attention list (top left) | What needs you this turn: research to choose, idle systems, heroes waiting, debt. Click to jump there |
 | `A` | Toggle autoplay (AI plays your faction too) |
 | `V` | Switch between the 2.5D (3D) and top-down (2D) galaxy map |

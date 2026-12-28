@@ -304,7 +304,11 @@ func submit(cmd: GalaxyCommand) -> CommandResult:
 	elif cmd is EquipItemCommand:
 		_do_equip(cmd)
 	elif cmd is SetResearchCommand:
-		state.research[cmd.faction_id]["current"] = cmd.tech_id
+		var research: Dictionary = state.research[cmd.faction_id]
+		if research["current"] != cmd.tech_id:
+			research["turns"] = 0
+			research.erase("waiting")
+		research["current"] = cmd.tech_id
 		emit({"type": GalaxyEvents.RESEARCH_SET, "faction": cmd.faction_id, "tech": cmd.tech_id})
 	elif cmd is QueueBuildCommand:
 		_do_queue(cmd)
@@ -1726,21 +1730,26 @@ func _run_economy(faction_id: String) -> void:
 	if int(stock["credits"]) < 0:
 		_budget_crisis(faction_id)
 
-	# Research points flow into the current tech; unspent points carry over.
+	# Research points flow into the current tech; unspent points carry over. However many are banked, a
+	# tech takes at least its era's "min_turns".
 	var r: Dictionary = state.research[faction_id]
 	r["progress"] = int(r["progress"]) + int(gained["research"])
 	var current: String = r["current"]
+	if r.has("turns"):
+		r["turns"] = int(r["turns"]) + 1
 	var needs := ResearchRules.resource_cost(self, current) if not current.is_empty() else {}
-	if not current.is_empty() and r["progress"] >= ResearchRules.cost(self, current) \
-			and not EmpireRules.can_afford(self, faction_id, needs):
+	var done := ResearchRules.is_done(self, faction_id)
+	if done and not EmpireRules.can_afford(self, faction_id, needs):
 		# A tech with "cost_resources" (Hyperdrive burns exotic matter) completes only once they are in
 		# store; points keep banking meanwhile. Reported the turn it first stalls.
-		if int(r["progress"]) - int(gained["research"]) < ResearchRules.cost(self, current):
+		if not r.get("waiting", false):
+			r["waiting"] = true
 			emit({"type": GalaxyEvents.RESEARCH_WAITING, "faction": faction_id, "tech": current,
 					"reason": EmpireRules.afford_error(self, faction_id, needs)})
-	elif not current.is_empty() and r["progress"] >= ResearchRules.cost(self, current):
+	elif done:
 		EmpireRules.pay(self, faction_id, needs)
-		r["progress"] = int(r["progress"]) - ResearchRules.cost(self, current)
+		r["progress"] = int(r["progress"]) - ResearchRules.cost(self, current, faction_id)
+		r.erase("waiting")
 		r["known"].append(current)
 		r["current"] = ""
 		emit({"type": GalaxyEvents.TECH_RESEARCHED, "faction": faction_id, "tech": current})

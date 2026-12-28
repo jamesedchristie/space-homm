@@ -64,6 +64,9 @@ const RICH_CREDITS := 140
 const RICH_ALLOYS := 90
 const FLEET_BASE := 5
 const FLEET_PER_COLONY := 2
+## ... and one more for every this much of both credits and alloys banked, so money turns into fleets
+## instead of piling up.
+const FLEET_PER_BANKED := 150
 ## Opportunistic war: the AI attacks a peaceful major power this much weaker than itself.
 const WAR_STRENGTH_RATIO := 2.5
 const WAR_MIN_TURN := 45
@@ -646,6 +649,7 @@ func _empire_command(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 			if goal.is_empty() and not engine.can_jump(faction_id):
 				goal = str(engine.campaign.get("jump_tech", ""))  # the jump gates first
 			var road: Array[String] = VictoryRules.tech_path(engine, goal) if not goal.is_empty() else ([] as Array[String])
+			var gate := ResearchRules.era_wanted(engine, faction_id, ResearchRules.era_of(engine, goal)) if not goal.is_empty() else 0
 			var rank := func(t: String) -> int:
 				var r := RESEARCH_PRIORITY.find(t) if t in RESEARCH_PRIORITY else 999
 				if not road.is_empty():
@@ -653,6 +657,8 @@ func _empire_command(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 						r = GOAL_ECONOMY.find(t) - 300
 					elif t in road:
 						r = -200 + ResearchRules.era_of(engine, t)
+					elif ResearchRules.era_of(engine, t) == gate:
+						r = -100  # the goal's era is still closed: any tech of the era that opens it helps
 				return r
 			options.sort_custom(func(a: String, b: String) -> bool:
 				var ra: int = rank.call(a)
@@ -764,8 +770,10 @@ func choose_build(engine: GalaxyEngine, planet: Planet) -> Dictionary:
 	if not civilian_option.is_empty():
 		return civilian_option
 	# A rich empire keeps a navy (as far as its upkeep allows) rather than hoarding.
-	if not affordable_ships.is_empty() and _ship_count(engine, faction_id) < FLEET_BASE + FLEET_PER_COLONY * EmpireRules.colony_count(engine, faction_id):
-		var stock: Dictionary = engine.state.resources[faction_id]
+	var stock: Dictionary = engine.state.resources[faction_id]
+	var banked := mini(int(stock.get("credits", 0)), int(stock.get("alloys", 0)))
+	var navy := FLEET_BASE + FLEET_PER_COLONY * EmpireRules.colony_count(engine, faction_id) + maxi(0, banked) / FLEET_PER_BANKED
+	if not affordable_ships.is_empty() and _ship_count(engine, faction_id) < navy:
 		if int(stock.get("credits", 0)) >= RICH_CREDITS + int(reserve.get("credits", 0)) \
 				and int(stock.get("alloys", 0)) >= RICH_ALLOYS + int(reserve.get("alloys", 0)):
 			return _pick_ship(engine, faction_id, affordable_ships)

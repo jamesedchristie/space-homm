@@ -179,8 +179,49 @@ func test_eras_gate_research() -> void:
 	assert_eq(ResearchRules.current_era(e, "a"), 1)
 	assert_eq(ResearchRules.current_era(e, "b"), 2)
 	assert_eq(ResearchRules.known_in_era(e, "b", 1), 5)
-	assert_eq(ResearchRules.cost(e, "scientific_method"), 160, "era 2 costs 1.6x")
-	assert_eq(ResearchRules.cost(e, "reinforced_hulls"), 40)
+
+
+func test_research_takes_longer_the_more_you_know() -> void:
+	var known := ["deep_space_sensors", "reinforced_hulls", "shield_harmonics", "automated_mining"]
+	var e := _two({"techs": {"a": known}})
+	var base := ResearchRules.cost(e, "improved_drives")
+	assert_eq(base, int(e.data.techs["improved_drives"]["cost"]))
+	assert_eq(ResearchRules.cost(e, "improved_drives", "b"), base, "nothing known, nothing added")
+	var per_known := float(e.data.economy["research"]["per_known"])
+	assert_true(per_known > 0.0)
+	assert_eq(ResearchRules.cost(e, "improved_drives", "a"), roundi(base * (1.0 + 4 * per_known)))
+
+
+func test_no_tech_is_done_in_a_turn() -> void:
+	var e := _two()
+	for tech_id: String in e.data.techs:
+		assert_true(ResearchRules.min_turns(e, tech_id) >= 3, "%s takes a few turns" % tech_id)
+	assert_true(e.submit(SetResearchCommand.new("a", "improved_drives")).ok)
+	e.state.research["a"]["progress"] = 5000  # a windfall
+	var turns := ResearchRules.min_turns(e, "improved_drives")
+	assert_eq(ResearchRules.turns_left(e, "a", "improved_drives", 10), turns)
+	assert_eq(ResearchRules.turns_left(e, "a", "hydroponics", 10), turns, "one it could switch to")
+	for i in turns:
+		assert_true("improved_drives" not in e.state.known_techs("a"), "not after %d turns" % i)
+		assert_eq(ResearchRules.turns_left(e, "a", "improved_drives", 10), turns - i)
+		e._run_economy("a")
+	assert_true("improved_drives" in e.state.known_techs("a"))
+	assert_true(int(e.state.research["a"]["progress"]) > 4000, "the rest stays banked")
+	# Changing your mind starts the count again; choosing the same tech twice doesn't.
+	assert_true(e.submit(SetResearchCommand.new("a", "hydroponics")).ok)
+	e._run_economy("a")
+	assert_true(e.submit(SetResearchCommand.new("a", "hydroponics")).ok)
+	assert_eq(ResearchRules.turns_left(e, "a", "hydroponics", 10), turns - 1)
+	assert_true(e.submit(SetResearchCommand.new("a", "reinforced_hulls")).ok)
+	assert_eq(ResearchRules.turns_left(e, "a", "reinforced_hulls", 10), turns)
+
+
+func test_ai_opens_the_era_its_goal_is_in() -> void:
+	var era1 := ["deep_space_sensors", "reinforced_hulls", "shield_harmonics", "improved_drives", "automated_mining"]
+	var e := _two({"techs": {"a": era1.slice(0, 4), "b": era1}})
+	assert_eq(ResearchRules.era_wanted(e, "a", 3), 1)
+	assert_eq(ResearchRules.era_wanted(e, "b", 3), 2)
+	assert_eq(ResearchRules.era_wanted(e, "b", 2), 0, "open already")
 
 
 func test_third_era_needs_six_second_era_techs() -> void:

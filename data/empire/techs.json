@@ -2,7 +2,7 @@
   "reinforced_hulls": {
     "name": "Reinforced Hulls",
     "description": "+1 armor on all ships.",
-    "cost": 40,
+    "cost": 50,
     "effects": [
       {
         "type": "ship_status",
@@ -14,7 +14,7 @@
   "shield_harmonics": {
     "name": "Shield Harmonics",
     "description": "+15% shields on all ships.",
-    "cost": 40,
+    "cost": 50,
     "effects": [
       {
         "type": "ship_status",
@@ -65,7 +65,7 @@
   "orbital_defenses": {
     "name": "Orbital Defenses",
     "description": "Unlocks Defense Platforms.",
-    "cost": 50,
+    "cost": 60,
     "effects": [
       {
         "type": "unlock_building",
@@ -77,7 +77,7 @@
   "strike_wings": {
     "name": "Strike Wings",
     "description": "Torpedo bomber squadrons: strike craft that make runs on capital ships and stations. Unlocks the Bomber.",
-    "cost": 55,
+    "cost": 65,
     "requires": [
       "improved_drives"
     ],
@@ -92,7 +92,7 @@
   "heavy_hulls": {
     "name": "Heavy Hulls",
     "description": "Unlocks the Destroyer.",
-    "cost": 90,
+    "cost": 75,
     "requires": [
       "reinforced_hulls"
     ],
@@ -108,7 +108,7 @@
     "name": "Ion Weapons",
     "description": "Ion cannons that scramble a ship's systems for a turn. Unlocks the Ion Frigate.",
     "era": 2,
-    "cost": 100,
+    "cost": 80,
     "requires": [
       "shield_harmonics"
     ],
@@ -122,7 +122,7 @@
   "targeting_computers": {
     "name": "Targeting Computers",
     "description": "+10% damage for all ships.",
-    "cost": 80,
+    "cost": 65,
     "requires": [
       "shield_harmonics"
     ],
@@ -137,7 +137,7 @@
   "field_repairs": {
     "name": "Field Repairs",
     "description": "Fleets repair 15% hull per turn anywhere.",
-    "cost": 70,
+    "cost": 60,
     "requires": [
       "improved_drives"
     ],
@@ -153,7 +153,7 @@
   "terraforming": {
     "name": "Terraforming",
     "description": "Desert and arctic worlds hold one more colony building and +2 population.",
-    "cost": 70,
+    "cost": 75,
     "requires": [
       "deep_space_sensors"
     ],
@@ -173,7 +173,7 @@
   "orbital_habitats": {
     "name": "Orbital Habitats",
     "description": "Every colony yields +1 credits and holds +1 population. Unlocks the Orbital Habitat.",
-    "cost": 90,
+    "cost": 75,
     "requires": [
       "terraforming"
     ],
@@ -199,7 +199,7 @@
   "asteroid_refining": {
     "name": "Asteroid Refining",
     "description": "Mining bases on asteroid belts yield +2 alloys.",
-    "cost": 70,
+    "cost": 60,
     "requires": [
       "automated_mining"
     ],
@@ -220,7 +220,7 @@
   "deep_core_taps": {
     "name": "Deep Core Taps",
     "description": "Mining bases on volcanic worlds yield +2 alloys (doubling their bonus).",
-    "cost": 90,
+    "cost": 75,
     "requires": [
       "asteroid_refining"
     ],
@@ -294,7 +294,7 @@
     "name": "Colonial Medicine",
     "description": "Every colony holds +1 population.",
     "era": 1,
-    "cost": 55,
+    "cost": 60,
     "requires": [
       "hydroponics"
     ],
@@ -313,7 +313,7 @@
     "name": "Arcology Planning",
     "description": "Every colony holds one more colony building and +2 population.",
     "era": 2,
-    "cost": 110,
+    "cost": 90,
     "requires": [
       "colonial_medicine"
     ],
@@ -333,7 +333,7 @@
     "name": "Scientific Method",
     "description": "Unlocks the Research Academy.",
     "era": 2,
-    "cost": 100,
+    "cost": 80,
     "requires": [
       "deep_space_sensors"
     ],
@@ -348,7 +348,7 @@
     "name": "Galactic Commerce",
     "description": "Unlocks the Commerce Exchange.",
     "era": 2,
-    "cost": 110,
+    "cost": 90,
     "requires": [
       "trade_protocols"
     ],
@@ -363,7 +363,7 @@
     "name": "Deflector Grids",
     "description": "Unlocks the Planetary Shield.",
     "era": 2,
-    "cost": 120,
+    "cost": 95,
     "requires": [
       "orbital_defenses",
       "shield_harmonics"
@@ -379,7 +379,7 @@
     "name": "Fleet Doctrine",
     "description": "Unlocks the Fleet Academy (commanders earn XP every turn).",
     "era": 2,
-    "cost": 100,
+    "cost": 80,
     "requires": [
       "improved_drives"
     ],
@@ -394,7 +394,7 @@
     "name": "Logistics Corps",
     "description": "-20% ship upkeep.",
     "era": 2,
-    "cost": 90,
+    "cost": 75,
     "requires": [
       "improved_drives"
     ],
@@ -410,7 +410,7 @@
     "name": "Stellar Engineering",
     "description": "Unlocks the megaproject Stellar Forge.",
     "era": 2,
-    "cost": 130,
+    "cost": 105,
     "requires": [
       "asteroid_refining"
     ],
@@ -425,7 +425,7 @@
     "name": "Archival Science",
     "description": "Unlocks the megaproject Grand Archive.",
     "era": 2,
-    "cost": 130,
+    "cost": 105,
     "requires": [
       "scientific_method"
     ],
@@ -440,7 +440,7 @@
     "name": "Exotic Physics",
     "description": "Unlocks the Exotic Containment: it extracts a body's exotic matter.",
     "era": 2,
-    "cost": 100,
+    "cost": 80,
     "requires": ["scientific_method"],
     "effects": [
       {
@@ -453,7 +453,7 @@
     "name": "Capital Ships",
     "description": "Unlocks the Cruiser.",
     "era": 3,
-    "cost": 200,
+    "cost": 180,
     "requires": [
       "heavy_hulls"
     ],
@@ -468,7 +468,7 @@
     "name": "Battleships",
     "description": "Keel-length spinal lances and armour belts a metre thick. Unlocks the Battleship.",
     "era": 3,
-    "cost": 240,
+    "cost": 215,
     "requires": [
       "capital_ships"
     ],
@@ -483,7 +483,7 @@
     "name": "Quantum Computing",
     "description": "+20% research.",
     "era": 3,
-    "cost": 220,
+    "cost": 100,
     "requires": [
       "scientific_method"
     ],
@@ -499,7 +499,7 @@
     "name": "Interstellar Banking",
     "description": "+15% credits. Unlocks the megaproject Galactic Exchange.",
     "era": 3,
-    "cost": 200,
+    "cost": 180,
     "requires": [
       "galactic_commerce"
     ],
@@ -519,7 +519,7 @@
     "name": "Command Doctrine",
     "description": "Unlocks the megaproject Fleet Command Nexus.",
     "era": 3,
-    "cost": 210,
+    "cost": 190,
     "requires": [
       "fleet_doctrine"
     ],
@@ -534,7 +534,7 @@
     "name": "Nanofabrication",
     "description": "+20% alloys.",
     "era": 3,
-    "cost": 200,
+    "cost": 180,
     "requires": [
       "deep_core_taps"
     ],
@@ -550,7 +550,7 @@
     "name": "Genetic Uplift",
     "description": "Colonies grow faster (+0.6 growth) and hold +2 population.",
     "era": 3,
-    "cost": 190,
+    "cost": 170,
     "requires": [
       "arcology_planning"
     ],
@@ -574,7 +574,7 @@
     "name": "Ascension Theory",
     "description": "The final secret. Unlocks the megaproject Ascension Gate: complete it to win by science.",
     "era": 3,
-    "cost": 800,
+    "cost": 600,
     "requires": ["capital_ships", "quantum_computing", "interstellar_banking", "command_doctrine"],
     "effects": [
       {
@@ -587,7 +587,7 @@
     "name": "Hyperdrive",
     "description": "Lets your ships use the jump gates: from a gate, a fleet can jump to any system you know of. Building it burns exotic matter and volatiles.",
     "era": 3,
-    "cost": 260,
+    "cost": 110,
     "scale": "system",
     "requires": ["quantum_computing", "improved_drives", "exotic_physics"],
     "cost_resources": {"exotic_matter": 16, "volatiles": 30},
@@ -603,7 +603,7 @@
     "name": "Gate Engineering",
     "description": "Unlocks the Jump Gate: fleets jump between your gated systems in one move.",
     "era": 2,
-    "cost": 140,
+    "cost": 110,
     "scale": "galaxy",
     "requires": [
       "improved_drives",
@@ -620,7 +620,7 @@
     "name": "Gate Monitoring",
     "description": "Listening posts on the jump gates: you are warned of fleets in transit towards your systems for their whole trip (who, how strong, when they arrive), not just when the gate wakes.",
     "era": 2,
-    "cost": 120,
+    "cost": 95,
     "scale": "system",
     "requires": [
       "deep_space_sensors"
@@ -637,7 +637,7 @@
     "name": "Subspace Tracking",
     "description": "Read the wake of every jump: you see every fleet in transit anywhere in the sector.",
     "era": 3,
-    "cost": 260,
+    "cost": 230,
     "scale": "system",
     "requires": [
       "gate_monitoring",
@@ -655,7 +655,7 @@
     "name": "Jump Drive Tuning",
     "description": "Better field geometry: jumps between systems cover more ground per turn (shorter transits).",
     "era": 2,
-    "cost": 110,
+    "cost": 90,
     "scale": "system",
     "requires": [
       "improved_drives"

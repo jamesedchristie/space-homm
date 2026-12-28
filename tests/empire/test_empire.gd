@@ -100,8 +100,10 @@ func test_research_completes_and_applies() -> void:
 	var e := Fixtures.galaxy([["a", "test_fast_dummy", 2, 2], ["b", "test_dummy", 4, 2]])
 	assert_false(e.submit(SetResearchCommand.new("a", "heavy_hulls")).ok, "needs Reinforced Hulls first")
 	assert_true(e.submit(SetResearchCommand.new("a", "reinforced_hulls")).ok)
-	e.state.research["a"]["progress"] = 39
-	_end_round(e)
+	e.state.research["a"]["progress"] = ResearchRules.cost(e, "reinforced_hulls", "a")
+	for i in ResearchRules.min_turns(e, "reinforced_hulls"):
+		assert_true("reinforced_hulls" not in e.state.known_techs("a"))
+		_end_round(e)
 	assert_true("reinforced_hulls" in e.state.known_techs("a"))
 	assert_eq(e.state.research["a"]["current"], "")
 	var f := e.state.fleets_of("a")[0]

@@ -632,7 +632,7 @@ func _refresh_resources() -> void:
 	var per_turn := int(income["research"])
 	var color := Color(data.resources["research"]["color"])
 	var waiting := ""
-	if not String(r["current"]).is_empty() and int(r["progress"]) >= ResearchRules.cost(engine, r["current"]):
+	if ResearchRules.is_done(engine, f):
 		waiting = EmpireRules.afford_error(engine, f, ResearchRules.resource_cost(engine, r["current"]))
 	if not waiting.is_empty():
 		# Short, the bar is crowded: "Hyperdrive 4/16 exotic" (the first resource still missing).
@@ -649,11 +649,11 @@ func _refresh_resources() -> void:
 		hud.set_research_chip("Choose research", color,
 				"Nothing is being researched: points are banked until you choose (%d banked). Click or press T." % r["progress"], true)
 	else:
-		var cost := ResearchRules.cost(engine, r["current"])
-		var turns := ceili(float(cost - int(r["progress"])) / maxf(1.0, per_turn))
+		var cost := ResearchRules.cost(engine, r["current"], f)
+		var turns := ResearchRules.turns_left(engine, f, r["current"], per_turn)
 		hud.set_research_chip("%s · %d turn%s" % [data.techs[r["current"]]["name"], turns, "" if turns == 1 else "s"], color,
 				"Researching %s: %d of %d (+%d per turn, %d turn(s) left). Click or press T for the tech tree." % [
-				data.techs[r["current"]]["name"], r["progress"], cost, per_turn, turns], false, float(r["progress"]) / maxf(cost, 1.0))
+				data.techs[r["current"]]["name"], mini(int(r["progress"]), cost), cost, per_turn, turns], false, float(r["progress"]) / maxf(cost, 1.0))
 
 
 ## Tooltip for a strategic resource chip: stock and income, the bodies it comes from, where it is
