@@ -67,6 +67,10 @@ var legacy: LegacyView
 ## What finishes in the next few turns, along the bottom of the map.
 var horizon: HorizonStrip
 var toasts: ToastStack
+## Warbands on their way, under the system tabs.
+var incoming: IncomingPanel
+var _alert: ColorRect
+var _alert_level := 0.0
 var _renown: RenownBadge
 var _galaxy_button: Button
 
@@ -84,6 +88,11 @@ func _process(_delta: float) -> void:
 	_attention.visible = _attention.get_child_count() > 0 and not covered
 	horizon.visible = not covered
 	toasts.visible = not covered
+	incoming.visible = not covered
+	var level := move_toward(float(_alert.get_meta("shown", 0.0)), 0.0 if system_view.visible else _alert_level, _delta * 1.5)
+	_alert.set_meta("shown", level)
+	_alert.visible = level > 0.001
+	(_alert.material as ShaderMaterial).set_shader_parameter("strength", level)
 	_system_tabs.visible = _system_tabs.get_child_count() > 0 and not covered
 
 
@@ -159,6 +168,18 @@ func _roll(c: Dictionary, value: int) -> void:
 	tw.tween_property(label, "modulate", Color.WHITE, 0.9)
 	tw.chain().tween_callback(func() -> void: label.custom_minimum_size.x = 0.0)
 	c["tween"] = tw
+
+
+## Red alert at the screen's edges: 0 none .. 1 raiders at the door.
+func set_alert(level: float) -> void:
+	_alert_level = level
+
+
+## Sweeps a big announcement across the map; await it.
+func alarm(title: String, text: String, color: Color, stay := 1.9) -> void:
+	var banner := AlarmBanner.new(title, text, color, stay)
+	add_child(banner)
+	await banner.finished
 
 
 ## The renown meter beside the turn number: its level, how far to the next, and whether a legacy waits.
@@ -420,6 +441,14 @@ func close_dialog() -> void:
 
 
 func _build() -> void:
+	_alert = ColorRect.new()
+	_alert.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_alert.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_alert.visible = false
+	var alert_mat := ShaderMaterial.new()
+	alert_mat.shader = preload("res://src/presentation/shaders/alert_vignette.gdshader")
+	_alert.material = alert_mat
+	add_child(_alert)
 	var top := UiKit.panel()
 	UiKit.anchor(top, 0, 0, 1, 0, 0, 0, 0, TOP_H)
 	add_child(top)
@@ -531,6 +560,9 @@ func _build() -> void:
 	_keys.add_theme_constant_override("separation", 10)
 	bottom_row.add_child(_keys)
 
+	incoming = IncomingPanel.new()
+	UiKit.anchor(incoming, 0, 0, 1, 0, 280, TOP_H + 44, -RIGHT_W - 10, TOP_H + 44)
+	add_child(incoming)
 	horizon = HorizonStrip.new()
 	UiKit.anchor(horizon, 0, 1, 0, 1, 10, -BOTTOM_H - 66, 10, -BOTTOM_H - 8)
 	add_child(horizon)

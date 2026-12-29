@@ -480,6 +480,29 @@ like a tech's, `now` effects run through `EventRules.apply_effect`. The AI answe
 `HorizonRules.upcoming` lists what finishes, grows or arrives within a few turns, soonest first; it only reads
 state. `HorizonStrip` draws it and `ToastStack` announces what is done; both use `HorizonStrip.picture`.
 
+### Warbands, support and salvage
+
+`data/strategic/warbands.json` holds the numbers; three campaign flags switch the parts on.
+
+- `"warbands"`: `WarbandRules.update` runs at the start of every faction's turn, after `_arrive_fleets`. Each major
+  power has a clock (`GalaxyState.warband_clock`); when it is due, `launch` musters raider fleets that are in transit
+  from the start (`transit.warband`) and records the band in `GalaxyState.warbands`. Fleets whose transit names a
+  warband or a planet come out beside that world (`WarbandRules.arrival_cell`), not at the gate. `settle` closes a band
+  whose fleets are gone (`WARBAND_OVER`, outcome `broken`) or that has sacked its target; `linger` turns after landing
+  it leaves. Strength follows the turn and what the target can muster, between a floor and a ceiling.
+- `WarbandCommand(faction, warband, action)`: `scan`, `call` (every power that has met the target decides at once,
+  `relief_refusal` says why not), `hire` (a fleet with a `contract`: no upkeep, can't merge or split, leaves when it is
+  up) and `relieve` (send a fleet of your own to a friend). Relief fleets are listed in `state.aid` with the warband's id.
+- `intel`/`report` decide what a viewer may know; the UI only ever shows `report`.
+- `"battle_support"`: `SupportRules.fleets` finds who stands within one hex of a battle on the defender's side. The ids
+  are stored in `pending_battle["support"]` when the battle is triggered, their ships get `extra_slots` on the battle map,
+  and `resolve_pending_battle` treats them like the defender. `GalaxyAI` adds their strength to its estimates.
+- `"salvage"`: `GalaxyEngine._salvage` pays the winner a share of the build cost of the ships it destroyed.
+- AI: raiders in a band fly straight at the target; majors call for help and hire (`ai_command`) and gather their fleets
+  beside the world a turn before it starts (`ai_post`).
+- Presentation: `IncomingPanel`, `AlarmBanner` (`hazard.gdshader`), the edge pulse `alert_vignette.gdshader`, and
+  `GalaxyBoard.set_threats` (drawn by `GalaxyOverlay3D`).
+
 ### Strategic resources and deposits
 
 Civ-style strategic resources make places matter: different bodies (and later, systems) have different

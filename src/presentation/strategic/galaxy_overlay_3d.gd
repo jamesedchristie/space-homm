@@ -67,6 +67,7 @@ func _draw() -> void:
 			_add_text_item(items, boxes, mv, 0.72, mv.display_name, 10, mv.color.lightened(0.35))
 	_draw_lens()
 	_draw_order_lines()
+	_draw_threats()
 	var offsets := LabelLayout.resolve(boxes)
 	for i in items.size():
 		var item: Dictionary = items[i]
@@ -160,6 +161,49 @@ static func draw_yields(ci: CanvasItem, data: DataRegistry, yields: Dictionary, 
 			ci.draw_string(font, Vector2(x - r * 0.3, at.y + fs * 0.36), g[2], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(c.lightened(0.45), alpha))
 			x += font.get_string_size(g[2], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0
 		x += r * 0.8
+
+
+## Raiders and relief on their way: chevrons running in from where they will come out to the world they are
+## bound for, a reticle closing round it and the turns that are left.
+func _draw_threats() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	for t: Dictionary in board.threats:
+		if not board.shows_cell(t["cell"]):
+			continue
+		var at := board.world(t["cell"], 0.1)
+		if board.camera.is_position_behind(at):
+			continue
+		var p := board.camera.unproject_position(at)
+		var color: Color = t["color"]
+		var beat := 0.5 + 0.5 * sin(now * 5.0)
+		if t.get("reticle", false):
+			for i in 4:
+				var a := now * 0.7 + i * PI / 2.0
+				var r := 34.0 + 4.0 * beat
+				draw_arc(p, r, a, a + 0.95, 16, Color(color, 0.95), 3.0, true)
+				var d := Vector2.from_angle(a + 0.475)
+				draw_line(p + d * (r + 3.0), p + d * (r + 13.0), Color(color, 0.95), 3.0, true)
+			var closing := 1.0 - fmod(now * 0.8, 1.0)
+			draw_arc(p, 34.0 + 46.0 * closing, 0.0, TAU, 48, Color(color, 0.5 * (1.0 - closing)), 2.0, true)
+		if t.get("from") == null:
+			continue
+		var start := board.world(t["from"], 0.1)
+		if board.camera.is_position_behind(start):
+			continue
+		var from := board.camera.unproject_position(start)
+		var length := minf(from.distance_to(p), 4000.0)
+		var dir := (p - from).normalized()
+		var side := dir.orthogonal()
+		var s := fmod(now * 46.0, 22.0)
+		while s < length - 40.0:
+			var c := from + dir * s
+			var fade := clampf(s / 60.0, 0.15, 1.0)
+			draw_polyline(PackedVector2Array([c - dir * 7.0 + side * 7.0, c, c - dir * 7.0 - side * 7.0]), Color(color, 0.85 * fade), 2.5, true)
+			s += 22.0
+		draw_circle(from, 13.0, Color(0.02, 0.02, 0.04, 0.85))
+		draw_arc(from, 13.0, 0.0, TAU, 32, color, 2.0, true)
+		_text(from + Vector2(-30, 5), str(t["turns"]), 60, 14, Color.WHITE)
+		_text(from + Vector2(-90, 30), t["text"], 180, 11, color.lightened(0.4))
 
 
 ## A dotted course line from each of the player's ships on standing orders to its target.

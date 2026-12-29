@@ -36,6 +36,8 @@ const HUNT_RANGE := 5
 ## Fleets smaller than this wait at their shipyard while a ship is being built
 ## there, instead of trickling out one ship at a time.
 const MUSTER_SIZE := 3
+## A warband this close to its target goes through whatever stands beside it.
+const STRIKE_RANGE := 4
 ## Build order for economy buildings.
 const BUILD_PRIORITY := ["colony", "mining_base", "gas_refinery", "research_station", "hydroponic_farm", "trade_hub",
 		"defense_platform", "academy", "planetary_shield", "commerce_exchange", "orbital_habitat", "fleet_academy",
@@ -167,6 +169,9 @@ func decide(engine: GalaxyEngine) -> GalaxyCommand:
 	var legacy := RenownRules.ai_pick(engine, faction_id) if RenownRules.enabled(engine) else ""
 	if not legacy.is_empty():
 		return ChooseLegacyCommand.new(faction_id, legacy)
+	var alarm := WarbandRules.ai_command(engine, faction_id)
+	if alarm != null:
+		return alarm
 	var offer := TraderRules.pending_offer(engine, faction_id)
 	if not offer.is_empty():
 		return DiplomacyCommand.new(faction_id, offer["trader"], "accept_route")  # (when autoplaying a player)
@@ -214,9 +219,27 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 	var vis := _vis(engine, fleet.owner)
 	var target: Variant = null
 
-	# 0. Sent to help an ally (DiplomacyRules aid): get to their home system first.
+	# 0. Part of a warband: straight for its target, whatever the odds.
+	var band := WarbandRules.band_of(engine, fleet.id)
+	if not band.is_empty():
+		var goal := WarbandRules.destination(engine, fleet, band)
+		if goal == fleet.cell or band.get("sacked", false):
+			return fleet.cell
+		# In range of the world, or of whoever stands in the way: strike.
+		var strike: Variant = null
+		if s.grid.distance(fleet.cell, goal) <= STRIKE_RANGE:
+			for c in engine.attack_targets(fleet.id):
+				if strike == null or s.grid.distance(c, goal) < s.grid.distance(strike, goal):
+					strike = c
+		return strike if strike != null else _step_towards(engine, fleet, goal)
+	# A warband is nearly at one of our worlds, or a friend's we came to help: stand beside it.
+	if not fleet.has_workers(data) and not fleet.is_civilian_only(data):
+		var post: Variant = WarbandRules.ai_post(engine, fleet)
+		if post != null:
+			return _step_towards(engine, fleet, post) if post != fleet.cell else fleet.cell
+	# Sent to help an ally (DiplomacyRules aid): get to their home system first.
 	var task: Dictionary = s.aid.get(fleet.id, {})
-	if not task.is_empty():
+	if not task.is_empty() and not task.has("warband"):
 		var ally_home := s.home_planet(task["for"])
 		if ally_home != null and engine.system_at(fleet.cell) != ally_home.system_id:
 			return _step_towards(engine, fleet, ally_home.cell)
@@ -249,6 +272,7 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 			their_strength += defense_strength(engine, at)
 			for unit_id in EmpireRules.defense_units(engine, at):
 				their_ships.append({"unit": unit_id})
+		their_strength += SupportRules.strength(engine, other.cell, fleet.owner, other.owner, other.id)
 		# Ship classes: a fleet that counters the target (strike craft against capital
 		# ships, ...) fights above its weight, one that is countered below it.
 		var mine_eff := my_strength * RoleRules.matchup(data, fleet.ships, their_ships)
@@ -374,7 +398,8 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 				continue
 			if not engine.reachable(fleet.owner, p.system_id, from_sys):
 				continue
-			if defense_strength(engine, p) > my_strength * _vs_defenses(engine, fleet, p) * attack_ratio:
+			if defense_strength(engine, p) + SupportRules.strength(engine, p.cell, fleet.owner, p.owner) \
+					> my_strength * _vs_defenses(engine, fleet, p) * attack_ratio:
 				continue
 			if role == "minor":
 				var capital := s.home_planet(fleet.owner)

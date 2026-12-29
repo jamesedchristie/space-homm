@@ -157,6 +157,10 @@ func _ready() -> void:
 	hud.legacy.chosen.connect(func(id: String) -> void: _submit(ChooseLegacyCommand.new(player_faction, id)))
 	hud.legacy.closed.connect(_refresh)
 	hud.horizon.entry_pressed.connect(_go_to)
+	hud.incoming.order_pressed.connect(func(id: String, action: String) -> void: _submit(WarbandCommand.new(player_faction, id, action)))
+	hud.incoming.show_pressed.connect(func(cell: Vector2i) -> void:
+		board.focus_cell(cell)
+		_refresh())
 	hud.minimap.jump_requested.connect(func(pixel: Vector2) -> void:
 		if board != null:
 			board.center_on_pixel(pixel))
@@ -374,6 +378,9 @@ func _go_to(e: Dictionary) -> void:
 		_toggle_tech_tree()
 	elif e.get("kind", "") == "renown":
 		_open_legacy()
+	elif e.has("cell"):
+		board.focus_cell(e["cell"])
+		_refresh()
 	elif engine.state.planets.has(e.get("planet", "")):
 		var planet: Planet = engine.state.planets[e["planet"]]
 		if planet.owner == player_faction and not _busy:
@@ -390,8 +397,6 @@ func _go_to(e: Dictionary) -> void:
 				selected_fleet = fleet.id
 				selected_planet = ""
 			_refresh()
-	elif e.has("cell"):
-		board.focus_cell(e["cell"])
 
 
 ## Good news with a picture (ToastStack) for what one of the player's events brought.
@@ -464,6 +469,14 @@ func _toast(e: Dictionary) -> void:
 			entry = {"kind": "pop", "title": "+%d credits" % int(e["credits"])}
 			kicker = "Convoy delivered"
 			text = here
+		GalaxyEvents.SALVAGED:
+			entry = {"kind": "salvage", "title": ", ".join(_amounts(e["salvage"])), "cell": e["cell"]}
+			kicker = "Salvage"
+			text = "from the wrecks" if str(e["item"]).is_empty() else "and %s" % data.items[e["item"]]["name"]
+		GalaxyEvents.PRIVATEERS_HIRED:
+			entry = {"kind": "arrival", "title": "%d ships on turn %d" % [int(e["ships"]), int(e["arrive"])], "fleet": e["fleet"]}
+			kicker = "Privateers hired"
+			text = "They fight beside the world"
 		GalaxyEvents.LEGACY_CHOSEN:
 			var card: Dictionary = data.renown["legacies"][e["legacy"]]
 			entry = {"kind": "renown", "title": card["name"]}
@@ -478,6 +491,104 @@ func _toast(e: Dictionary) -> void:
 			HorizonStrip.color_of(engine, entry), _go_to.bind(entry), big)
 	if big:
 		fx.play_sound("good")
+
+
+func _amounts(amounts: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	for k: String in amounts:
+		if int(amounts[k]) != 0:
+			out.append("+%d %s" % [int(amounts[k]), DepositRules.resource_name(data, k).to_lower()])
+	return out
+
+
+## Warbands (WarbandRules): the banners and what they say. Only the player's own business.
+func _warband_news(e: Dictionary) -> void:
+	if autoplay or engine.state.is_over:
+		return
+	var planet: Planet = engine.state.planets.get(e.get("planet", ""))
+	var here := planet.name if planet != null else "?"
+	if e["type"] == GalaxyEvents.RELIEF_SENT:
+		if e["for"] == player_faction and e["faction"] != player_faction:
+			fx.play_sound("good")
+			await hud.alarm("%s to the rescue" % str(engine.state.faction(e["faction"])["name"]).to_upper(), "%d ships set course for %s: there on turn %d" % [
+					int(e["ships"]), here, int(e["arrive"])], Color(0.35, 0.85, 1.0), 1.7)
+		return
+	if e["type"] == GalaxyEvents.RELIEF_REFUSED:
+		if e["faction"] == player_faction:
+			hud.ask("Nobody can come", "\n".join(e["reasons"] if not (e["reasons"] as PackedStringArray).is_empty() else PackedStringArray(["You haven't met anyone who could."])),
+					[{"id": "ok", "label": "Then we stand alone"}], Vector2(560, 260))
+			await hud.dialog_choice
+		return
+	if e["faction"] != player_faction:
+		return
+	match e["type"]:
+		GalaxyEvents.WARBAND_SIGHTED:
+			fx.play_sound("alarm")
+			var turns := maxi(int(e["arrive"]) - engine.state.turn_number, 0)
+			await hud.alarm("INCOMING", "%s are coming for %s: %s" % [e["name"], here, "%d turns" % turns if turns != 1 else "next turn"], IncomingPanel.RED, 2.4)
+		GalaxyEvents.WARBAND_ARRIVED:
+			fx.play_sound("alarm")
+			board.focus_cell(e["cell"])
+			_sync_views()
+			await hud.alarm("THEY ARE HERE", "%s come out of the dark off %s" % [e["name"], here], IncomingPanel.RED)
+		GalaxyEvents.WARBAND_OVER:
+			_sync_views()
+			match e["outcome"]:
+				WarbandRules.BROKEN:
+					fx.play_sound("fanfare")
+					await hud.alarm("WARBAND BROKEN", "%s is beaten.  Bounty: %s" % [e["warlord"], ", ".join(_amounts(e["bounty"]))], Palette.GOOD, 2.6)
+				WarbandRules.SACKED:
+					await hud.alarm("%s SACKED" % here.to_upper(), "%s got through. Its modules are dark for %d turns." % [e["name"], int(data.warbands["sack"]["offline_turns"])], IncomingPanel.RED, 2.6)
+				_:
+					await hud.alarm("THEY TURN BACK", "%s has found no way in" % e["warlord"], Palette.ACTIVE)
+
+
+## A friend's world is about to be raided: pick a fleet to send, or don't.
+func _offer_relief(warband_id: String) -> void:
+	var band: Dictionary = engine.state.warbands.get(warband_id, {})
+	if band.is_empty() or _busy or hud.is_dialog_open():
+		return
+	var them := engine.state.faction(band["target"])
+	var planet: Planet = engine.state.planets[band["planet"]]
+	var r := WarbandRules.report(engine, player_faction, band)
+	var choices: Array[Dictionary] = []
+	var fleets := engine.state.fleets_of(player_faction)
+	fleets.sort_custom(func(a: Fleet, b: Fleet) -> bool: return a.strength(data) > b.strength(data))
+	for f in fleets:
+		if choices.size() < 4 and WarbandRules.order_error(engine, WarbandCommand.new(player_faction, warband_id, "relieve", f.id)).is_empty():
+			choices.append({"id": f.id, "label": "%s (%d)" % [f.name, roundi(f.strength(data))], "tooltip": "%d ships" % f.ship_total()})
+	choices.append({"id": "", "label": "Not this time"})
+	var body := "%s of raiders reaches [b]%s[/b] in %d turns.\n%s stand guard with a strength of %d.\n\nA fleet you send flies straight there and fights beside theirs. They will not forget it." % [
+			r["size"], planet.name, int(r["turns"]), them["name"], roundi(float(r["guard"]))]
+	if choices.size() == 1:
+		body += "\n\n" + UiKit.color_tag(WarbandRules.order_error(engine, WarbandCommand.new(player_faction, warband_id, "relieve", fleets[0].id if not fleets.is_empty() else "")), Palette.BAD)
+	hud.ask("%s ask for help" % them["name"], body, choices, Vector2(720, 300))
+	var choice: String = await hud.dialog_choice
+	if not choice.is_empty():
+		_submit(WarbandCommand.new(player_faction, warband_id, "relieve", choice))
+
+
+## Threat markers, the alert at the screen's edges and the incoming panel.
+func _refresh_alert(human: bool) -> void:
+	hud.incoming.set_bands(engine, player_faction, human)
+	var marks: Array = []
+	var level := 0.0
+	for band: Dictionary in WarbandRules.against(engine, player_faction):
+		var planet: Planet = engine.state.planets.get(band["planet"])
+		if planet == null:
+			continue
+		var turns := WarbandRules.turns_left(engine, band)
+		level = maxf(level, 1.0 if int(band["landed"]) > 0 or turns <= 0 else (0.7 if turns == 1 else (0.4 if turns == 2 else 0.0)))
+		var lead: Fleet = engine.state.fleets.get(band["fleets"][0])
+		marks.append({"cell": planet.cell, "reticle": true, "turns": turns, "color": IncomingPanel.RED, "text": band["name"],
+				"from": WarbandRules.arrival_cell(engine, lead) if lead != null and lead.in_transit() else null})
+		for f: Fleet in engine.state.fleets.values():
+			if f.in_transit() and f.transit.get("relief", "") == band["id"]:
+				var side := planet.cell + Vector2i(-3, 3) if marks.size() % 2 == 1 else planet.cell + Vector2i(3, 0)
+				marks.append({"cell": planet.cell, "turns": maxi(int(f.transit["arrive"]) - engine.state.turn_number, 0),
+						"color": Color(0.4, 0.9, 1.0), "text": f.name, "from": side if board.shows_cell(side) else null})
+	board.set_threats(marks)
+	hud.set_alert(level)
 
 
 ## Like Civ: once the selected fleet is done for the turn (out of moves, sent somewhere, or told to
@@ -857,7 +968,8 @@ func _play(events: Array[Dictionary], token: int) -> void:
 		var line := _describe(e)
 		if not line.is_empty():
 			hud.log_line(line)
-		_toast(e)
+		if e["type"] != GalaxyEvents.SALVAGED or engine.current_faction_id() == player_faction:
+			_toast(e)
 		match e["type"]:
 			GalaxyEvents.TURN_STARTED:
 				_sync_views()
@@ -946,6 +1058,8 @@ func _play(events: Array[Dictionary], token: int) -> void:
 					_sync_views()
 					if not autoplay:
 						await _wonder_card(e)
+			GalaxyEvents.WARBAND_SIGHTED, GalaxyEvents.WARBAND_ARRIVED, GalaxyEvents.WARBAND_OVER, GalaxyEvents.RELIEF_SENT, GalaxyEvents.RELIEF_REFUSED:
+				await _warband_news(e)
 			GalaxyEvents.POP_GREW:
 				if engine.state.planets[e["planet"]].owner == player_faction and _visible.has(engine.state.planets[e["planet"]].cell):
 					board.float_text_at_planet(e["planet"], "+1 pop" + (" · room to build" if e.get("new_slot", false) else ""), Palette.GOOD)
@@ -1274,7 +1388,7 @@ func _refresh() -> void:
 
 ## The renown meter and the strip of what is coming up (only when something changed: refresh runs on every hover).
 func _refresh_progress() -> void:
-	var key := "%d:%d:%s" % [_state_version, engine.state.turn_number, engine.current_faction_id()]
+	var key := "%d:%d:%s:%s" % [_state_version, engine.state.turn_number, engine.current_faction_id(), _busy]
 	if key == _horizon_key:
 		return
 	_horizon_key = key
@@ -1284,6 +1398,7 @@ func _refresh_progress() -> void:
 		hud.set_renown(int(r["level"]), int(r["points"]), RenownRules.needed(engine, int(r["level"])), not (r["offers"] as Array).is_empty())
 	else:
 		hud.set_renown(0, 0, 1, false, false)
+	_refresh_alert(not _busy and _is_human_turn())
 	if _is_human_turn():
 		hud.horizon.set_entries(engine, player_faction, HorizonRules.upcoming(engine, player_faction))
 
@@ -1338,6 +1453,12 @@ func _refresh_attention(human: bool) -> void:
 					var send_uid: String = s["uid"]
 					items.append({"text": "%s awaits orders" % s["name"], "color": Palette.GOOD,
 							"action": func() -> void: _start_send(send_uid)})
+	for band: Dictionary in WarbandRules.friends_in_need(engine, f):
+		if engine.state.planets.has(band["planet"]) and f not in band["helpers"]:
+			var band_id: String = band["id"]
+			items.append({"text": "⚑ %s: raiders reach %s in %d" % [engine.state.faction(band["target"])["name"], engine.state.planets[band["planet"]].name,
+					WarbandRules.turns_left(engine, band)], "color": Color(0.55, 0.85, 1.0), "tooltip": "A friend asks for help: send a fleet",
+					"action": func() -> void: _offer_relief(band_id)})
 	# Fleets in transit towards our systems that we can see (Gate Monitoring, allies).
 	if engine.is_sector():
 		var mine_sys := {}
@@ -1345,7 +1466,7 @@ func _refresh_attention(human: bool) -> void:
 			mine_sys[p.system_id] = true
 		var seen_coming := {}
 		for tf: Fleet in engine.state.fleets.values():
-			if not tf.in_transit() or tf.owner == f or not mine_sys.has(tf.transit["to"]) or not engine.can_see_fleet(f, tf):
+			if not tf.in_transit() or tf.transit.has("warband") or tf.owner == f or not mine_sys.has(tf.transit["to"]) or not engine.can_see_fleet(f, tf):
 				continue
 			seen_coming[tf.transit["to"]] = true
 			var hostile := engine.state.at_war(f, tf.owner)
@@ -2529,7 +2650,14 @@ func _versus_strip(attacker: Fleet, defender: Fleet, planet: Planet) -> Control:
 	row.add_child(vs)
 	var guarded := planet if planet != null and not EmpireRules.defense_units(engine, planet).is_empty() \
 			and (defender == null or planet.owner == defender.owner) else null
-	row.add_child(_side_panel(defender, guarded))
+	var ours := _side_panel(defender, guarded)
+	row.add_child(ours)
+	# Everyone who stands with the defender (SupportRules).
+	for id: String in engine.state.pending_battle.get("support", []):
+		var friend: Fleet = engine.state.fleets.get(id)
+		if friend != null:
+			ours.get_child(0).add_child(UiKit.pill("+ %s (%d ships)" % [friend.name, friend.ship_total()], Palette.team_color(engine.state.faction(friend.owner)["team"]),
+					"Fights on this side: it stands within one hex"))
 	return row
 
 
@@ -2633,6 +2761,10 @@ func _battle_report(events: Array[Dictionary]) -> String:
 			lines.append("%d defense platform(s) destroyed" % e["platforms_lost"])
 		for ev in events:
 			match ev["type"]:
+				GalaxyEvents.SALVAGED:
+					if ev["faction"] == player_faction:
+						lines.append(UiKit.color_tag("Salvage: %s%s" % [", ".join(_amounts(ev["salvage"])),
+								"" if str(ev["item"]).is_empty() else " and %s" % data.items[ev["item"]]["name"]], Palette.ACTIVE))
 				GalaxyEvents.PLANET_CAPTURED:
 					lines.append(UiKit.color_tag("%s now belongs to %s" % [engine.state.planets[ev["planet"]].name,
 							engine.state.faction(ev["faction"])["name"]], Palette.GOOD if ev["faction"] == player_faction else Palette.BAD))
@@ -2645,6 +2777,22 @@ func _battle_report(events: Array[Dictionary]) -> String:
 func _describe(e: Dictionary) -> String:
 	var s := engine.state
 	match e["type"]:
+		GalaxyEvents.WARBAND_SIGHTED:
+			return UiKit.color_tag("⚠ %s set out for %s" % [e["name"], s.planets[e["planet"]].name], Palette.BAD) if e["faction"] == player_faction else ""
+		GalaxyEvents.WARBAND_OVER:
+			if e["faction"] != player_faction and not s.has_met(player_faction, e["faction"]):
+				return ""
+			var what: String = {"broken": "%s break %s", "sacked": "%s are sacked by %s", "left": "%s hold against %s"}[e["outcome"]]
+			return UiKit.color_tag(what % [s.faction(e["faction"])["name"], e["name"]], Palette.GOOD if e["outcome"] == "broken" else Palette.BAD)
+		GalaxyEvents.WARBAND_SCANNED:
+			return "Scan complete: %s" % ["nothing yet", "their numbers", "their classes and strength", "every ship of them"][clampi(int(e["level"]), 0, 3)] if e["faction"] == player_faction else ""
+		GalaxyEvents.RELIEF_SENT:
+			return UiKit.color_tag("%s send %d ships to %s" % [s.faction(e["faction"])["name"], int(e["ships"]), s.planets[e["planet"]].name], Palette.GOOD) \
+					if player_faction in [e["for"], e["faction"]] else ""
+		GalaxyEvents.PRIVATEERS_LEFT:
+			return "The privateers take their pay and go" if e["faction"] == player_faction else ""
+		GalaxyEvents.SALVAGED:
+			return "Salvage: %s" % ", ".join(_amounts(e["salvage"])) if e["faction"] == player_faction else ""
 		GalaxyEvents.RENOWN_LEVEL:
 			return UiKit.color_tag("★ Renown %d: choose a legacy" % int(e["level"]), Palette.ACTIVE) if e["faction"] == player_faction else ""
 		GalaxyEvents.LEGACY_CHOSEN:

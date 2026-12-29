@@ -38,7 +38,7 @@ static func upcoming(engine: GalaxyEngine, faction_id: String, within: int = WIT
 	for p in s.planets_of(faction_id):
 		mine[p.system_id] = true
 	for fleet: Fleet in s.fleets.values():
-		if fleet.in_transit():
+		if fleet.in_transit() and not fleet.transit.has("warband"):
 			var there: String = engine.system_def(fleet.transit["to"]).get("name", "?")
 			var turns := maxi(int(fleet.transit["arrive"]) - s.turn_number, 1)
 			if fleet.owner == faction_id:
@@ -47,6 +47,12 @@ static func upcoming(engine: GalaxyEngine, faction_id: String, within: int = WIT
 				var hostile := s.at_war(faction_id, fleet.owner)
 				out.append({"turns": turns, "kind": "threat" if hostile else "arrival", "danger": hostile,
 						"title": s.faction(fleet.owner)["name"], "text": "%d ships reach %s" % [fleet.ship_total(), there], "fleet": fleet.id})
+	for band: Dictionary in WarbandRules.against(engine, faction_id):
+		var target: Planet = s.planets.get(band["planet"])
+		if target != null:
+			out.append({"turns": maxi(WarbandRules.turns_left(engine, band), 1), "kind": "threat", "danger": true, "warband": band["id"],
+					"title": band["name"], "text": "Raiders reach %s" % target.name, "cell": target.cell,
+					"fleet": band["fleets"][0] if WarbandRules.intel(engine, faction_id, band) >= 2 else ""})
 	if RenownRules.enabled(engine) and s.renown.has(faction_id):
 		var r := RenownRules.of(engine, faction_id)
 		var short := RenownRules.needed(engine, int(r["level"])) - int(r["points"])

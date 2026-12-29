@@ -133,6 +133,11 @@ func set_lens(_lens: Dictionary) -> void:
 	pass
 
 
+## Marks where trouble (and help) comes in: [{"cell", "from" (cell or null), "turns", "color", "text"}].
+func set_threats(_threats: Array) -> void:
+	pass
+
+
 func set_hover(_cell: Variant) -> void:
 	pass
 

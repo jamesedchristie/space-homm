@@ -26,6 +26,10 @@ var auto := ""
 var transit: Dictionary = {}
 
 
+## Hired help (WarbandRules privateers): {"warband", "until": the turn they leave}; {} for a fleet of one's own.
+var contract: Dictionary = {}
+
+
 func in_transit() -> bool:
 	return not transit.is_empty()
 

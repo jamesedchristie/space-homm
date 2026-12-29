@@ -1,0 +1,28 @@
+{
+  "_doc": "Warbands (campaigns with \"warbands\": true, WarbandRules): raiders who announce themselves. Every major power has its own clock; a warband is sighted `notice` turns before it arrives beside its target, fights for `linger` turns and leaves.",
+  "first_turn": [19, 25],
+  "every": [13, 18],
+  "notice": 6,
+  "linger": 6,
+  "max_fleets": 3,
+  "fleet_strength": 520,
+  "strength": {"floor": [120, 6.0], "ceiling": [240, 13.0], "vs_target": 0.62, "per_den": 0.1, "dens_max": 4},
+  "tiers": [
+    {"from": 0, "ships": {"interceptor": 3, "corvette": 1}},
+    {"from": 32, "ships": {"interceptor": 3, "corvette": 2, "frigate": 2}},
+    {"from": 58, "ships": {"interceptor": 2, "bomber": 2, "frigate": 3, "destroyer": 1}},
+    {"from": 95, "ships": {"bomber": 2, "ion_frigate": 2, "frigate": 2, "destroyer": 3, "cruiser": 1}},
+    {"from": 140, "ships": {"bomber": 2, "ion_frigate": 2, "destroyer": 3, "cruiser": 3, "battleship": 1}}
+  ],
+  "sizes": [[1, 3, "A handful of ships"], [3, 7, "A pack"], [6, 12, "A warband"], [10, 20, "A great warband"], [18, 40, "A horde"]],
+  "scan": {"base": 20, "per_level": 25},
+  "privateers": {"base": 50, "per_strength": 0.16, "share": 0.5, "turns": 2, "ships": {"interceptor": 2, "corvette": 2, "frigate": 3}, "stay": 2},
+  "relief": {"opinion": 35, "pact_opinion": 5, "spare": 0.75, "thanks": 12, "min_turns": 2},
+  "bounty": {"credits": [30, 0.12], "alloys": [20, 0.1]},
+  "sack": {"credits": 60, "offline_turns": 5},
+  "warlords": {
+    "separatists": [["Marshal Odile Crane", "Crane's Irregulars"], ["Old Tobias Rusk", "Rusk's Volunteers"], ["The Schoolteacher", "The Schoolteacher's Class"], ["Ines Varga", "Varga's Lanterns"]],
+    "scavengers": [["Skarn Many-Teeth", "The Many Teeth"], ["Mother Ossuary", "Mother's Brood"], ["Chitter-of-Knives", "The Knives"], ["Grathe the Patient", "The Patient Ones"]],
+    "": [["Nobody", "The Nameless"], ["Captain Hollow", "The Hollow Fleet"]]
+  }
+}

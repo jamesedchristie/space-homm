@@ -44,7 +44,7 @@ static func to_dict(engine: GalaxyEngine, campaign_id: String) -> Dictionary:
 	for f: Fleet in s.fleets.values():
 		fleets.append({"id": f.id, "name": f.name, "owner": f.owner, "cell": f.cell,
 				"ships": f.ships.duplicate(true), "moves_left": f.moves_left, "hero_id": f.hero_id,
-				"order": f.order.duplicate(true), "auto": f.auto, "transit": f.transit.duplicate()})
+				"order": f.order.duplicate(true), "auto": f.auto, "transit": f.transit.duplicate(), "contract": f.contract.duplicate()})
 	var heroes := []
 	for h: Hero in s.heroes.values():
 		heroes.append({"id": h.id, "name": h.name, "class_id": h.class_id, "owner": h.owner, "level": h.level,
@@ -86,6 +86,7 @@ static func to_dict(engine: GalaxyEngine, campaign_id: String) -> Dictionary:
 			"discoveries": s.discoveries.duplicate(true),
 			"wonders": s.wonders.duplicate(true),
 			"renown": s.renown.duplicate(true),
+			"warbands": s.warbands.duplicate(true), "warband_clock": s.warband_clock.duplicate(),
 			"permadeath": s.permadeath,
 			"resources": s.resources.duplicate(true),
 			"research": s.research.duplicate(true),
@@ -167,6 +168,7 @@ static func from_dict(data: DataRegistry, save: Dictionary) -> Dictionary:
 		f.order = f_d.get("order", {})
 		f.auto = f_d.get("auto", "")
 		f.transit = f_d.get("transit", {})
+		f.contract = f_d.get("contract", {})
 		s.fleets[f.id] = f
 	for h_d: Dictionary in d["heroes"]:
 		var h := Hero.new()
@@ -205,6 +207,8 @@ static func from_dict(data: DataRegistry, save: Dictionary) -> Dictionary:
 	s.discoveries = d.get("discoveries", {})
 	s.wonders = d.get("wonders", {})
 	s.renown = d.get("renown", {})
+	s.warbands = d.get("warbands", {})
+	s.warband_clock = d.get("warband_clock", {})
 	s.permadeath = d["permadeath"]
 	s.resources = d["resources"]
 	for faction_id: String in s.resources:  # saves before strategic resources (version 5): none in store

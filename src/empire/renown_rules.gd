@@ -49,6 +49,8 @@ static func _doers(engine: GalaxyEngine, event: Dictionary) -> Array:
 	match event["type"]:
 		GalaxyEvents.BATTLE_RESOLVED:
 			return [event["winner"]] if engine.state.factions.any(func(f: Dictionary) -> bool: return f["id"] == event.get("winner", "")) else []
+		GalaxyEvents.WARBAND_OVER:
+			return [event["faction"]] + event["helpers"] if event["outcome"] == WarbandRules.BROKEN else []
 		GalaxyEvents.MISSION_RESOLVED:
 			var fleet: Fleet = engine.state.fleets.get(event.get("fleet", ""))
 			return [fleet.owner] if event.get("success", false) and fleet != null else []

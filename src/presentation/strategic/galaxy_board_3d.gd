@@ -83,6 +83,10 @@ var _explored: Dictionary = {}
 var _decor: Dictionary = {}
 
 
+## Where raiders and relief come in (GalaxyOverlay3D draws them).
+var threats: Array = []
+
+
 func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: String) -> void:
 	super.setup(p_engine, p_data, p_player_faction)
 	teardown()
@@ -804,6 +808,10 @@ func set_lens(p_lens: Dictionary) -> void:
 		if shows_cell(c):
 			lens[c] = p_lens[c]
 	_redraw_overlays()
+
+
+func set_threats(p_threats: Array) -> void:
+	threats = p_threats
 
 
 func set_hover(cell: Variant) -> void:

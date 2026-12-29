@@ -118,9 +118,11 @@ static func picture(engine: GalaxyEngine, faction_id: String, e: Dictionary, px:
 			glyph = "growth"
 		"renown":
 			glyph = "megaproject"
+		"salvage":
+			glyph = "repair"
 		"arrival", "threat", "fleet":
 			var fleet: Fleet = engine.state.fleets.get(e.get("fleet", ""))
-			glyph = "ship"
+			glyph = "ship" if e["kind"] != "threat" else "weapon"
 			if fleet != null and not fleet.ships.is_empty():
 				var owner := engine.state.faction(fleet.owner)
 				tex = Thumbnails.unit(engine.data, fleet.ships[0]["unit"], owner.get("species", ""), Palette.team_color(owner["team"]), Vector2i(88, 56))

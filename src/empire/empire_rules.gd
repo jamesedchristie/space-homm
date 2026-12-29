@@ -540,6 +540,8 @@ static func ship_upkeep(engine: GalaxyEngine, unit_id: String) -> int:
 static func fleet_upkeep(engine: GalaxyEngine, faction_id: String) -> int:
 	var n := 0
 	for f in engine.state.fleets_of(faction_id):
+		if not f.contract.is_empty():
+			continue  # privateers were paid up front
 		for ship in f.ships:
 			n += ship_upkeep(engine, ship["unit"]) * Fleet.count_of(ship)
 	for p: Planet in engine.state.planets.values():

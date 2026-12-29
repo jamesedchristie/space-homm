@@ -16,6 +16,11 @@
     "free_base": 4,
     "free_per_colony": 3
   },
+  "salvage": {
+    "_doc": "Campaigns with \"salvage\": true: whoever wins a battle in space recovers this share of what the enemy ships it destroyed cost to build, and now and then a piece of gear.",
+    "share": 0.3,
+    "item_chance": 0.06
+  },
   "administration": {
     "_doc": "Living-space campaigns: colonies beyond `free` cost credits a turn to run, `per` x (how many more) ^ `power`.",
     "free": 5,

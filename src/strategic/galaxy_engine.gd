@@ -309,6 +309,8 @@ func submit(cmd: GalaxyCommand) -> CommandResult:
 		_do_found_station(cmd)
 	elif cmd is ChooseLegacyCommand:
 		RenownRules.choose(self, cmd.faction_id, cmd.legacy_id)
+	elif cmd is WarbandCommand:
+		WarbandRules.order(self, cmd)
 	elif cmd is EndFactionTurnCommand:
 		_end_faction_turn()
 	elif cmd is AssignHeroCommand:
@@ -419,6 +421,8 @@ func validate(cmd: GalaxyCommand) -> String:
 		return SystemRules.command_error(self, cmd)
 	elif cmd is OrderShipCommand:
 		return SystemRules.order_error(self, cmd)
+	elif cmd is WarbandCommand:
+		return WarbandRules.order_error(self, cmd)
 	elif cmd is ChooseLegacyCommand:
 		return RenownRules.choose_error(self, cmd.faction_id, cmd.legacy_id)
 	elif cmd is FoundStationCommand:
@@ -678,7 +682,7 @@ func can_see_fleet(faction_id: String, fleet: Fleet, visible: Dictionary = {}) -
 ## Whether `fleet` may fly into `other` and join it: same owner, room for
 ## every ship, and at most one commander between them.
 func can_merge(fleet: Fleet, other: Fleet) -> bool:
-	return fleet != other and fleet.owner == other.owner \
+	return fleet != other and fleet.owner == other.owner and fleet.contract.is_empty() and other.contract.is_empty() \
 			and other.merged_size(data, fleet) <= EmpireRules.MAX_FLEET_SIZE \
 			and (fleet.hero_id.is_empty() or other.hero_id.is_empty())
 
@@ -687,7 +691,7 @@ func can_merge(fleet: Fleet, other: Fleet) -> bool:
 func split_targets(fleet_id: String) -> Array[Vector2i]:
 	var fleet: Fleet = state.fleets[fleet_id]
 	var out: Array[Vector2i] = []
-	if fleet.ships.size() < 2:
+	if fleet.ships.size() < 2 or not fleet.contract.is_empty():
 		return out
 	for c in state.grid.neighbors(fleet.cell):
 		if state.grid.is_passable(c) and state.fleet_at(c) == null and state.grid.move_cost(c) <= fleet.moves_left \
@@ -858,9 +862,19 @@ func pending_battle_scenario() -> Dictionary:
 		map_def = SystemBattleMap.build(data, planet, defended_planet != null)
 		map_id = map_def["id"]
 		deployment = map_def["deployment"]
+	var support: Array[Fleet] = []
+	for id: String in b.get("support", []):
+		if state.fleets.has(id):
+			support.append(state.fleets[id])
+	var east: Array = deployment.get("east", [])
+	if not support.is_empty():
+		var needed := 0
+		for f in support:
+			needed += f.ships.size()
+		east = east + SupportRules.extra_slots(data, map_def if not map_def.is_empty() else data.maps[map_id], needed)
 	var teams: Array = [
 		_battle_side(attacker, attacker.owner, deployment.get("west", []), null),
-		_battle_side(defender, defending_faction, deployment.get("east", []), defended_planet),
+		_battle_side(defender, defending_faction, east, defended_planet, support),
 	]
 	return {
 		"id": "galaxy_battle",
@@ -876,7 +890,7 @@ func pending_battle_scenario() -> Dictionary:
 ## One side of a fleet battle: the fleet's ships (if any) plus, for the
 ## defender, the planet's defense platforms. Every unit starts with the
 ## faction's tech statuses and the commander's doctrine.
-func _battle_side(fleet: Fleet, faction_id: String, slots: Array, planet: Planet) -> Dictionary:
+func _battle_side(fleet: Fleet, faction_id: String, slots: Array, planet: Planet, support: Array[Fleet] = []) -> Dictionary:
 	var faction := state.faction(faction_id)
 	var status_ids := EmpireRules.ship_statuses(self, faction_id)
 	var commander := state.active_commander(fleet) if fleet != null else null
@@ -914,6 +928,13 @@ func _battle_side(fleet: Fleet, faction_id: String, slots: Array, planet: Planet
 					"at": slots[units.size()], "ref": "platform:%s:%d" % [planet.id, i], "statuses": statuses})
 		if not defenses.is_empty():
 			names.append("%s defenses" % planet.name)
+	for f in support:
+		for ship in f.ships:
+			if units.size() >= slots.size() or Fleet.is_civilian_unit(data, ship["unit"]):
+				continue
+			units.append({"unit": ship["unit"], "name": ship["name"], "at": slots[units.size()], "hull": ship["hull"],
+					"count": Fleet.count_of(ship), "ref": ship["uid"], "statuses": statuses})
+		names.append(f.name if f.owner == faction_id else "%s (%s)" % [f.name, state.faction(f.owner)["name"]])
 	var side := {"team": faction["team"], "name": " + ".join(names), "controller": faction["controller"], "units": units,
 			"species": faction.get("species", ""), "role": faction.get("role", "major")}
 	if faction.has("ship_variant"):
@@ -942,7 +963,17 @@ func resolve_pending_battle(battle: BattleEngine) -> Array[Dictionary]:
 	var fleet_ids: Array[String] = [b["attacker"]]
 	if not b.get("defender", "").is_empty():
 		fleet_ids.append(b["defender"])
+	for id: String in b.get("support", []):
+		if state.fleets.has(id):
+			fleet_ids.append(id)
+	var wrecks := {"attack": {}, "defend": {}}  # side -> {unit: ships destroyed} (salvage)
 	for fleet_id in fleet_ids:
+		var side_lost: Dictionary = wrecks["attack" if fleet_id == b["attacker"] else "defend"]
+		for ship in state.fleets[fleet_id].ships:
+			var u: BattleUnit = by_ref.get(ship["uid"])
+			if u != null:
+				var gone := Fleet.count_of(ship) - (u.count if u.alive else 0)
+				side_lost[ship["unit"]] = int(side_lost.get(ship["unit"], 0)) + gone
 		var fleet: Fleet = state.fleets[fleet_id]
 		var survivors: Array[Dictionary] = []
 		var lost: Array[String] = []
@@ -982,16 +1013,19 @@ func resolve_pending_battle(battle: BattleEngine) -> Array[Dictionary]:
 	if battle.state.winner >= 0:
 		winner = state.faction_for_team(battle.state.winner).get("id", "")
 	var attacker: Fleet = state.fleets[b["attacker"]]
-	var defender_name: String = state.fleets[b["defender"]].name if fleet_ids.size() > 1 else "%s defenses" % planet.name
+	var defending: String = state.fleets[b["defender"]].owner if not b.get("defender", "").is_empty() else planet.owner
+	var defender_name: String = state.fleets[b["defender"]].name if not b.get("defender", "").is_empty() else "%s defenses" % planet.name
 	emit({"type": GalaxyEvents.BATTLE_RESOLVED, "attacker": b["attacker"], "defender": b.get("defender", ""),
 			"attacker_name": attacker.name, "defender_name": defender_name, "platforms_lost": platforms_lost,
-			"cell": b["cell"], "winner": winner, "losses": losses, "rounds": battle.state.round_number})
+			"cell": b["cell"], "winner": winner, "losses": losses, "rounds": battle.state.round_number, "support": b.get("support", [])})
+	_salvage(winner, wrecks["defend" if winner == attacker.owner else "attack"], b["cell"])
 	var battle_xp: Dictionary = data.progression.get("battle_xp", {})
 	for fleet_id in fleet_ids:
 		var fleet: Fleet = state.fleets[fleet_id]
 		var commander := state.active_commander(fleet)
 		if commander != null:
-			_grant_xp(commander, int(battle_xp.get("win" if winner == fleet.owner else "loss", 0)))
+			var won: bool = winner == (attacker.owner if fleet_id == b["attacker"] else defending) and not winner.is_empty()
+			_grant_xp(commander, int(battle_xp.get("win" if won else "loss", 0)))
 		if fleet.ships.is_empty():
 			var hero := state.commander_of(fleet)
 			if hero != null:
@@ -1015,7 +1049,40 @@ func resolve_pending_battle(battle: BattleEngine) -> Array[Dictionary]:
 	_check_eliminations()
 	if not state.is_over:
 		_queue_boarding(battle, fleet_ids)
+	WarbandRules.settle(self)
 	return _flush()
+
+
+## What the winner of a battle in space recovers from the enemy ships it destroyed: `wrecks` {unit: ships}
+## (campaigns with "salvage": true; economy.json "salvage").
+func _salvage(winner: String, wrecks: Dictionary, cell: Vector2i) -> void:
+	if not campaign.get("salvage", false) or winner.is_empty() or state.faction(winner).get("role", "major") != "major":
+		return
+	var tuning: Dictionary = data.economy.get("salvage", {})
+	var share := float(tuning.get("share", 0.3)) * (1.0 + EmpireRules.modifier(self, winner, "salvage"))
+	var found := {}
+	var ships := 0
+	for unit_id: String in wrecks:
+		var cost: Dictionary = data.units[unit_id].get("strategic", {}).get("cost", {})
+		ships += int(wrecks[unit_id])
+		for k: String in cost:
+			found[k] = float(found.get(k, 0.0)) + float(cost[k]) * share * int(wrecks[unit_id]) * (0.5 if k == "credits" else 1.0)
+	for k: String in found.keys():
+		found[k] = roundi(found[k])
+		if int(found[k]) <= 0:
+			found.erase(k)
+		else:
+			state.resources[winner][k] = int(state.resources[winner].get(k, 0)) + int(found[k])
+	if found.is_empty():
+		return
+	var item := ""
+	if state.rng.randf() < 1.0 - pow(1.0 - float(tuning.get("item_chance", 0.0)), ships):
+		var pool: Array = data.items.keys().filter(func(i: String) -> bool: return not data.items[i].get("starter", false))
+		pool.sort()
+		if not pool.is_empty():
+			item = pool[state.rng.randi() % pool.size()]
+			state.inventory[winner].append(item)
+	emit({"type": GalaxyEvents.SALVAGED, "faction": winner, "cell": cell, "salvage": found, "item": item})
 
 
 ## A ship boarded in the battle (status "boarded") that came through it: if the boarding fleet did
@@ -1413,6 +1480,7 @@ func _do_move(cmd: MoveFleetCommand) -> void:
 		var home := state.planet_at(enemy.cell)
 		if home != null and home.owner == enemy.owner:
 			battle["planet"] = home.id  # the fleet fights alongside its system's defenses
+		battle["support"] = SupportRules.fleets(self, enemy.cell, fleet.owner, enemy.owner, enemy.id).map(func(f: Fleet) -> String: return f.id)
 		state.pending_battle = battle
 		DiplomacyRules.change_opinion(state, enemy.owner, fleet.owner, DiplomacyRules.ATTACKED_OPINION)
 		emit({"type": GalaxyEvents.BATTLE_TRIGGERED, "attacker": fleet.id, "defender": enemy.id,
@@ -1421,7 +1489,8 @@ func _do_move(cmd: MoveFleetCommand) -> void:
 	if defended != null:
 		fleet.moves_left = 0
 		state.pending_battle = {"attacker": fleet.id, "defender": "", "planet": defended.id,
-				"cell": defended.cell, "ambush": false}
+				"cell": defended.cell, "ambush": false,
+				"support": SupportRules.fleets(self, defended.cell, fleet.owner, defended.owner).map(func(f: Fleet) -> String: return f.id)}
 		DiplomacyRules.change_opinion(state, defended.owner, fleet.owner, DiplomacyRules.ATTACKED_OPINION)
 		emit({"type": GalaxyEvents.BATTLE_TRIGGERED, "attacker": fleet.id, "defender": "", "planet": defended.id,
 				"cell": defended.cell, "ambush": false})
@@ -1760,8 +1829,11 @@ func _begin_faction_turn() -> void:
 			emit({"type": GalaxyEvents.HERO_RETURNED, "hero": h.id})
 	var field_repair := EmpireRules.modifier(self, faction_id, "field_repair")
 	_arrive_fleets(faction_id)
+	WarbandRules.update(self, faction_id)
 	for id: String in state.aid.keys():
 		var task: Dictionary = state.aid[id]
+		if task.has("warband") and state.fleets.has(id) and not state.at_war(state.fleets[id].owner, task["for"]):
+			continue  # WarbandRules sends them home when it is over
 		if not state.fleets.has(id) or state.turn_number > int(task["until"]) or state.at_war(state.fleets[id].owner, task["for"]):
 			state.aid.erase(id)
 	for fleet in state.fleets_of(faction_id):
@@ -2024,6 +2096,7 @@ func _plunder(planet: Planet, fleet: Fleet, spec_override: Dictionary = {}) -> v
 	DiplomacyRules.change_opinion(state, previous, fleet.owner, DiplomacyRules.PLANET_TAKEN_OPINION)
 	emit({"type": GalaxyEvents.SYSTEM_PLUNDERED, "planet": planet.id, "faction": fleet.owner, "previous_owner": previous,
 			"credits": stolen, "stolen": taken, "building": wrecked, "offline": offline, "razed": razed})
+	WarbandRules.sack(self, planet, fleet)
 	_update_explored()
 	_check_eliminations()
 
@@ -3074,15 +3147,18 @@ func _arrive_fleets(faction_id: String) -> void:
 		if not fleet.in_transit() or int(fleet.transit["arrive"]) > state.turn_number:
 			continue
 		var to: String = fleet.transit["to"]
-		var cell := _arrival_cell(to)
+		var straight: bool = fleet.transit.has("warband") or fleet.transit.has("planet")  # not by the gate (WarbandRules)
+		var cell := WarbandRules.arrival_cell(self, fleet) if straight else _arrival_cell(to)
 		if cell == TRANSIT_CELL:
 			fleet.transit["arrive"] = state.turn_number + 1  # the gate is jammed: try again next turn
 			continue
+		var warband := str(fleet.transit.get("warband", ""))
 		fleet.transit = {}
 		fleet.cell = cell
 		_learn_systems_near(faction_id, to)
 		emit({"type": GalaxyEvents.FLEET_ARRIVED, "fleet": fleet.id, "system": to, "cell": cell})
 		_reveal_around(fleet)
+		WarbandRules.arrived(self, fleet, warband)
 
 
 func _arrival_cell(system_id: String) -> Vector2i:
@@ -3131,7 +3207,7 @@ func gate_activity(viewer: String) -> Dictionary:
 	for p in state.planets_of(viewer):
 		mine[p.system_id] = true
 	for f: Fleet in state.fleets.values():
-		if not f.in_transit() or f.owner == viewer:
+		if not f.in_transit() or f.owner == viewer or f.transit.has("warband") or f.transit.has("planet"):
 			continue
 		var to := str(f.transit.get("to", ""))
 		var arrive := int(f.transit.get("arrive", 0))
@@ -3143,7 +3219,12 @@ func gate_activity(viewer: String) -> Dictionary:
 ## Whether `viewer` can see a fleet in transit: its own, an ally's (trade partner), any with
 ## transit_intel 2, or one heading for a system where the viewer holds something with transit_intel 1.
 func sees_transit(viewer: String, fleet: Fleet) -> bool:
-	if fleet.owner == viewer or TradeRules.has_pact(state, viewer, fleet.owner):
+	if fleet.owner == viewer:
+		return true
+	if fleet.transit.has("warband"):
+		var band: Dictionary = state.warbands.get(fleet.transit["warband"], {})
+		return not band.is_empty() and band["target"] == viewer and WarbandRules.intel(self, viewer, band) >= 2
+	if TradeRules.has_pact(state, viewer, fleet.owner):
 		return true
 	if state.aid.get(fleet.id, {}).get("for", "") == viewer:
 		return true  # help on the way

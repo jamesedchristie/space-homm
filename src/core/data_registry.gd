@@ -63,6 +63,8 @@ var eras: Dictionary = {}
 var megaprojects: Dictionary = {}
 ## What colonies and stations build on the hexes round them (data/empire/modules.json, ModuleRules).
 var modules: Dictionary = {}
+## Warbands: raiders on their way (data/strategic/warbands.json, WarbandRules).
+var warbands: Dictionary = {}
 ## Renown: deeds, levels and legacy cards (data/empire/renown.json, RenownRules).
 var renown: Dictionary = {}
 ## Galactic events (data/strategic/events.json).
@@ -125,6 +127,8 @@ func load_from(root: String) -> bool:
 	_load_keyed_file(root.path_join("empire/megaprojects.json"), megaprojects)
 	_load_keyed_file(root.path_join("empire/modules.json"), modules)
 	_load_keyed_file(root.path_join("strategic/events.json"), events)
+	var bands: Variant = JsonUtil.load_file(root.path_join("strategic/warbands.json"))
+	warbands = bands if bands is Dictionary else {}
 	var fame: Variant = JsonUtil.load_file(root.path_join("empire/renown.json"))
 	renown = fame if fame is Dictionary else {}
 	var eco: Variant = JsonUtil.load_file(root.path_join("empire/economy.json"))
@@ -197,6 +201,10 @@ func validate() -> PackedStringArray:
 				_err("discovery '%s': unknown item '%s'" % [id, r["item"]])
 			if r.has("event") and not events.has(r["event"]):
 				_err("discovery '%s': unknown event '%s'" % [id, r["event"]])
+	for tier: Dictionary in warbands.get("tiers", []) + ([warbands["privateers"]] if warbands.has("privateers") else []):
+		for unit_id: String in tier["ships"]:
+			if not units.has(unit_id):
+				_err("warbands: unknown ship '%s'" % unit_id)
 	for id: String in renown.get("legacies", {}):
 		var card: Dictionary = renown["legacies"][id]
 		if not renown["rarity"].has(card.get("rarity", "")) or not renown["families"].has(card.get("family", "")):

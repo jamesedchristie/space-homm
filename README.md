@@ -292,6 +292,28 @@ game's seed, so loading a save doesn't change them. **L** opens your legacies an
 the next few turns, soonest first; click one to go there. What finishes slides in as a card at the lower right.
 Beyond five colonies, running the empire costs some credits a turn.
 
+### Incoming!
+
+From about turn 20 the raiders stop pecking and send **warbands**: named warlords with a target, one of your
+worlds, sighted six turns before they arrive.
+
+- **The clock.** A red panel under the system tabs counts down, with what is known of their ships, and their
+  strength against yours. On the map a reticle closes on the world and chevrons show where they will come out.
+- **Know them.** At first only their rough number is known. **Scan** (credits) shows their classes and strength,
+  then every ship; an Observatory in the system, Gate Monitoring and the last turn before they arrive each help.
+- **Stand together.** Fleets next to a world, or next to another fleet, join its defence: yours, your allies'
+  and those sent to help. Gather them within one hex of the target.
+- **Call friends.** Allies, trade partners and powers who like you well enough send a fleet that flies straight
+  there. When raiders go for a friend of yours, the list at the top left asks for your help in turn.
+- **Privateers.** Hired guns, about half as strong as the warband, who fight for you and leave when it is over.
+- **How it ends.** Break the warband and there is a bounty and renown. If it gets through, it sacks the world:
+  credits gone, and its modules dark for five turns. Left alone for six turns, it goes home.
+- **Dens.** Every den the raiders still hold makes the next warband stronger. With no den left, there are none.
+- **Salvage.** Whoever wins a battle in space recovers part of what the wrecks cost to build, and sometimes a
+  piece of gear.
+
+The other powers have warbands coming for them too.
+
 ### Your home system
 
 Every system of the sector is a full star system map, generated from the seed. Yours is where the game

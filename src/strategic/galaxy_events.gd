@@ -113,6 +113,15 @@ const MODULE_COMPLETED := "module_completed"
 ## A Colony Ship founded a space station in open space: {planet, faction, cell, fleet}.
 const STATION_FOUNDED := "station_founded"
 const WONDER_FOUND := "wonder_found"            # {faction, wonder: kind, cell, first: bool, rewards, fleet: id or ""}
+const WARBAND_SIGHTED := "warband_sighted"      # {faction (its target), warband, by, planet, arrive, name, warlord}
+const WARBAND_ARRIVED := "warband_arrived"      # {faction (its target), warband, by, planet, cell, name}
+const WARBAND_OVER := "warband_over"            # {faction (its target), warband, by, outcome: "broken"|"sacked"|"left", planet, name, warlord, bounty: {resource: n}, helpers}
+const WARBAND_SCANNED := "warband_scanned"      # {faction, warband, level}
+const RELIEF_SENT := "relief_sent"              # {faction (the helper), for, warband, fleet, ships, arrive, planet}
+const RELIEF_REFUSED := "relief_refused"        # {faction (the asker), warband, reasons: [String]}
+const PRIVATEERS_HIRED := "privateers_hired"    # {faction, warband, fleet, ships, credits, arrive}
+const PRIVATEERS_LEFT := "privateers_left"      # {faction, fleet, name}
+const SALVAGED := "salvaged"                    # {faction, cell, salvage: {resource: n}, item: id or ""}
 const RENOWN_LEVEL := "renown_level"            # {faction, level, cards: [three legacy ids]}
 const LEGACY_CHOSEN := "legacy_chosen"          # {faction, legacy, level, lines: [what it brought at once]}
 const BODY_SURVEYED := "body_surveyed"          # {faction, planet, traits: [ids]}: a ship of the faction came close
