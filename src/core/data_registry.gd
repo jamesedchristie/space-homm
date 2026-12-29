@@ -40,6 +40,8 @@ var species: Dictionary = {}
 ## Faction leaders for diplomacy screens (see LeaderRules).
 var leaders: Dictionary = {}
 var discoveries: Dictionary = {}
+## Wonders of space, one of a kind (data/strategic/wonders.json, HexRules).
+var wonders: Dictionary = {}
 var planet_traits: Dictionary = {}
 var campaigns: Dictionary = {}
 
@@ -59,6 +61,8 @@ var economy: Dictionary = {}
 ## Tech eras: era number (as a string) -> {"name", "requires": {"era", "count"}}.
 var eras: Dictionary = {}
 var megaprojects: Dictionary = {}
+## What colonies and stations build on the hexes round them (data/empire/modules.json, ModuleRules).
+var modules: Dictionary = {}
 ## Galactic events (data/strategic/events.json).
 var events: Dictionary = {}
 
@@ -101,6 +105,7 @@ func load_from(root: String) -> bool:
 	_load_keyed_file(root.path_join("strategic/species.json"), species)
 	_load_keyed_file(root.path_join("strategic/leaders.json"), leaders)
 	_load_keyed_file(root.path_join("strategic/discoveries.json"), discoveries)
+	_load_keyed_file(root.path_join("strategic/wonders.json"), wonders)
 	_load_keyed_file(root.path_join("strategic/planet_traits.json"), planet_traits)
 	_load_dir(root.path_join("strategic/campaigns"), campaigns)
 	for dir in extra_campaign_dirs:
@@ -116,6 +121,7 @@ func load_from(root: String) -> bool:
 	_load_keyed_file(root.path_join("empire/techs.json"), techs)
 	_load_keyed_file(root.path_join("empire/eras.json"), eras)
 	_load_keyed_file(root.path_join("empire/megaprojects.json"), megaprojects)
+	_load_keyed_file(root.path_join("empire/modules.json"), modules)
 	_load_keyed_file(root.path_join("strategic/events.json"), events)
 	var eco: Variant = JsonUtil.load_file(root.path_join("empire/economy.json"))
 	economy = eco if eco is Dictionary else {}
@@ -187,6 +193,10 @@ func validate() -> PackedStringArray:
 				_err("discovery '%s': unknown item '%s'" % [id, r["item"]])
 			if r.has("event") and not events.has(r["event"]):
 				_err("discovery '%s': unknown event '%s'" % [id, r["event"]])
+	for id: String in wonders:
+		var w_first: Dictionary = wonders[id].get("first", {})
+		if w_first.has("ship") and not units.has(w_first["ship"]):
+			_err("wonder '%s': unknown ship '%s'" % [id, w_first["ship"]])
 	for id: String in campaigns:
 		# Generated sectors (and generated home systems): check what the generator makes from a couple of seeds.
 		if campaigns[id].has("system_generate") or campaigns[id].has("sector_generate"):
@@ -353,6 +363,22 @@ func _validate_empire() -> void:
 		for k: String in def.get("cost", {}).keys() + def.get("yields", {}).keys():
 			if not resources.has(k):
 				_err("megaproject '%s': unknown resource '%s'" % [id, k])
+	for id: String in modules:
+		var def: Dictionary = modules[id]
+		var tech: String = def.get("requires_tech", "")
+		if not tech.is_empty() and not techs.has(tech):
+			_err("module '%s': unknown tech '%s'" % [id, tech])
+		for k: String in def.get("cost", {}):
+			if not resources.has(k):
+				_err("module '%s': unknown resource '%s'" % [id, k])
+		for rule: Dictionary in def.get("adjacent", []):
+			for near: String in rule.get("near", []):
+				if near not in ["wonder", "gate", "body", "module"] and not galaxy_terrain.has(near) \
+						and not body_types.has(near.trim_prefix("body:")):
+					_err("module '%s': unknown neighbour '%s'" % [id, near])
+			for k: String in rule.get("yields", {}):
+				if k != "growth" and not resources.has(k):
+					_err("module '%s': unknown yield '%s'" % [id, k])
 	for id: String in events:
 		EventRules.validate_event(self, id, events[id])
 	for id: String in campaigns:
@@ -488,6 +514,9 @@ func _validate_campaign(id: String, def: Dictionary) -> void:
 	for d: Dictionary in def.get("discoveries", []):
 		if not discoveries.has(d.get("kind", "")):
 			_err("%s: unknown discovery '%s'" % [owner, d.get("kind", "")])
+	for w: Dictionary in def.get("wonders", []):
+		if not wonders.has(w.get("kind", "")):
+			_err("%s: unknown wonder '%s'" % [owner, w.get("kind", "")])
 	for p: Dictionary in def.get("planets", []):
 		for c: Dictionary in p.get("civilians", []):
 			if not units.has(c.get("unit", "")):

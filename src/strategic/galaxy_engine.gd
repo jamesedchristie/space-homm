@@ -21,6 +21,14 @@ var state: GalaxyState
 var data: DataRegistry
 var campaign: Dictionary
 var _events: Array[Dictionary] = []
+## What HexRules worked out about the map (who works which hex, what it yields); emptied whenever
+## something that changes it happens (see emit).
+var hex_cache: Dictionary = {}
+const HEX_EVENTS := {GalaxyEvents.COLONY_FOUNDED: true, GalaxyEvents.SYSTEM_CLAIMED: true, GalaxyEvents.PLANET_CAPTURED: true,
+		GalaxyEvents.SYSTEM_INVADED: true, GalaxyEvents.SYSTEM_PLUNDERED: true, GalaxyEvents.JOB_COMPLETED: true,
+		GalaxyEvents.BUILDING_COMPLETED: true, GalaxyEvents.POP_GREW: true, GalaxyEvents.MODULE_COMPLETED: true,
+		GalaxyEvents.STATION_FOUNDED: true, GalaxyEvents.BORDER_ANSWERED: true,
+		GalaxyEvents.FACTION_ELIMINATED: true, GalaxyEvents.EVENT_RESOLVED: true}
 
 
 static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: int = 0) -> GalaxyEngine:
@@ -151,6 +159,8 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 	for d_def: Dictionary in def.get("discoveries", []):
 		var d_id: String = d_def.get("id", s.make_uid("discovery"))
 		s.discoveries[d_id] = {"id": d_id, "kind": d_def["kind"], "cell": s.grid.cell_from_layout(_layout(d_def.get("at", [0, 0])))}
+	for w_def: Dictionary in def.get("wonders", []):
+		s.wonders[w_def["kind"]] = {"kind": w_def["kind"], "cell": s.grid.cell_from_layout(_layout(w_def["at"])), "found": {}, "first": ""}
 	engine._roll_deposits()
 	engine._roll_random_features(def.get("random", {}))
 	if engine.is_system_scale():
@@ -295,6 +305,8 @@ func submit(cmd: GalaxyCommand) -> CommandResult:
 		_do_move(cmd)
 	elif cmd is OrderShipCommand:
 		_do_order(cmd)
+	elif cmd is FoundStationCommand:
+		_do_found_station(cmd)
 	elif cmd is EndFactionTurnCommand:
 		_end_faction_turn()
 	elif cmd is AssignHeroCommand:
@@ -382,6 +394,10 @@ func validate(cmd: GalaxyCommand) -> String:
 		for option in EmpireRules.build_options(self, planet):
 			if option["kind"] == cmd.kind and option["id"] == cmd.item_id \
 					and (cmd.kind != "building" or cmd.body_id.is_empty() or option["body"] == cmd.body_id):
+				if cmd.kind == ModuleRules.KIND and not cmd.body_id.is_empty():
+					var why := ModuleRules.cell_error(self, planet, ModuleRules.cell_of(cmd.body_id))
+					if not why.is_empty():
+						return why
 				if option["ok"]:
 					return ""
 				# Busy, or short of resources for now: it joins the backlog and starts when it can.
@@ -401,6 +417,29 @@ func validate(cmd: GalaxyCommand) -> String:
 		return SystemRules.command_error(self, cmd)
 	elif cmd is OrderShipCommand:
 		return SystemRules.order_error(self, cmd)
+	elif cmd is FoundStationCommand:
+		if cmd.fleet_id.is_empty() and cmd.cell != FoundStationCommand.HERE:
+			# A ship deployed at one of our worlds takes off for it.
+			var where := SystemRules.locate_ship(self, cmd.faction_id, cmd.ship_uid)
+			if not where.has("planet") or Fleet.role_of(data, where["ship"]["unit"]) != "colony":
+				return "Only a Colony Ship can found a station"
+			if not explored_cells(cmd.faction_id).has(cmd.cell):
+				return "Uncharted: look before you settle"
+			return SiteRules.found_error(self, cmd.faction_id, cmd.cell)
+		var fleet: Fleet = state.fleets.get(cmd.fleet_id)
+		if fleet == null or fleet.owner != cmd.faction_id or fleet.in_transit():
+			return "Not your fleet"
+		if not fleet.ships.any(func(x: Dictionary) -> bool: return x["uid"] == cmd.ship_uid and Fleet.role_of(data, x["unit"]) == "colony"):
+			return "Only a Colony Ship can found a station"
+		if cmd.cell != FoundStationCommand.HERE and cmd.cell != fleet.cell:
+			if not state.grid.has_cell(cmd.cell) or not explored_cells(cmd.faction_id).has(cmd.cell):
+				return "Uncharted: look before you settle"
+			if travel_turns(fleet, cmd.cell) < 0:
+				return "No way there"
+			if fleet.ships.size() > 1 and _free_neighbor(fleet.cell, fleet.owner) == null:
+				return "No room to leave the fleet"
+			return SiteRules.found_error(self, cmd.faction_id, cmd.cell)
+		return SiteRules.found_error(self, cmd.faction_id, fleet.cell)
 	elif cmd is DiplomacyCommand:
 		return _validate_diplomacy(cmd)
 	elif cmd is SplitFleetCommand:
@@ -538,6 +577,21 @@ func known_owner(faction_id: String, planet: Planet, vis: Dictionary = {}) -> St
 	if not seen.is_empty():
 		return str(seen["owner"])
 	return "?" if level == "charted" else planet.owner
+
+
+## Whether the faction knows this body is there at all. Campaigns with "hidden_worlds": true start with
+## an empty chart: a world, moon or belt body shows once something of theirs has had it in sensor range.
+func is_found(faction_id: String, planet: Planet) -> bool:
+	if planet == null:
+		return false
+	if not campaign.get("hidden_worlds", false) or planet.owner == faction_id:
+		return true
+	return explored_cells(faction_id).has(planet.cell) or state.intel.get(faction_id, {}).has(planet.id)
+
+
+## Whether the faction has seen this wonder of space (GalaxyState.wonders).
+func has_found_wonder(faction_id: String, kind: String) -> bool:
+	return state.wonders.get(kind, {}).get("found", {}).has(faction_id)
 
 
 ## The turn the faction last had eyes on the system (-1: never).
@@ -707,17 +761,19 @@ func reachable_for(fleet_id: String) -> Dictionary:
 			if other == null or other == fleet:
 				return false
 			if other.owner == fleet.owner:
-				return not can_merge(fleet, other)
+				return false  # flown past, or joined at the end of the move
 			return vis.has(c) and (civil or not state.at_war(fleet.owner, other.owner)),
 		func(c: Vector2i) -> bool:
 			var other := state.fleet_at(c)
-			if other != null and other != fleet and other.owner == fleet.owner:
-				return true  # merging ends the move
 			if civil:
 				return false
 			if other != null and vis.has(c) and state.at_war(fleet.owner, other.owner):
 				return true
-			return is_defended_against(state.planet_at(c), fleet.owner))
+			return is_defended_against(state.planet_at(c), fleet.owner),
+		func(c: Vector2i) -> bool:
+			# Our own fleets don't stand in the way; there's no stopping on one we can't join.
+			var other := state.fleet_at(c)
+			return other != null and other != fleet and other.owner == fleet.owner and not can_merge(fleet, other))
 
 
 ## Reachable cells holding a visible enemy fleet.
@@ -1258,6 +1314,8 @@ func _do_equip(cmd: EquipItemCommand) -> void:
 			"previous": previous})
 
 func emit(event: Dictionary) -> void:
+	if HEX_EVENTS.has(event["type"]):
+		hex_cache.clear()
 	if StoryRules.enabled(self):
 		StoryRules.note(self, event)
 	_events.append(event)
@@ -1313,7 +1371,7 @@ func _do_move(cmd: MoveFleetCommand) -> void:
 					break
 			else:
 				break  # a fleet we're at peace with blocks the way
-		if occupant != null and occupant != fleet:
+		if occupant != null and occupant != fleet and next == cmd.to:
 			break  # own fleet that can no longer be joined (e.g. a find filled the fleet): stop short
 		if is_defended_against(state.planet_at(next), fleet.owner):
 			defended = state.planet_at(next)
@@ -1330,6 +1388,9 @@ func _do_move(cmd: MoveFleetCommand) -> void:
 			_claim_discovery(fleet, find)
 		if wiped:
 			break
+	while walked.size() > 1 and _shares_cell(fleet):
+		walked.pop_back()  # stopped while flying past one of our own fleets: hold short of it
+		fleet.cell = walked[walked.size() - 1]
 	if walked.size() > 1:
 		emit({"type": GalaxyEvents.FLEET_MOVED, "fleet": fleet.id, "path": walked, "moves_left": fleet.moves_left})
 	_detect_contacts()
@@ -1372,6 +1433,13 @@ func _do_move(cmd: MoveFleetCommand) -> void:
 			state.pending_mission = {"anomaly": anomaly["id"], "fleet": fleet.id}
 			emit({"type": GalaxyEvents.MISSION_OFFERED, "anomaly": anomaly["id"], "fleet": fleet.id,
 					"mission": anomaly["mission"]})
+
+
+func _shares_cell(fleet: Fleet) -> bool:
+	for f: Fleet in state.fleets.values():
+		if f != fleet and f.cell == fleet.cell and not f.in_transit():
+			return true
+	return false
 
 
 ## Removes a fleet and everything on it (no battle): an unescorted convoy caught by warships.
@@ -1420,10 +1488,47 @@ func _reveal_enemy_planets(faction_id: String, count: int) -> Array[String]:
 	return names
 
 
-## The first fleet into a discovery rolls on its outcome table and gets the rewards:
-## credits, alloys, research (progress on the current project), ship (joins the
-## fleet if there's room, else becomes alloys), item, intel (reveals a radius),
-## xp (commander), damage (fraction of every ship's hull).
+## Hands a faction rewards: credits, alloys and the strategic resources, "research" (progress on the
+## current project), "ship" (joins the fleet if there's room, else becomes alloys), "item", "intel"
+## (charts a radius round `cell`), "xp" (the fleet's commander), "damage" (fraction of every ship's
+## hull). `rewards` is edited to what was really given.
+func _grant(faction: String, rewards: Dictionary, fleet: Fleet, cell: Vector2i) -> void:
+	var stock: Dictionary = state.resources[faction]
+	for k in DepositRules.stockpiled(data):
+		if rewards.has(k):
+			stock[k] = int(stock.get(k, 0)) + int(rewards[k])
+	if rewards.has("research"):
+		var r: Dictionary = state.research[faction]
+		r["progress"] = int(r["progress"]) + int(rewards["research"])
+	if rewards.has("ship"):
+		var unit_def: Dictionary = data.units[rewards["ship"]]
+		if fleet != null and fleet.ships.size() < EmpireRules.MAX_FLEET_SIZE:
+			fleet.ships.append({"uid": state.make_uid("ship"), "unit": rewards["ship"],
+					"name": "%s %d" % [unit_def.get("name", rewards["ship"]), state.next_uid],
+					"hull": int(unit_def["stats"]["max_hull"])})
+		else:
+			rewards.erase("ship")
+			rewards["alloys"] = int(rewards.get("alloys", 0)) + 40
+			stock["alloys"] = int(stock["alloys"]) + 40
+	if rewards.has("item"):
+		state.inventory[faction].append(rewards["item"])
+	if rewards.has("intel"):
+		var explored: Dictionary = state.explored[faction]
+		for c in state.grid.cells_within(cell, int(rewards["intel"])):
+			explored[c] = true
+	if rewards.has("xp"):
+		var commander := state.commander_of(fleet) if fleet != null else null
+		if commander != null:
+			_grant_xp(commander, int(rewards["xp"]))
+		else:
+			rewards.erase("xp")
+	if rewards.has("damage") and fleet != null:
+		for ship in fleet.ships:
+			ship["hull"] = maxi(1, int(ship["hull"]) - ceili(int(ship["hull"]) * float(rewards["damage"])))
+
+
+## The first fleet into a discovery rolls on its outcome table and gets the rewards (_grant), plus
+## "ambush" (hostiles beside the fleet) and "event" (a find that asks for a decision).
 func _claim_discovery(fleet: Fleet, find: Dictionary) -> void:
 	state.discoveries.erase(find["id"])
 	var def: Dictionary = data.discoveries.get(find["kind"], {})
@@ -1440,38 +1545,7 @@ func _claim_discovery(fleet: Fleet, find: Dictionary) -> void:
 			break
 	var rewards: Dictionary = outcome.get("rewards", {}).duplicate()
 	var faction := fleet.owner
-	var stock: Dictionary = state.resources[faction]
-	for k in DepositRules.stockpiled(data):
-		if rewards.has(k):
-			stock[k] = int(stock.get(k, 0)) + int(rewards[k])
-	if rewards.has("research"):
-		var r: Dictionary = state.research[faction]
-		r["progress"] = int(r["progress"]) + int(rewards["research"])
-	if rewards.has("ship"):
-		var unit_def: Dictionary = data.units[rewards["ship"]]
-		if fleet.ships.size() < EmpireRules.MAX_FLEET_SIZE:
-			fleet.ships.append({"uid": state.make_uid("ship"), "unit": rewards["ship"],
-					"name": "%s %d" % [unit_def.get("name", rewards["ship"]), state.next_uid],
-					"hull": int(unit_def["stats"]["max_hull"])})
-		else:
-			rewards.erase("ship")
-			rewards["alloys"] = int(rewards.get("alloys", 0)) + 40
-			stock["alloys"] = int(stock["alloys"]) + 40
-	if rewards.has("item"):
-		state.inventory[faction].append(rewards["item"])
-	if rewards.has("intel"):
-		var explored: Dictionary = state.explored[faction]
-		for c in state.grid.cells_within(find["cell"], int(rewards["intel"])):
-			explored[c] = true
-	if rewards.has("xp"):
-		var commander := state.commander_of(fleet)
-		if commander != null:
-			_grant_xp(commander, int(rewards["xp"]))
-		else:
-			rewards.erase("xp")
-	if rewards.has("damage"):
-		for ship in fleet.ships:
-			ship["hull"] = maxi(1, int(ship["hull"]) - ceili(int(ship["hull"]) * float(rewards["damage"])))
+	_grant(faction, rewards, fleet, find["cell"])
 	if rewards.has("ambush"):
 		# Uh oh: it was bait, or something was sleeping in there. Hostiles appear right beside the fleet.
 		var spec: Dictionary = rewards["ambush"] if rewards["ambush"] is Dictionary else {}
@@ -1774,6 +1848,11 @@ func _run_economy(faction_id: String) -> void:
 			emit({"type": GalaxyEvents.BUILDING_COMPLETED, "planet": planet.id, "building": planet.queue["item"],
 					"body": planet.queue.get("body", "")})
 			planet.queue = {}
+		elif planet.queue["kind"] == ModuleRules.KIND:
+			var order := planet.queue
+			planet.queue = {}
+			if ModuleRules.cell_error(self, planet, ModuleRules.cell_of(order["body"])).is_empty():
+				ModuleRules.finish(self, planet, order["item"], order["body"])
 		elif planet.queue["kind"] == "megaproject":
 			_complete_megaproject(planet, faction_id)
 		elif _launch_ship(planet, planet.queue["item"]):
@@ -1816,7 +1895,7 @@ func _grow_colonies(faction_id: String) -> void:
 		if planet.is_blockaded():
 			continue  # no growth under blockade
 		for b in planet.colonies():
-			var rate := EmpireRules.growth_rate(self, b, faction_id)
+			var rate := EmpireRules.growth_rate(self, b, faction_id, planet)
 			if rate <= 0.0:
 				b["growth"] = 0.0
 				continue
@@ -2031,6 +2110,9 @@ func _build_reason(planet: Planet, entry: Dictionary) -> String:
 	for option in EmpireRules.build_options(self, planet):
 		if option["kind"] == entry["kind"] and option["id"] == entry["item"] \
 				and (entry["kind"] != "building" or str(entry.get("body", "")).is_empty() or option["body"] == entry["body"]):
+			if entry["kind"] == ModuleRules.KIND and not str(entry.get("body", "")).is_empty() \
+					and not ModuleRules.cell_error(self, planet, ModuleRules.cell_of(entry["body"])).is_empty():
+				return "The hex is taken"
 			if option["ok"]:
 				return ""
 			reason = option["reason"]
@@ -2109,6 +2191,8 @@ func _start_build(planet: Planet, faction_id: String, kind: String, item_id: Str
 			source = data.buildings[cmd.item_id]
 		"megaproject":
 			source = data.megaprojects[cmd.item_id]
+		ModuleRules.KIND:
+			source = data.modules[cmd.item_id]
 		_:
 			source = data.units[cmd.item_id].get("strategic", {})
 	var cost := EmpireRules.cost_of(self, source.get("cost", {}))
@@ -2125,6 +2209,8 @@ func _start_build(planet: Planet, faction_id: String, kind: String, item_id: Str
 			if option["kind"] == "building" and option["id"] == cmd.item_id and option["ok"]:
 				body_id = option["body"]
 				break
+	if cmd.kind == ModuleRules.KIND and body_id.is_empty():
+		body_id = ModuleRules.key(ModuleRules.best_cell(self, planet, cmd.item_id)["cell"])
 	planet.queue = {"kind": cmd.kind, "item": cmd.item_id, "body": body_id, "progress": 0, "turns": turns}
 	emit({"type": GalaxyEvents.BUILD_QUEUED, "planet": planet.id, "kind": cmd.kind, "item": cmd.item_id,
 			"turns": turns})
@@ -2301,6 +2387,9 @@ func _advance_order(fleet: Fleet) -> void:
 	if order.get("action", "") == "goto":
 		_advance_goto(fleet)
 		return
+	if order.get("action", "") == FoundStationCommand.ACTION:
+		_advance_settler(fleet)
+		return
 	var target: Planet = state.planets.get(order.get("planet", ""))
 	if target == null:
 		_fail_order(fleet, "the target is gone")
@@ -2404,6 +2493,29 @@ func _advance_goto(fleet: Fleet) -> void:
 		fleet.order = order  # still on its way
 
 
+## A Colony Ship on its way to found a station: it flies on, and founds it when it gets there.
+func _advance_settler(fleet: Fleet) -> void:
+	var order := fleet.order
+	var to := Vector2i(int(order["cell"][0]), int(order["cell"][1]))
+	var error := SiteRules.found_error(self, fleet.owner, to)
+	if not error.is_empty():
+		_fail_order(fleet, error.to_lower())
+		return
+	var id := fleet.id
+	var owner := fleet.owner
+	if fleet.cell != to:
+		_advance_goto(fleet)
+		if not state.fleets.has(id) or not state.pending_battle.is_empty():
+			return
+		if fleet.cell != to and fleet.order.is_empty() and fleet.moves_left <= 0:
+			fleet.order = order
+	if fleet.cell == to:
+		fleet.order = {}
+		_do_found_station(FoundStationCommand.new(owner, id, order["ship"]))
+	elif not fleet.order.is_empty():
+		fleet.order = order
+
+
 func _fail_order(fleet: Fleet, reason: String) -> void:
 	emit({"type": GalaxyEvents.ORDER_FAILED, "fleet": fleet.id, "ship": fleet.order.get("ship", ""),
 			"planet": fleet.order.get("planet", ""), "reason": reason})
@@ -2461,6 +2573,34 @@ func _found_colony(planet: Planet, b: Dictionary, faction_id: String) -> void:
 			"claimed": claimed, "capital": capital})
 	if claimed:
 		emit({"type": GalaxyEvents.SYSTEM_CLAIMED, "planet": planet.id, "faction": faction_id, "how": "colony"})
+	_update_explored()
+
+
+func _do_found_station(cmd: FoundStationCommand) -> void:
+	var fleet: Fleet = null
+	if cmd.fleet_id.is_empty():
+		var where := SystemRules.locate_ship(self, cmd.faction_id, cmd.ship_uid)
+		fleet = _launch_civilian(where["planet"], where["ship"])
+		if fleet == null:
+			return
+	else:
+		fleet = state.fleets[cmd.fleet_id]
+	if cmd.cell != FoundStationCommand.HERE and cmd.cell != fleet.cell:
+		if fleet.ships.size() > 1:
+			fleet = _detach_ship(fleet, cmd.ship_uid)
+		fleet.order = {"ship": cmd.ship_uid, "action": FoundStationCommand.ACTION, "cell": [cmd.cell.x, cmd.cell.y]}
+		emit({"type": GalaxyEvents.ORDER_SET, "fleet": fleet.id, "ship": cmd.ship_uid, "action": FoundStationCommand.ACTION, "cell": cmd.cell})
+		_advance_order(fleet)
+		return
+	var cell := fleet.cell
+	for ship in fleet.ships.duplicate():
+		if ship["uid"] == cmd.ship_uid:
+			_remove_ship(fleet, ship)
+			break
+	var planet := SiteRules.found(self, cmd.faction_id, cell)
+	emit({"type": GalaxyEvents.STATION_FOUNDED, "planet": planet.id, "faction": cmd.faction_id, "cell": cell, "fleet": cmd.fleet_id})
+	emit({"type": GalaxyEvents.COLONY_FOUNDED, "planet": planet.id, "body": planet.bodies[0]["id"], "faction": cmd.faction_id,
+			"claimed": true, "capital": false})
 	_update_explored()
 
 
@@ -3008,7 +3148,27 @@ func _reveal_around(fleet: Fleet) -> void:
 		explored[c] = true
 		seen[c] = true
 	_record_intel(fleet.owner, seen)
+	_find_wonders(fleet.owner, seen, fleet)
 	_update_survey(fleet.owner)
+
+
+## Wonders of space (data/strategic/wonders.json) a faction sets eyes on: every power that finds one is
+## told; the first in the whole sector to find it also gets its "first" rewards.
+func _find_wonders(faction_id: String, seen: Dictionary, fleet: Fleet = null) -> void:
+	if state.faction(faction_id).get("role", "major") != "major":
+		return
+	for w: Dictionary in state.wonders.values():
+		if w["found"].has(faction_id) or not seen.has(w["cell"]):
+			continue
+		w["found"][faction_id] = state.turn_number
+		var first: bool = str(w["first"]).is_empty()
+		var rewards := {}
+		if first:
+			w["first"] = faction_id
+			rewards = data.wonders.get(w["kind"], {}).get("first", {}).duplicate(true)
+			_grant(faction_id, rewards, fleet, w["cell"])
+		emit({"type": GalaxyEvents.WONDER_FOUND, "faction": faction_id, "wonder": w["kind"], "cell": w["cell"],
+				"first": first, "rewards": rewards, "fleet": fleet.id if fleet != null else ""})
 
 
 ## Surveys (campaigns with "survey": true): a major power learns a body's traits once one of its
@@ -3049,6 +3209,7 @@ func _update_explored() -> void:
 		for c: Vector2i in vis:
 			explored[c] = true
 		_record_intel(f["id"], vis)
+		_find_wonders(f["id"], vis)
 	_update_survey()
 	_detect_contacts()
 

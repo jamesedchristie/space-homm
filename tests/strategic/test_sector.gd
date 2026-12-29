@@ -211,7 +211,7 @@ func test_galaxy_map_keeps_secrets() -> void:
 	e.state.known_systems["patrol"][kesh_home.system_id] = true
 	view._survey()
 	var info: Dictionary = view._info[kesh_home.system_id]
-	assert_true(info["bodies"].size() > 5, "now its worlds are charted")
+	assert_true(info["bodies"].is_empty(), "the star is on the charts, its worlds have to be found")
 	assert_true(info["owners"].is_empty() and info["home_of"] == "" and info["fleets"].is_empty(), "but not who is there")
 	e.state.explored["patrol"][kesh_home.cell] = true
 	e._update_explored()

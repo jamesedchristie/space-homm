@@ -45,6 +45,9 @@ var pending_mission: Dictionary = {}
 ## id -> {"id", "kind" (data/strategic/discoveries.json), "cell": Vector2i}: one-time
 ## finds (salvage, signals, caches) claimed by the first fleet to fly in.
 var discoveries: Dictionary = {}
+## Wonders of space: kind (data/strategic/wonders.json) -> {"kind", "cell", "found": {faction id: turn},
+## "first": the faction that found it first ("" while unfound)}. One of each at most.
+var wonders: Dictionary = {}
 ## Heroes downed on missions die instead of being injured or captured.
 var permadeath := false
 
@@ -177,6 +180,13 @@ func discovery_at(cell: Vector2i) -> Dictionary:
 	for d: Dictionary in discoveries.values():
 		if d["cell"] == cell:
 			return d
+	return {}
+
+
+func wonder_at(cell: Vector2i) -> Dictionary:
+	for w: Dictionary in wonders.values():
+		if w["cell"] == cell:
+			return w
 	return {}
 
 

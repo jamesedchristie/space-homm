@@ -81,6 +81,8 @@ and press **F6** (run current scene).
 | `T` / research chip | Tech tree: every technology by era, with the turns it would take; click one to research it (a tech always takes a few turns, and costs more the more you know) |
 | Attention list (top left) | What needs you this turn: research to choose, idle systems, heroes waiting, debt. Click to jump there |
 | `A` | Toggle autoplay (AI plays your faction too) |
+| `Y` | Show what every explored hex gives |
+| `F` | Found a colony or a space station where the selected Colony Ship stands |
 | `V` | Switch between the 2.5D (3D) and top-down (2D) galaxy map |
 | Mouse wheel / `Q` `R` / right-drag / arrows / middle-drag | 3D map: zoom / rotate / rotate and tilt / pan / pan |
 
@@ -251,6 +253,32 @@ commander, one row per ship (class chip, hull bar) or per body (development, dep
 the tooltips. On the system map only colonies (and enemy bases) carry full banners; mines, research
 stations and outposts show a small icon tag, with names when you hover or zoom in.
 
+### Living space
+
+Space is a coloured map worth reading, not a backdrop.
+
+- **Regions.** Every star system is filled with its own mix: violet nebulae (research), ember nebulae and
+  rubble (alloys), verdant blooms (growth), ice fields (volatiles), crystal reefs (rare elements), sunlit
+  reaches near the star (credits), ion storms. Point at a hex to see what it gives.
+- **People work hexes.** Each colony works as many of the hexes within 2 of it as it has people, best
+  first. Little lights run between a colony and the hexes it works. Click a colony of yours to see its
+  hexes; **Y** shows the yields of everything you've explored.
+- **Wonders of space.** One in every system, eleven kinds: a black hole, a pulsar, a leviathan's bones, a
+  shattered world... The first empire to find one gets a prize, and whoever settles within 2 hexes
+  keeps its bonus. Nobody can build there or fly through it.
+- **Unknown worlds.** You start knowing your own world and little else. Planets, belts and moons are
+  found by flying there.
+- **Space stations.** A Colony Ship can settle a world, or found a **space station** on any open hex, at
+  least 3 hexes from another colony. Select one and the map shows where it would thrive: gold is superb,
+  green rich, blue good. Point at a hex to see what 5 people would bring in. **F** founds it where
+  the ship stands; **Send to...** and a click flies there and founds it. A station grows new wheels,
+  gardens and solar wings as its people multiply.
+- **Modules.** A colony or station builds **modules** on the hexes round it (the **Modules** tab): Sun
+  Farm, Ore Works, Observatory, Garden Ring, Ice Harvester, Resonator, Trade Spindle and Bastion. You
+  pick the hex, and the neighbours decide the yield: a Sun Farm wants sunlight on every side, an
+  Observatory a wonder next door, a Trade Spindle other modules. One of each kind per colony, and one
+  more module for every 2 people.
+
 ### Your home system
 
 Every system of the sector is a full star system map, generated from the seed. Yours is where the game
@@ -268,8 +296,8 @@ starts.
   its owner's banner. Click a body you hold (or a ship parked on one, then **S**) to open it: a close-up
   of that one world with your ships in orbit and its build options.
 - **Survey.** A body's traits (rich deposits, ruins, subsurface ocean, ...) and strategic deposits stay hidden
-  until one of your ships has been at or next to it ("Deposits: ?"). The bodies themselves are charted (you have
-  telescopes), and so is the sun; the rest of the system is fog until you fly out.
+  until one of your ships has been at or next to it ("Deposits: ?"). Only your homeworld and the sun are
+  charted; everything else is out in the dark until you fly there.
 - **Strategic resources** (see below): volatiles lie close to home, rare elements a little farther out, and
   exotic matter in exactly one place, out in the contested dark next to a hostile base. Hyperdrive burns 16
   exotic matter and 30 volatiles, so you have to get out there, hold it and extract it.
@@ -626,6 +654,11 @@ CI runs the tests and both smoke tests on every push (`.github/workflows/tests.y
   `planet_traits.json`. Strategic resources: `kind: "strategic"` in `data/empire/resources.json`; any `cost` may
   name them, buildings `extracts` them (`needs_deposit`, `replaces`), techs may have `cost_resources`, campaign
   bodies may list `deposits` and a campaign `strategic_cost_mul`.
+- **Living space:** a campaign with `"living_space": true`. Regions are terrain with `yields`, a `style` and
+  colours in `terrain.json`; bodies have `hex_yields`; wonders are `data/strategic/wonders.json` (yields on
+  its hex, `near` for the hexes beside it, `first` prize, `effects` for its holder) with a 3D builder in
+  `wonder_3d.gd`; modules are `data/empire/modules.json` (`yields`, `adjacent` rules, cost) with a model in
+  `station_kit.gd`. `system_generate` lists `archetypes` and `regions`.
 - **Heroes:** classes, items, traits and XP thresholds in `data/heroes/`; named heroes, starting
   inventory and anomalies in the campaign file.
 - **Economy:** `data/empire/` (resources, buildings with `on: [body categories]` or

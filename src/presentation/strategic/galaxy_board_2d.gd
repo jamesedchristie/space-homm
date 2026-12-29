@@ -32,13 +32,17 @@ func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: Strin
 	map_view.visible = true
 	map_view.setup(engine.state.grid, "", _cells)
 	for p: Planet in engine.state.planets.values():
-		if not shows_cell(p.cell):
-			continue
-		var pv := PlanetView.new()
-		planets_layer.add_child(pv)
-		pv.setup(p, data, engine.is_system_scale())
-		pv.position = map_view.cell_center(p.cell) + PLANET_OFFSET
-		planet_views[p.id] = pv
+		_add_planet_view(p)
+
+
+func _add_planet_view(p: Planet) -> void:
+	if not shows_cell(p.cell) or planet_views.has(p.id):
+		return
+	var pv := PlanetView.new()
+	planets_layer.add_child(pv)
+	pv.setup(p, data, engine.is_system_scale())
+	pv.position = map_view.cell_center(p.cell) + PLANET_OFFSET
+	planet_views[p.id] = pv
 
 
 func teardown() -> void:
@@ -83,8 +87,20 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 		view.position = map_view.cell_center(fleet.cell) + FLEET_OFFSET
 		view.visible = not fleet.in_transit() and engine.can_see_fleet(player_faction, fleet, visible_now)
 		view.set_selected(fleet.id == selected_fleet)
+	var markers := {}
+	for w: Dictionary in engine.state.wonders.values():
+		if shows_cell(w["cell"]):
+			markers[w["cell"]] = {"label": "★", "color": Color(str(data.wonders[w["kind"]]["color"])).lightened(0.3)}
+	map_view.set_markers(markers)
+	for id: String in planet_views.keys():
+		if not engine.state.planets.has(id):
+			planet_views[id].queue_free()
+			planet_views.erase(id)
+	for p: Planet in engine.state.planets.values():
+		_add_planet_view(p)
 	for id: String in planet_views:
 		var p: Planet = engine.state.planets[id]
+		planet_views[p.id].visible = engine.is_found(player_faction, p)
 		planet_views[p.id].refresh(p, engine.state, engine.known_owner(player_faction, p, visible_now),
 				engine.intel_level(player_faction, p, visible_now) != "charted")
 	for id: String in anomaly_views.keys():

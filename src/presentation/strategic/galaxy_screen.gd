@@ -125,6 +125,7 @@ func _ready() -> void:
 	hud.system_view.send_ship_requested.connect(func(uid: String) -> void:
 		hud.system_view.close()
 		_start_send(uid))
+	hud.system_view.place_module_requested.connect(_start_placing)
 	hud.system_view.closed.connect(_refresh)
 	hud.system_view.end_turn_requested.connect(func() -> void:
 		if not _busy and _is_human_turn():
@@ -668,6 +669,8 @@ func _strategic_tip(k: String, have: int, gain: int) -> String:
 	var sources := PackedStringArray()
 	var untapped := 0
 	for p: Planet in engine.state.planets.values():
+		if not engine.is_found(player_faction, p):
+			continue
 		for b in p.bodies:
 			var deposits := engine.known_deposits(player_faction, p, b)
 			if not deposits.has(k):
@@ -741,6 +744,15 @@ func _play(events: Array[Dictionary], token: int) -> void:
 					var hit := "Wrecked!" if e.get("razed", false) or not str(e.get("building", "")).is_empty() \
 							else ("Offline %d turns" % int(e["offline"]) if int(e.get("offline", 0)) > 0 else "Plundered!")
 					board.float_text_at_planet(e["planet"], hit, Palette.BAD)
+			GalaxyEvents.STATION_FOUNDED:
+				if e["faction"] == player_faction or _visible.has(e["cell"]):
+					_sync_views()
+					board.pulse(e["cell"], Palette.team_color(engine.state.faction(e["faction"])["team"]))
+			GalaxyEvents.MODULE_COMPLETED:
+				if e["faction"] == player_faction:
+					_sync_views()
+					board.pulse(e["cell"], Color(data.modules[e["module"]]["color"]))
+					board.float_text_at_planet(e["planet"], "%s running" % data.modules[e["module"]]["name"], Palette.GOOD)
 			GalaxyEvents.COLONY_FOUNDED, GalaxyEvents.JOB_COMPLETED:
 				board.refresh_planet(e["planet"])
 				if e["faction"] == player_faction and _visible.has(engine.state.planets[e["planet"]].cell):
@@ -792,6 +804,11 @@ func _play(events: Array[Dictionary], token: int) -> void:
 					if not autoplay:
 						hud.ask(e["name"], "%s\n\n%s" % [e["text"], _reward_text(e["rewards"])], [{"id": "ok", "label": "Continue"}])
 						await hud.dialog_choice
+			GalaxyEvents.WONDER_FOUND:
+				if e["faction"] == player_faction:
+					_sync_views()
+					if not autoplay:
+						await _wonder_card(e)
 			GalaxyEvents.POP_GREW:
 				if engine.state.planets[e["planet"]].owner == player_faction and _visible.has(engine.state.planets[e["planet"]].cell):
 					board.float_text_at_planet(e["planet"], "+1 pop" + (" · room to build" if e.get("new_slot", false) else ""), Palette.GOOD)
@@ -1097,6 +1114,9 @@ func _refresh() -> void:
 		if _hover != null and _reach.has(_hover) and _hover != fleet.cell:
 			path = Pathfinding.path_to(_reach, _hover)
 
+	_update_lens()
+	if not _placing.is_empty():
+		move_cells.clear()
 	board.set_highlights(move_cells, _attack_cells, path)
 	board.set_active_cell(fleet.cell if fleet != null and board.is_fleet_shown(fleet.id) else null)
 	board.set_hover(_hover)
@@ -1293,6 +1313,8 @@ func _hint_text(human: bool, fleet: Fleet) -> String:
 				else "%s is moving..." % engine.state.current_faction()["name"]
 	var text := ""
 	var order_text := _order_hint()
+	if not _placing.is_empty():
+		return _lens_text()
 	if not order_text.is_empty():
 		text = order_text
 	elif fleet == null:
@@ -1304,7 +1326,7 @@ func _hint_text(human: bool, fleet: Fleet) -> String:
 		text = "Click: select %s.  Shift-click: merge into it (%d moves)" % [engine.state.fleet_at(_hover).name, _reach[_hover]["cost"]]
 	elif _hover != null and _hover in _attack_cells:
 		var target_fleet := engine.state.fleet_at(_hover)
-		var target_system := engine.state.planet_at(_hover)
+		var target_system := _planet_seen_at(_hover)
 		if target_fleet != null:
 			text = "Attack %s here" % target_fleet.name
 		elif target_system != null:
@@ -1325,7 +1347,7 @@ func _hint_text(human: bool, fleet: Fleet) -> String:
 	else:
 		text = "%s: click anywhere to move (far away sets a course)" % fleet.name
 	if _hover != null:
-		var planet := engine.state.planet_at(_hover)
+		var planet := _planet_seen_at(_hover)
 		if planet != null and engine.is_system_scale():
 			var bdef: Dictionary = data.body_types.get(planet.bodies[0]["type"], {}) if not planet.bodies.is_empty() else {}
 			text += "   ·   %s, %s%s" % [planet.name, bdef.get("name", "body").to_lower(),
@@ -1339,10 +1361,25 @@ func _hint_text(human: bool, fleet: Fleet) -> String:
 		if not find.is_empty() and engine.explored_cells(player_faction).has(_hover):
 			var fdef: Dictionary = data.discoveries.get(find["kind"], {})
 			text += "   ·   %s: %s" % [fdef.get("name", ""), fdef.get("description", "")]
+		var standing: Dictionary = ModuleRules.all(engine).get(_hover, {}) if HexRules.enabled(engine) else {}
+		if not standing.is_empty() and engine.explored_cells(player_faction).has(_hover):
+			text += "   ·   %s of %s: %s" % [data.modules[standing["id"]]["name"], engine.state.planets[standing["planet"]].name,
+					SiteLens.yields_text(data, ModuleRules.forecast(engine, standing["id"], _hover)["yields"])]
 		var terrain := engine.state.grid.terrain_def(_hover)
-		if not terrain.is_empty() and engine.explored_cells(player_faction).has(_hover):
-			text += "   ·   %s: %s" % [terrain.get("name", ""), terrain.get("description", "")]
+		if standing.is_empty() and not terrain.is_empty() and engine.explored_cells(player_faction).has(_hover):
+			var wonder := engine.state.wonder_at(_hover)
+			if wonder.is_empty():
+				text += "   ·   %s: %s" % [terrain.get("name", ""), terrain.get("description", "")]
+			else:
+				var wdef: Dictionary = data.wonders[wonder["kind"]]
+				text += "   ·   %s, a wonder of space. Colony within 2 hexes: %s" % [wdef["name"], wdef.get("effect_text", "")]
 	return text
+
+
+## The body on a hex, if the player has found it yet.
+func _planet_seen_at(cell: Vector2i) -> Planet:
+	var p := engine.state.planet_at(cell)
+	return p if p != null and engine.is_found(player_faction, p) else null
 
 
 ## ", volatiles (good), exotic matter (rich)" for a surveyed body's deposits in the hover hint.
@@ -1407,6 +1444,78 @@ func _cycle_colonies() -> void:
 	_refresh()
 
 
+# --- The lens: settling, placing modules, what hexes give (SiteLens) -----------------
+
+## The module being placed on the map: {"planet", "module"} or {}.
+var _placing := {}
+## Y: what every explored hex gives.
+var _yield_lens := false
+var _lens_key := ""
+var _lens := {}
+
+
+func _sending_settler() -> bool:
+	var ship := _order_ship()
+	return not ship.is_empty() and Fleet.role_of(data, ship["unit"]) == "colony"
+
+
+## Picks a hex for a module of `planet_id` (from the colony screen's Modules tab).
+func _start_placing(planet_id: String, module_id: String) -> void:
+	var planet: Planet = engine.state.planets.get(planet_id)
+	if planet == null or _busy or not _is_human_turn():
+		return
+	hud.system_view.close()
+	_placing = {"planet": planet_id, "module": module_id}
+	_send_uid = ""
+	selected_fleet = ""
+	selected_planet = planet_id
+	board.focus_cell(planet.cell)
+	hud.log_line(UiKit.color_tag("Pick a hex for the %s: the pips say what it would bring (Esc cancels)." % data.modules[module_id]["name"], Palette.TEXT_DIM))
+	_refresh()
+
+
+func _update_lens() -> void:
+	if not HexRules.enabled(engine):
+		return
+	var human := not _busy and _is_human_turn()
+	var hovered: Variant = _hover if _hover != null and engine.explored_cells(player_faction).has(_hover) else null
+	if not human:
+		_placing = {}
+	if not _placing.is_empty() and engine.state.planets.has(_placing["planet"]):
+		board.set_lens(SiteLens.placing(engine, engine.state.planets[_placing["planet"]], _placing["module"]))
+		return
+	var settling := human and _sending_settler()
+	var key := "%s|%s|%d|%d|%s|%s" % [settling, _yield_lens, _state_version, engine.state.turn_number, board.shown_system, selected_planet]
+	if key != _lens_key or engine.hex_cache.is_empty():
+		_lens_key = key
+		var colony: Planet = engine.state.planets.get(selected_planet)
+		if settling:
+			_lens = SiteLens.settling(engine, player_faction, board.shown_cells())
+		elif _yield_lens:
+			_lens = SiteLens.all_yields(engine, player_faction, board.shown_cells())
+		elif colony != null and colony.owner == player_faction and colony.has_colony():
+			_lens = SiteLens.colony(engine, colony)
+		else:
+			_lens = {}
+	if settling and hovered != null and engine.state.planet_at(hovered) == null:
+		var over := _lens.duplicate()
+		over.merge(SiteLens.site(engine, player_faction, hovered), true)
+		board.set_lens(over)
+		return
+	board.set_lens(_lens)
+
+
+## The hint line while placing or settling, "" otherwise.
+func _lens_text() -> String:
+	if _hover == null:
+		return "Pick a hex for the %s. Esc cancels." % data.modules[_placing["module"]]["name"] if not _placing.is_empty() else ""
+	if not _placing.is_empty() and engine.state.planets.has(_placing["planet"]):
+		return SiteLens.placing_text(engine, engine.state.planets[_placing["planet"]], _placing["module"], _hover)
+	if HexRules.enabled(engine) and _sending_settler() and _planet_seen_at(_hover) == null and engine.explored_cells(player_faction).has(_hover):
+		return SiteLens.site_text(engine, player_faction, _hover)
+	return ""
+
+
 # --- One-click orders for civilian ships (OrderShipCommand) ------------------------
 
 ## A ship picked with "Send to..." (or an idle-worker attention item): the next click on a world
@@ -1416,6 +1525,11 @@ var _send_uid := ""
 
 func _start_send(uid: String) -> void:
 	_send_uid = uid
+	_placing = {}
+	if _sending_settler():
+		hud.log_line(UiKit.color_tag("Pick a world, or a bright hex for a space station (Esc cancels).", Palette.TEXT_DIM))
+		_refresh()
+		return
 	hud.log_line(UiKit.color_tag("Click a world for it to work on (Esc cancels).", Palette.TEXT_DIM))
 	_refresh()
 
@@ -1443,7 +1557,12 @@ func _order_at(cell: Variant) -> Dictionary:
 	var ship := _order_ship()
 	if ship.is_empty():
 		return {}
-	var planet := engine.state.planet_at(cell)
+	var planet := _planet_seen_at(cell)
+	if planet == null and not _send_uid.is_empty() and Fleet.role_of(data, ship["unit"]) == "colony" and HexRules.enabled(engine):
+		# An open hex: fly there and found a station.
+		var where := SystemRules.locate_ship(engine, player_faction, ship["uid"])
+		var found := FoundStationCommand.new(player_faction, where["fleet"].id if where.has("fleet") else "", ship["uid"], cell)
+		return {"ship": ship["uid"], "station": found, "label": "Found a station"} if engine.validate(found).is_empty() else {}
 	if planet == null or planet.bodies.size() != 1 and not engine.is_system_scale():
 		return {}
 	if planet == null or planet.bodies.is_empty():
@@ -1468,6 +1587,9 @@ func _order_hint() -> String:
 	if ship.is_empty():
 		return ""
 	var order := _order_at(_hover)
+	if order.has("station"):
+		var away := _turns_to(_hover)
+		return "Click: found a station (%s). %s" % ["here" if away == 0 else ("%d turn%s away" % [away, "" if away == 1 else "s"]), _lens_text()]
 	if not order.is_empty():
 		var planet: Planet = engine.state.planets[order["planet"]]
 		var turns := _turns_to(planet.cell)
@@ -1475,7 +1597,8 @@ func _order_hint() -> String:
 				"here" if turns == 0 else ("%d turn%s away" % [turns, "" if turns == 1 else "s"]),
 				"" if not _send_uid.is_empty() else ". Shift-click just moves."]
 	if not _send_uid.is_empty():
-		return "Click a world for %s to work on. Esc or right-click cancels." % ship["name"]
+		var why := _lens_text()
+		return why if not why.is_empty() else "Click a world%s for %s. Esc or right-click cancels." % [" or a bright hex" if _sending_settler() else " to work on", ship["name"]]
 	return ""
 
 
@@ -1586,7 +1709,11 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 			row["tag"] = def.get("name", role)
 			row["tag_color"] = Palette.GOOD
 		card["rows"].append(row)
-	if mine and fleet.order.get("action", "") == "goto":
+	if mine and fleet.order.get("action", "") == FoundStationCommand.ACTION:
+		var to := Vector2i(int(fleet.order["cell"][0]), int(fleet.order["cell"][1]))
+		card["notes"].append({"text": "Orders: found a station, %d turn%s away. A manual move cancels them." % [
+				maxi(engine.travel_turns(fleet, to), 1), "" if engine.travel_turns(fleet, to) == 1 else "s"], "color": Palette.ACTIVE})
+	elif mine and fleet.order.get("action", "") == "goto":
 		var to := Vector2i(int(fleet.order["cell"][0]), int(fleet.order["cell"][1]))
 		var dest := engine.state.planet_at(to)
 		card["notes"].append({"text": "On course%s: %d turn%s to go. It flies on by itself each turn." % [
@@ -1669,6 +1796,11 @@ func _civilian_actions(fleet: Fleet) -> Array:
 								"label": ("Build %s" % o["name"]) + ("" if planet.bodies.size() == 1 else " on %s" % b["name"]),
 								"disabled": not o["ok"], "tooltip": "%s, %d turns%s. (B builds the first)" % [EmpireRules.cost_text(engine, o["cost"]),
 									o["turns"], "" if o["ok"] else "\n" + str(o["reason"])]})
+		if role == "colony" and planet == null and HexRules.enabled(engine) and SiteRules.found_error(engine, player_faction, fleet.cell).is_empty():
+			var worth := SiteRules.survey(engine, player_faction, fleet.cell)
+			out.append({"id": "found:station:%s" % ship["uid"], "label": "Found station here (F)",
+					"tooltip": "%s becomes a space station on this hex.\n%s" % [ship["name"], SiteLens.site_text(engine, player_faction, fleet.cell)],
+					"color": SiteLens.GRADE_COLORS[SiteRules.grade(worth["score"])["text"]]})
 		out.append({"id": "send:%s" % ship["uid"], "label": "Send %s to..." % ship["name"] if fleet.ships.size() > 1 else "Send to...",
 				"tooltip": "Pick a world anywhere: the ship flies there and gets to work on its own."})
 	return out
@@ -1775,6 +1907,9 @@ func _on_card_action(id: String) -> void:
 	var parts := id.split(":")
 	match parts[0]:
 		"found":
+			if parts[1] == "station":
+				_submit(FoundStationCommand.new(player_faction, selected_fleet, parts[2]))
+				return
 			_submit(OrderShipCommand.new(player_faction, parts[1], parts[2], parts[3], OrderShipCommand.FOUND))
 		"job":
 			_submit(OrderShipCommand.new(player_faction, parts[1], parts[2], parts[3], OrderShipCommand.JOB, parts[4]))
@@ -2158,6 +2293,28 @@ func _mission_report(events: Array[Dictionary]) -> String:
 
 
 ## "+45 alloys, Interceptor joins the fleet, map revealed (radius 4)".
+## The card that greets a wonder: the thing itself turning in 3D, what it is, what being first
+## brought you and what settling near it would.
+func _wonder_card(e: Dictionary) -> void:
+	var def: Dictionary = data.wonders[e["wonder"]]
+	var color := Color(str(def["color"])).lightened(0.35)
+	board.focus_cell(e["cell"])
+	var picture := WonderShowcase.new()
+	picture.setup(e["wonder"], data)
+	var lines := PackedStringArray(["[i]%s[/i]" % def["lore"]])
+	if e.get("first", false):
+		lines.append(UiKit.color_tag("First to find it:", Palette.ACTIVE) + " " + _reward_text(e["rewards"]))
+	else:
+		lines.append(UiKit.color_tag("Someone has been here before you.", Palette.TEXT_DIM))
+	var yields := PackedStringArray()
+	for k: String in def.get("yields", {}):
+		yields.append("+%s %s" % [str(int(def["yields"][k])), DepositRules.resource_name(data, k).to_lower() if data.resources.has(k) else k])
+	lines.append("%s a colony within 2 hexes. %s%s" % [UiKit.color_tag("Hold it with", color), def.get("effect_text", ""),
+			(" (and %s from its hex)" % ", ".join(yields)) if not yields.is_empty() else ""])
+	hud.ask("Wonder of space: %s" % def["name"], "\n\n".join(lines), [{"id": "ok", "label": "Marvellous"}], Vector2(640, 540), picture)
+	await hud.dialog_choice
+
+
 func _reward_text(r: Dictionary) -> String:
 	var parts := PackedStringArray()
 	for k in DepositRules.stockpiled(data):
@@ -2342,10 +2499,14 @@ func _describe(e: Dictionary) -> String:
 				var dest := s.planet_at(e["cell"])
 				return "%s sets course%s (%d turns)" % [s.fleets[e["fleet"]].name, " for " + dest.name if dest != null else "",
 						maxi(engine.travel_turns(s.fleets[e["fleet"]], e["cell"]), 1)]
+			if e.get("action", "") == FoundStationCommand.ACTION:
+				return "%s sets out to found a station (%d turns)" % [s.fleets[e["fleet"]].name, maxi(engine.travel_turns(s.fleets[e["fleet"]], e["cell"]), 1)]
 			return "%s sets course for %s" % [s.fleets[e["fleet"]].name, s.planets[e["planet"]].name]
 		GalaxyEvents.ORDER_FAILED:
 			if not s.fleets.has(e["fleet"]) or s.fleets[e["fleet"]].owner != player_faction:
 				return ""
+			if str(e["planet"]).is_empty():
+				return UiKit.color_tag("%s: orders dropped (%s)" % [s.fleets[e["fleet"]].name, e["reason"]], Palette.BAD)
 			return UiKit.color_tag("%s: orders for %s dropped (%s)" % [s.fleets[e["fleet"]].name,
 					s.planets[e["planet"]].name if s.planets.has(e["planet"]) else "?", e["reason"]], Palette.BAD)
 		GalaxyEvents.PLANET_CAPTURED:
@@ -2355,6 +2516,8 @@ func _describe(e: Dictionary) -> String:
 			if s.planets[e["planet"]].owner != player_faction:
 				return ""
 			var body_name: String = s.planets[e["planet"]].body(e["body"]).get("name", "")
+			if s.planets[e["planet"]].bodies[0]["type"] == SiteRules.TYPE:
+				return ""  # (STATION_FOUNDED says it)
 			return UiKit.color_tag("   %s founded on %s (%s)" % ["Capital" if e["capital"] else "Colony", body_name, s.planets[e["planet"]].name], Palette.GOOD)
 		GalaxyEvents.BODY_SURVEYED:
 			if e["faction"] != player_faction:
@@ -2446,6 +2609,10 @@ func _describe(e: Dictionary) -> String:
 			if e["loot"].is_empty():
 				return UiKit.color_tag("   Raider den taken: no more raiders from %s" % s.planets[e["planet"]].name, Palette.GOOD)
 			return UiKit.color_tag("   Raider den cleared: ", Palette.GOOD) + _reward_text(e["loot"]) + UiKit.color_tag(" in loot", Palette.GOOD)
+		GalaxyEvents.WONDER_FOUND:
+			if e["faction"] != player_faction:
+				return ""
+			return UiKit.color_tag("[b]Wonder found: %s[/b]" % data.wonders[e["wonder"]]["name"], Palette.ACTIVE)
 		GalaxyEvents.DISCOVERY_FOUND:
 			if e["faction"] != player_faction:
 				return ""
@@ -2512,6 +2679,15 @@ func _describe(e: Dictionary) -> String:
 				how = "Tap the exotic matter deposit with Exotic Containment, or build a Particle Collider on a colony (points keep banking)."
 			return UiKit.color_tag("%s is researched but can't complete: %s. %s" % [
 					data.techs[e["tech"]]["name"], e["reason"].to_lower(), how], Palette.BAD)
+		GalaxyEvents.STATION_FOUNDED:
+			if e["faction"] != player_faction:
+				return ""
+			return UiKit.color_tag("[b]%s founded[/b]: a new home among the stars" % s.planets[e["planet"]].name, Palette.GOOD)
+		GalaxyEvents.MODULE_COMPLETED:
+			if e["faction"] != player_faction:
+				return ""
+			return UiKit.color_tag("   %s of %s is running: %s" % [data.modules[e["module"]]["name"], s.planets[e["planet"]].name,
+					SiteLens.yields_text(data, ModuleRules.forecast(engine, e["module"], e["cell"])["yields"])], Palette.GOOD)
 		GalaxyEvents.BUILDING_COMPLETED:
 			if s.planets[e["planet"]].owner != player_faction:
 				return ""
@@ -2660,7 +2836,8 @@ func _describe(e: Dictionary) -> String:
 		GalaxyEvents.BUILD_RUSHED:
 			if e["faction"] != player_faction:
 				return ""
-			var hurried: Dictionary = data.buildings[e["item"]] if e["kind"] == "building" else data.units[e["item"]]
+			var hurried: Dictionary = data.buildings[e["item"]] if e["kind"] == "building" else data.modules[e["item"]] if e["kind"] == ModuleRules.KIND \
+					else data.units[e["item"]]
 			return "   %s at %s rushed for %d credits: finished next turn" % [hurried["name"], s.planets[e["planet"]].name, int(e["credits"])]
 		GalaxyEvents.MARKET_DEAL:
 			if e["faction"] != player_faction:
@@ -2719,11 +2896,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			_on_left_click()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_placing = {}
 			_deselect()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_Y:
+				_yield_lens = not _yield_lens
+				_refresh()
 			KEY_ESCAPE:
-				if _send_uid.is_empty() and _split_ships.is_empty() and selected_fleet.is_empty() and selected_planet.is_empty() and selected_anomaly.is_empty():
+				if not _placing.is_empty():
+					_placing = {}
+					_refresh()
+				elif _send_uid.is_empty() and _split_ships.is_empty() and selected_fleet.is_empty() and selected_planet.is_empty() and selected_anomaly.is_empty():
 					_open_menu()
 				else:
 					_deselect()
@@ -2767,10 +2951,23 @@ func _on_left_click() -> void:
 		return
 	var cell: Vector2i = _hover
 	var fleet: Fleet = engine.state.fleets.get(selected_fleet)
+	if not _placing.is_empty() and not _busy and _is_human_turn():
+		var site: Planet = engine.state.planets.get(_placing["planet"])
+		var wrong := ModuleRules.cell_error(engine, site, cell) if site != null else "?"
+		if wrong.is_empty():
+			var build := QueueBuildCommand.new(player_faction, site.id, ModuleRules.KIND, _placing["module"], ModuleRules.key(cell))
+			_placing = {}
+			_submit(build)
+		else:
+			hud.set_hint(wrong)
+		return
 	if not _busy and _is_human_turn():
 		var order := _order_at(cell) if not _send_uid.is_empty() else {}
 		if not order.is_empty():
 			_send_uid = ""
+			if order.has("station"):
+				_submit(order["station"])
+				return
 			_submit(OrderShipCommand.new(player_faction, order["ship"], order["planet"], order["body"], order["action"]))
 			return
 		if not _send_uid.is_empty():
@@ -2798,8 +2995,8 @@ func _on_left_click() -> void:
 			return
 		# Further than this turn's moves: a standing course (unless clicking a system to select it).
 		if cell != fleet.cell and engine.state.grid.is_passable(cell) and engine.travel_turns(fleet, cell) > 0 \
-				and engine.state.fleet_at(cell) == null and (engine.state.planet_at(cell) == null or Input.is_key_pressed(KEY_SHIFT) \
-				or not engine.state.planet_at(cell).owner in [player_faction]):
+				and engine.state.fleet_at(cell) == null and (_planet_seen_at(cell) == null or Input.is_key_pressed(KEY_SHIFT) \
+				or not _planet_seen_at(cell).owner in [player_faction]):
 			_submit(MoveFleetCommand.new(player_faction, fleet.id, cell))
 			return
 		# Clicking the selected fleet again opens the system it's parked in.
@@ -2813,8 +3010,8 @@ func _on_left_click() -> void:
 	if other != null and engine.can_see_fleet(player_faction, other, _visible):
 		selected_fleet = other.id
 		selected_planet = ""
-	elif engine.state.planet_at(cell) != null:
-		selected_planet = engine.state.planet_at(cell).id
+	elif _planet_seen_at(cell) != null:
+		selected_planet = _planet_seen_at(cell).id
 		selected_fleet = ""
 		# Like a city screen: clicking your own system opens it.
 		if _opens_system(engine.state.planet_at(cell)):

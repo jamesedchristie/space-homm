@@ -43,6 +43,9 @@ func _draw() -> void:
 	for dv: Discovery3D in board.discovery_views.values():
 		if dv.visible:
 			_add_text_item(items, boxes, dv, dv.label_height, dv.display_name, 10, dv.color.lightened(0.2))
+	for wv: Wonder3D in board.wonder_views.values():
+		if wv.visible:
+			_add_text_item(items, boxes, wv, wv.label_height, wv.display_name, 13, wv.color.lightened(0.45))
 	if board.engine.is_sector():
 		for gate in board.solar.gates:
 			_add_text_item(items, boxes, gate, 0.75, "Jump gate", 10, Color(0.5, 0.85, 1.0, 0.85))
@@ -59,6 +62,10 @@ func _draw() -> void:
 		var w := maxf(44.0, font.get_string_size(fv.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x)
 		items.append({"fleet": fv, "at": p})
 		boxes.append(Rect2(p + Vector2(-w / 2.0, -16), Vector2(w, 30)))
+	for mv: Module3D in board.module_views.values():
+		if mv.visible and board.zoom_distance() < MODULE_NAME_ZOOM and not board.lens.has(board.cell_of_view(mv)):
+			_add_text_item(items, boxes, mv, 0.72, mv.display_name, 10, mv.color.lightened(0.35))
+	_draw_lens()
 	_draw_order_lines()
 	var offsets := LabelLayout.resolve(boxes)
 	for i in items.size():
@@ -82,6 +89,77 @@ func _draw() -> void:
 
 
 const BANNER_FONT := 12
+## Module names show when the camera is closer than this.
+const MODULE_NAME_ZOOM := 14.0
+
+
+## The numbers of the board's lens: what each hex gives, as coloured pips, and a word under them.
+func _draw_lens() -> void:
+	var far := board.zoom_distance() > 26.0
+	for c: Vector2i in board.lens:
+		var l: Dictionary = board.lens[c]
+		var at := board.world(c, 0.05)
+		if board.camera.is_position_behind(at):
+			continue
+		var p := board.camera.unproject_position(at)
+		var text: String = l.get("text", "")
+		var strong: bool = l.get("outline", false)
+		if not (l.get("yields", {}) as Dictionary).is_empty():
+			draw_yields(self, board.data, l["yields"], p + Vector2(0, 0 if text.is_empty() else -10), 1.05 if far else 1.45, 1.0 if strong else 0.8)
+		if not text.is_empty() and (strong or not far):
+			var under := not (l.get("yields", {}) as Dictionary).is_empty()
+			_text(p + Vector2(-60, 12 if under else 5), text, 120, 15 if strong else 10, (l["color"] as Color).lightened(0.35))
+
+
+## Yields as pips in their resource's colour, one per unit (a number beside the pip from 4 up; halves
+## and tenths count as a small pip), centred on `at`, on a dark plate.
+static func draw_yields(ci: CanvasItem, data: DataRegistry, yields: Dictionary, at: Vector2, scale: float = 1.0, alpha: float = 1.0) -> void:
+	var font := ThemeDB.fallback_font
+	var groups: Array = []
+	var width := 0.0
+	var r := 4.0 * scale
+	for k: String in yields:
+		var v := float(yields[k])
+		if absf(v) < 0.05:
+			continue
+		var color := Color("7dff9a") if k == HexRules.GROWTH else Color(data.resources.get(k, {}).get("color", "#ffffff"))
+		if k == HexRules.GROWTH:
+			v *= 10.0
+			groups.append([color, 1, "", true])
+			width += r * 2.6
+			continue
+		var whole := floori(v + 0.05)
+		var number := "" if whole <= 3 and absf(v - whole) < 0.06 else ("%d" % whole if absf(v - whole) < 0.06 else "%.1f" % v)
+		var n := 1 if not number.is_empty() else whole
+		groups.append([color, n, number, false])
+		width += r * 2.0 + (n - 1) * r * 1.3 + r * 0.8
+		if not number.is_empty():
+			width += font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, int(12 * scale)).x + 2.0
+	if groups.is_empty():
+		return
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.02, 0.03, 0.06, 0.66 * alpha)
+	box.set_corner_radius_all(int(r * 1.7))
+	ci.draw_style_box(box, Rect2(at + Vector2(-width / 2.0 - r * 0.6, -r * 1.7), Vector2(width + r * 0.9, r * 3.4)))
+	var x := at.x - width / 2.0 + r
+	for g: Array in groups:
+		var c: Color = g[0]
+		if g[3]:
+			# A leaf for growth.
+			ci.draw_colored_polygon(PackedVector2Array([Vector2(x - r, at.y + r), Vector2(x - r * 0.6, at.y - r * 0.7), Vector2(x + r, at.y - r), Vector2(x + r * 0.6, at.y + r * 0.7)]), Color(c, alpha))
+			x += r * 2.6
+			continue
+		for i in int(g[1]):
+			ci.draw_circle(Vector2(x, at.y), r + 1.0, Color(0, 0, 0, 0.8 * alpha))
+			ci.draw_circle(Vector2(x, at.y), r, Color(c, alpha))
+			ci.draw_circle(Vector2(x - r * 0.3, at.y - r * 0.3), r * 0.35, Color(1, 1, 1, 0.65 * alpha))
+			x += r * 1.3
+		x += r * 0.7
+		if not str(g[2]).is_empty():
+			var fs := int(12 * scale)
+			ci.draw_string(font, Vector2(x - r * 0.3, at.y + fs * 0.36), g[2], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(c.lightened(0.45), alpha))
+			x += font.get_string_size(g[2], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0
+		x += r * 0.8
 
 
 ## A dotted course line from each of the player's ships on standing orders to its target.
@@ -95,7 +173,7 @@ func _draw_order_lines() -> void:
 			continue
 		var a: Variant = _project(fv, 0.3)
 		var b: Variant = null
-		if fleet.order.get("action", "") == "goto":
+		if fleet.order.get("action", "") in ["goto", FoundStationCommand.ACTION]:
 			var to := Vector2i(int(fleet.order["cell"][0]), int(fleet.order["cell"][1]))
 			var at := board.world(to, 0.3)
 			b = null if board.camera.is_position_behind(at) else board.camera.unproject_position(at)

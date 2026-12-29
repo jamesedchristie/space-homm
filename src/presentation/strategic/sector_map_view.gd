@@ -161,6 +161,8 @@ func _survey() -> void:
 	for p: Planet in s.planets.values():
 		if not _info.has(p.system_id):
 			continue
+		if not _engine.is_found(_player, p):
+			continue
 		var info: Dictionary = _info[p.system_id]
 		var owner := _engine.known_owner(_player, p, vis)
 		info["bodies"].append({"owner": owner, "colony": owner not in ["", "?"] and p.has_colony()})

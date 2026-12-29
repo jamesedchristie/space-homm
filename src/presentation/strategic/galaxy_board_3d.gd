@@ -16,6 +16,7 @@ const PLANET_OFFSET := Vector3(-0.12, 0, -0.1)
 const FLEET_OFFSET := Vector3(0.44, 0, 0.4)
 const FOG_HEIGHT := 0.32
 const FOG_SHADER := preload("res://src/presentation/shaders/fog_3d.gdshader")
+const LANE_SHADER := preload("res://src/presentation/shaders/lane.gdshader")
 const CLOUD_SHADER := preload("res://src/presentation/shaders/galaxy_cloud_cover.gdshader")
 const NEBULA_SHADER := preload("res://src/presentation/shaders/galaxy_nebula_layer.gdshader")
 ## Mask resolution (pixels per world unit) for the high-quality cloud cover and nebulae.
@@ -34,6 +35,10 @@ var fleet_views: Dictionary = {}    # fleet id -> Fleet3D
 var planet_views: Dictionary = {}   # planet id -> Planet3D
 var anomaly_views: Dictionary = {}  # anomaly id -> Anomaly3D
 var discovery_views: Dictionary = {}  # discovery id -> Discovery3D
+var wonder_views: Dictionary = {}   # wonder kind -> Wonder3D
+var module_views: Dictionary = {}   # hex -> Module3D
+var _lanes: MeshInstance3D  # traffic between colonies and the hexes they work
+var _lanes_key := ""
 
 var _world: Node3D
 var _rig: BoardCamera3D
@@ -48,7 +53,13 @@ var _territory_mesh: MeshInstance3D
 var _hq := false
 var _mask_rect := Rect2()  # world x/z covered by the masks
 var _explored_tex: ImageTexture
+## The explored mask as it was before the last change: the cover melts from one to the other.
+var _before_tex: ImageTexture
+var _explored_image: Image
 var _cloud_mat: ShaderMaterial
+var _layer_mats: Array[ShaderMaterial] = []
+var _reveal_tween: Tween
+var _mask_drawn := false
 var _territory_key := ""
 
 ## System-scale map: the sun, orbits and jump gates (SolarSystem3D) of the system on show; null
@@ -62,6 +73,8 @@ var _hi := Vector3.ZERO
 var _move: Array[Vector2i] = []
 var _attack: Array[Vector2i] = []
 var _path: Array[Vector2i] = []
+## Hexes coloured by set_lens (GalaxyOverlay3D writes the numbers on them).
+var lens: Dictionary = {}
 var _hover: Variant = null
 var _active: Variant = null
 var _fog_key := ""
@@ -79,7 +92,9 @@ func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: Strin
 	_hq = BoardGeometry.high_quality()
 	var system_scale := engine.is_system_scale()
 	_fleet_offset = SYSTEM_FLEET_OFFSET if system_scale else FLEET_OFFSET
-	BoardGeometry.build_environment(_world, true, "solar" if system_scale else "galaxy")
+	var env := BoardGeometry.build_environment(_world, true, "solar" if system_scale else "galaxy")
+	if _hq and system_scale:
+		_paint_sky(env)
 	_rig = BoardCamera3D.new()
 	_rig.pitch = deg_to_rad(55.0)
 	_rig.rotate_right_key = KEY_R
@@ -112,15 +127,7 @@ func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: Strin
 		else:
 			solar.build(self)
 	for p: Planet in engine.state.planets.values():
-		if not shows_cell(p.cell):
-			continue
-		var pv: Planet3D = Body3D.new() if system_scale else Planet3D.new()
-		_world.add_child(pv)
-		pv.setup(p, data)
-		pv.position = body_position(p)
-		planet_views[p.id] = pv
-		if pv is Body3D:
-			(pv as Body3D).aim_light(solar.star_world)
+		_add_planet_view(p)
 	_fx = Fx3D.new()
 	_world.add_child(_fx)
 
@@ -134,8 +141,53 @@ func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: Strin
 	_canvas.add_child(_fx2d)
 
 
+func _add_planet_view(p: Planet) -> void:
+	if not shows_cell(p.cell) or planet_views.has(p.id):
+		return
+	var pv: Planet3D = Body3D.new() if engine.is_system_scale() else Planet3D.new()
+	_world.add_child(pv)
+	pv.setup(p, data)
+	pv.position = body_position(p)
+	planet_views[p.id] = pv
+	if pv is Body3D:
+		(pv as Body3D).aim_light(solar.star_world)
+
+
+## Every star system hangs in a sky of its own: two nebula colours taken from what fills it.
+func _paint_sky(env: Environment) -> void:
+	if env.sky == null or not env.sky.sky_material is ShaderMaterial:
+		return
+	var counts := {}
+	var grid := engine.state.grid
+	for c in _cells:
+		var def := grid.terrain_def(c)
+		if def.has("style") and str(def["style"]) != "light":
+			counts[grid.terrain_at(c)] = int(counts.get(grid.terrain_at(c), 0)) + 1
+	var kinds := counts.keys()
+	kinds.sort_custom(func(a: String, b: String) -> bool: return counts[a] > counts[b] or (counts[a] == counts[b] and a < b))
+	if kinds.is_empty():
+		return
+	var first := Color(str(data.galaxy_terrain[kinds[0]]["color"]))
+	var second := Color(str(data.galaxy_terrain[kinds[mini(1, kinds.size() - 1)]].get("accent", "#4060c0")))
+	var mat := env.sky.sky_material as ShaderMaterial
+	mat.set_shader_parameter("nebula_a", Color(0.10, 0.16, 0.42).lerp(second * 0.6, 0.45))
+	mat.set_shader_parameter("nebula_b", Color(0.30, 0.10, 0.34).lerp(first * 0.55, 0.6))
+	mat.set_shader_parameter("nebula_strength", 1.15)
+	mat.set_shader_parameter("seed", float(absi(hash("%d:%s" % [engine.state.seed_value, shown_system])) % 970) * 0.013)
+
+
 func teardown() -> void:
 	fleet_views.clear()
+	wonder_views.clear()
+	module_views.clear()
+	_lanes = null
+	_lanes_key = ""
+	lens = {}
+	_layer_mats.clear()
+	_explored_tex = null
+	_explored_image = null
+	_mask_drawn = false
+	_synced = false
 	planet_views.clear()
 	solar = null
 	anomaly_views.clear()
@@ -193,7 +245,7 @@ func _build_board() -> void:
 	var rift := BoardGeometry.buffer()
 	for c in _cells:
 		var terrain := grid.terrain_def(c)
-		if grid.terrain_at(c) in ["star", "jump_point", "void"]:
+		if grid.terrain_at(c) in ["star", "jump_point", "void", "landmark"]:
 			continue  # the sun and the dormant gates are SolarSystem3D's; the void between lanes stays empty
 		if not terrain.get("passable", true):
 			# A rift: a dark well with a faint violet lip.
@@ -208,6 +260,11 @@ func _build_board() -> void:
 			BoardGeometry.prism(glass, _cell_poly(c, 0.95), -0.02, 0.0, fill.darkened(0.3), fill)
 		polys.append(_cell_poly(c, 0.95))
 		var decor := Node3D.new()
+		if terrain.has("style"):
+			var props := RegionProps.build(terrain, hash(c) & 0x7fffffff, _hq)
+			if props != null:
+				props.position = world(c)
+				decor.add_child(props)
 		if terrain.get("decoration", "") == "rocks":
 			if _hq:
 				# A real field: clusters of small tumbling rocks (the dust is in the fog volume).
@@ -296,12 +353,37 @@ func _draw_territory(visible_now: Dictionary = {}) -> void:
 ## for nebulae and ion storms, both driven by world-space masks.
 func _build_hq_layers(lo: Vector3, hi: Vector3) -> void:
 	_mask_rect = Rect2(Vector2(lo.x, lo.z), Vector2(hi.x - lo.x, hi.z - lo.z)).grow(2.0)
-	var terrain := _paint_mask(func(c: Vector2i) -> Color:
-		var id := engine.state.grid.terrain_at(c)
-		return Color(1.0 if id == "nebula" else 0.0, 1.0 if id == "ion_storm" else 0.0,
-				1.0 if id == "asteroid_belt" else 0.0, 1.0))
-	var terrain_tex := ImageTexture.create_from_image(terrain)
-	_explored_tex = ImageTexture.create_from_image(_paint_mask(func(_c: Vector2i) -> Color: return Color(0, 0, 0, 1)))
+	# What fills space, as three textures (see galaxy_nebula_layer.gdshader): main colour and density,
+	# second colour, and features. Colours are premultiplied so neighbours melt into each other.
+	var grid := engine.state.grid
+	var region_tex := ImageTexture.create_from_image(_paint_mask(func(c: Vector2i) -> Color:
+		var t := grid.terrain_def(c)
+		if not t.has("style") and grid.terrain_at(c) != "asteroid_belt":
+			return Color(0, 0, 0, 0)
+		var d := float(t.get("density", 0.35))
+		var col := Color(str(t["color"])) if t.has("style") else Color("8a5f3a")
+		return Color(col.r * d, col.g * d, col.b * d, d), Color(0, 0, 0, 0)))
+	var accent_tex := ImageTexture.create_from_image(_paint_mask(func(c: Vector2i) -> Color:
+		var t := grid.terrain_def(c)
+		if not t.has("style") and grid.terrain_at(c) != "asteroid_belt":
+			return Color(0, 0, 0, 0)
+		var d := float(t.get("density", 0.35))
+		var col := Color(str(t.get("accent", "#c08a55")))
+		return Color(col.r * d, col.g * d, col.b * d, d), Color(0, 0, 0, 0)))
+	var feature_tex := ImageTexture.create_from_image(_paint_mask(func(c: Vector2i) -> Color:
+		match str(grid.terrain_def(c).get("style", "")):
+			"storm":
+				return Color(1, 0, 0, 0)
+			"ember":
+				return Color(0, 1, 0, 0)
+			"ice", "crystal":
+				return Color(0, 0, 1, 0)
+			"light":
+				return Color(0, 0, 0, 1)
+		return Color(0, 0, 0, 0), Color(0, 0, 0, 0)))
+	_explored_image = _paint_mask(func(_c: Vector2i) -> Color: return Color(0, 0, 0, 1))
+	_explored_tex = ImageTexture.create_from_image(_explored_image)
+	_before_tex = ImageTexture.create_from_image(_explored_image)
 	var bounds := Vector4(_mask_rect.position.x, _mask_rect.position.y, _mask_rect.size.x, _mask_rect.size.y)
 
 	var quad := MeshInstance3D.new()
@@ -312,12 +394,16 @@ func _build_hq_layers(lo: Vector3, hi: Vector3) -> void:
 	_cloud_mat = ShaderMaterial.new()
 	_cloud_mat.shader = CLOUD_SHADER
 	_cloud_mat.set_shader_parameter("mask", _explored_tex)
+	_cloud_mat.set_shader_parameter("mask_before", _before_tex)
+	_cloud_mat.set_shader_parameter("region_tex", region_tex)
+	_cloud_mat.set_shader_parameter("rumour", 1.0)
 	_cloud_mat.set_shader_parameter("bounds", bounds)
 	quad.material_override = _cloud_mat
 	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world.add_child(quad)
 
-	# Nebulae, ion storms and asteroid dust: three stacked slices (depth, parallax).
+	# The regions themselves: three stacked slices (depth, parallax).
+	var star := world(_star_cell())
 	for k in 3:
 		var slice := MeshInstance3D.new()
 		var sp := PlaneMesh.new()
@@ -326,36 +412,73 @@ func _build_hq_layers(lo: Vector3, hi: Vector3) -> void:
 		slice.position = Vector3(_mask_rect.get_center().x, 0.08 + k * 0.32, _mask_rect.get_center().y)
 		var mat := ShaderMaterial.new()
 		mat.shader = NEBULA_SHADER
-		mat.set_shader_parameter("terrain_mask", terrain_tex)
+		mat.set_shader_parameter("region_tex", region_tex)
+		mat.set_shader_parameter("accent_tex", accent_tex)
+		mat.set_shader_parameter("feature_tex", feature_tex)
 		mat.set_shader_parameter("explored_mask", _explored_tex)
+		mat.set_shader_parameter("explored_before", _before_tex)
+		mat.set_shader_parameter("sun", Vector2(star.x, star.z))
 		mat.set_shader_parameter("bounds", bounds)
 		mat.set_shader_parameter("layer", k / 2.0)
 		slice.material_override = mat
+		_layer_mats.append(mat)
 		slice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_world.add_child(slice)
 
 
-## An image over _mask_rect: each pixel gets fn(cell under it), or black off the map.
-func _paint_mask(fn: Callable) -> Image:
+func _star_cell() -> Vector2i:
+	for c in _cells:
+		if engine.state.grid.terrain_at(c) == "star":
+			return c
+	return Vector2i.ZERO
+
+
+## An image over _mask_rect: each pixel gets fn(cell under it), or `off` off the map.
+func _paint_mask(fn: Callable, off: Color = Color(0, 0, 0, 1)) -> Image:
 	var grid := engine.state.grid
 	var w := maxi(8, int(_mask_rect.size.x * MASK_PPU))
 	var h := maxi(8, int(_mask_rect.size.y * MASK_PPU))
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 1))
+	img.fill(off)
+	var painted := {}  # cell -> colour: fn runs once per hex, not once per pixel
 	for y in h:
 		for x in w:
 			var p := _mask_rect.position + Vector2(x + 0.5, y + 0.5) / MASK_PPU
 			var c := grid.from_pixel(p / SCALE, GridMapView.CELL_SIZE)
-			if _cell_set.has(c):
-				img.set_pixel(x, y, fn.call(c))
+			if not _cell_set.has(c):
+				continue
+			if not painted.has(c):
+				painted[c] = fn.call(c)
+			img.set_pixel(x, y, painted[c])
 	return img
 
 
 func _update_explored_mask(explored: Dictionary, visible_now: Dictionary) -> void:
 	if _explored_tex == null:
 		return
-	_explored_tex.update(_paint_mask(func(c: Vector2i) -> Color:
-		return Color(1.0 if explored.has(c) else 0.0, 1.0 if visible_now.has(c) else 0.0, 0.0, 1.0)))
+	var fresh := _explored_image.get_used_rect().size == Vector2i.ZERO or not _mask_drawn
+	_before_tex.update(_explored_image)
+	_explored_image = _paint_mask(func(c: Vector2i) -> Color:
+		return Color(1.0 if explored.has(c) else 0.0, 1.0 if visible_now.has(c) else 0.0, 0.0, 1.0))
+	_explored_tex.update(_explored_image)
+	if _reveal_tween != null:
+		_reveal_tween.kill()
+		_reveal_tween = null
+	if fresh or not is_inside_tree():
+		_mask_drawn = true
+		_set_reveal(1.0)
+		return
+	# The cover melts away from what was just charted.
+	_set_reveal(0.0)
+	_reveal_tween = create_tween()
+	_reveal_tween.tween_method(_set_reveal, 0.0, 1.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _set_reveal(t: float) -> void:
+	if _cloud_mat != null:
+		_cloud_mat.set_shader_parameter("reveal", t)
+	for m in _layer_mats:
+		m.set_shader_parameter("reveal", t)
 
 
 # --- Sync ---------------------------------------------------------------------
@@ -388,12 +511,21 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 		view.scale = Vector3.ONE * (DOCKED_SCALE if _docked(fleet.cell) else 1.0)
 		view.visible = not fleet.in_transit() and engine.can_see_fleet(player_faction, fleet, visible_now)
 		view.set_selected(fleet.id == selected_fleet)
+	for id: String in planet_views.keys():
+		if not engine.state.planets.has(id):
+			planet_views[id].queue_free()
+			planet_views.erase(id)
+	for p: Planet in engine.state.planets.values():
+		if shows_cell(p.cell) and not planet_views.has(p.id):
+			_add_planet_view(p)  # founded since the board was built
 	for id: String in planet_views:
 		var p: Planet = engine.state.planets[id]
 		planet_views[p.id].refresh(p, engine.state, engine.known_owner(player_faction, p, visible_now),
 				engine.intel_level(player_faction, p, visible_now) != "charted")
+		_show(planet_views[p.id], engine.is_found(player_faction, p))
 		# Planets are charted: unexplored ones rest on top of the fog.
 		planet_views[p.id].position.y = 0.0 if explored.has(p.cell) else FOG_HEIGHT
+	_sync_modules(explored, visible_now)
 	for id: String in anomaly_views.keys():
 		if not engine.state.anomalies.has(id):
 			anomaly_views[id].queue_free()
@@ -423,7 +555,123 @@ func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String)
 			dv.setup(d, data)
 			discovery_views[d["id"]] = dv
 		dv.position = world(d["cell"])
-		dv.visible = explored.has(d["cell"])
+		_show(dv, explored.has(d["cell"]))
+	for w: Dictionary in engine.state.wonders.values():
+		if not shows_cell(w["cell"]) or not explored.has(w["cell"]) or wonder_views.has(w["kind"]):
+			continue
+		var wv := Wonder3D.new()
+		_world.add_child(wv)
+		wv.setup(w["kind"], data, _hq)
+		wv.position = world(w["cell"])
+		wonder_views[w["kind"]] = wv
+		wv.visible = false
+		_show(wv, true)
+	if solar != null:
+		solar.show_found(engine, player_faction)
+	_synced = true
+
+
+## Modules on their hexes (what's being built stands in scaffolding), and the traffic of every
+## colony: lanes of little lights to the hexes its people work and to its modules.
+func _sync_modules(explored: Dictionary, visible_now: Dictionary) -> void:
+	if not HexRules.enabled(engine):
+		return
+	var want := {}
+	var standing := ModuleRules.all(engine)
+	for c: Vector2i in standing:
+		var m: Dictionary = standing[c]
+		var home: Planet = engine.state.planets[m["planet"]]
+		if shows_cell(c) and explored.has(c) and (home.owner == player_faction or visible_now.has(c) or module_views.has(c)):
+			want[c] = {"id": m["id"], "owner": home.owner, "built": true}
+	for p: Planet in engine.state.planets_of(player_faction):
+		if p.queue.get("kind", "") == ModuleRules.KIND and not str(p.queue.get("body", "")).is_empty():
+			var c := ModuleRules.cell_of(p.queue["body"])
+			if shows_cell(c) and not want.has(c):
+				want[c] = {"id": p.queue["item"], "owner": p.owner, "built": false}
+	for c: Vector2i in module_views.keys():
+		var key := "" if not want.has(c) else "%s|%s|%s" % [want[c]["id"], want[c]["owner"], want[c]["built"]]
+		if module_views[c].key != key:
+			module_views[c].queue_free()
+			module_views.erase(c)
+	for c: Vector2i in want:
+		if not module_views.has(c):
+			var view := Module3D.new()
+			_world.add_child(view)
+			view.setup(want[c]["id"], want[c]["owner"], want[c]["built"], data,
+					Palette.team_color(engine.state.faction(want[c]["owner"]).get("team", 0)))
+			view.position = world(c)
+			module_views[c] = view
+			if _synced:
+				view.pop_in()
+	# What floated there makes way for what was built.
+	for c: Vector2i in _decor:
+		var p := engine.state.planet_at(c)
+		_decor[c].visible = explored.has(c) and not want.has(c) \
+				and (p == null or p.bodies.is_empty() or p.bodies[0]["type"] != SiteRules.TYPE)
+	_draw_lanes(explored)
+
+
+func _draw_lanes(explored: Dictionary) -> void:
+	var parts := PackedStringArray()
+	var runs: Array = []
+	for p: Planet in engine.state.planets_of(player_faction):
+		if not shows_cell(p.cell) or not p.has_colony():
+			continue
+		var color := Palette.team_color(engine.state.faction(p.owner).get("team", 0))
+		for c: Vector2i in HexRules.worked(engine, p)["cells"]:
+			runs.append([p.cell, c, Color(0.95, 0.9, 0.75) * 0.55, 1.0])
+			parts.append("%s-%s" % [p.cell, c])
+		for m: Dictionary in ModuleRules.modules_of(p):
+			var c := ModuleRules.cell_of(m["at"])
+			runs.append([p.cell, c, color.lightened(0.25), 2.0])
+			parts.append("%s=%s" % [p.cell, c])
+	var key := "|".join(parts)
+	if key == _lanes_key and _lanes != null:
+		return
+	_lanes_key = key
+	if _lanes == null:
+		_lanes = MeshInstance3D.new()
+		_lanes.material_override = SpaceKit.shader_material(LANE_SHADER, {})
+		_lanes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_world.add_child(_lanes)
+	if runs.is_empty():
+		_lanes.mesh = null
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for run: Array in runs:
+		var a := world(run[0], 0.1) + (BODY_OFFSET if engine.is_system_scale() else Vector3.ZERO)
+		var b := world(run[1], 0.1)
+		var flat := (b - a)
+		var length := flat.length()
+		var side := Vector3(-flat.z, 0, flat.x).normalized() * 0.05 * (0.7 + 0.3 * float(run[3]))
+		var steps := 10
+		for i in steps:
+			var t0 := float(i) / steps
+			var t1 := float(i + 1) / steps
+			var p0 := a.lerp(b, t0) + Vector3(0, sin(t0 * PI) * 0.18, 0)
+			var p1 := a.lerp(b, t1) + Vector3(0, sin(t1 * PI) * 0.18, 0)
+			for v: Array in [[p0 - side, t0, 0.0], [p1 - side, t1, 0.0], [p1 + side, t1, 1.0], [p0 - side, t0, 0.0], [p1 + side, t1, 1.0], [p0 + side, t0, 1.0]]:
+				st.set_color(run[2])
+				st.set_uv(Vector2(float(v[1]) * length, float(v[2])))
+				st.set_uv2(Vector2(float(v[1]), float(run[3])))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(v[0])
+	_lanes.mesh = st.commit()
+
+
+var _synced := false
+
+
+## Shows or hides a thing on the map; one that appears while you watch swells into place.
+func _show(view: Node3D, on: bool) -> void:
+	if view.visible == on:
+		return
+	view.visible = on
+	if on and _synced and is_inside_tree():
+		var full := view.scale
+		view.scale = full * 0.05
+		create_tween().tween_property(view, "scale", full, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.25)
 
 
 ## Unexplored space is a dark slab with a soft rim; explored cells out of
@@ -544,6 +792,20 @@ func set_highlights(move: Array[Vector2i], attack: Array[Vector2i], path: Array[
 	_redraw_overlays()
 
 
+func cell_of_view(view: Node3D) -> Vector2i:
+	return engine.state.grid.from_pixel(Vector2(view.position.x, view.position.z) / SCALE, GridMapView.CELL_SIZE)
+
+
+func set_lens(p_lens: Dictionary) -> void:
+	if p_lens.is_empty() and lens.is_empty():
+		return
+	lens = {}
+	for c: Vector2i in p_lens:
+		if shows_cell(c):
+			lens[c] = p_lens[c]
+	_redraw_overlays()
+
+
 func set_hover(cell: Variant) -> void:
 	_hover = cell
 	_redraw_overlays()
@@ -574,6 +836,14 @@ func _redraw_overlays() -> void:
 		return
 	var buf := BoardGeometry.buffer()
 	var y := 0.02
+	for c: Vector2i in lens:
+		var l: Dictionary = lens[c]
+		var lc: Color = l.get("color", Color.WHITE)
+		var a := float(l.get("alpha", 0.2))
+		if a > 0.0:
+			BoardGeometry.fill_poly(buf, _cell_poly(c, 0.93), Color(lc, a), y - 0.004)
+		if l.get("outline", false):
+			BoardGeometry.outline(buf, _cell_poly(c, 0.93), y + 0.004, 0.045, Color(lc.lightened(0.2), 0.9))
 	# Movement range: a light wash with a crisp outline around its edge.
 	var in_range: Dictionary = {}
 	for c in _move:

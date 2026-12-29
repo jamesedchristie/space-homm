@@ -445,6 +445,27 @@ the middle, lit from the side its sun lies on, no gate; ships hold station round
 draws a single body. Galaxy screen strings switch "system" to "body" where cheap; the body card hides
 traits until surveyed.
 
+### Living space: hexes, wonders, stations, modules
+
+Campaigns with `"living_space": true` make the map itself worth something. All of it is derived from
+the state by static rule classes and cached in `GalaxyEngine.hex_cache`, which `emit()` clears when an
+event in `HEX_EVENTS` happens (tests that change the state by hand clear it themselves).
+
+- `HexRules` (`src/strategic/hex_rules.gd`): `hex_yields(cell)` = terrain + body + wonder; `owners` gives each hex to
+  the nearest colony within `hexes.reach`; `worked` = the best N hexes for N people. `growth` is a yield like
+  any other, except that it feeds `EmpireRules.growth_rate`.
+- Wonders live in `GalaxyState.wonders`, stand on impassable `landmark` hexes and are found by sight
+  (`_find_wonders`). `EmpireRules.tech_effects` includes the effects of the wonders a faction holds.
+- `is_found(faction, planet)`: with `hidden_worlds`, bodies don't exist for a faction until it has explored their hex.
+- `SiteRules`: where a station may go (`found_error`), what a site would bring (`survey`, judged at 5 people), `best_site`
+  for the AI. A station is an ordinary `Planet` of body type `station` with a colony on it, added to the state by
+  `FoundStationCommand` (which also takes a far hex: a standing order, `fleet.order.action == "station"`).
+- `ModuleRules`: modules are `body["modules"] = [{"id", "at": "q,r", "offline_until"}]` and go through the planet queue
+  as kind `module` with the hex in `body` (empty: the best hex). `forecast` explains a yield part by part.
+- Presentation: `RegionProps` (what floats in a region), `Wonder3D`, `StationKit` (stations by stage, modules, scaffolding),
+  `Module3D`, and `SiteLens`, which turns the rules into `GalaxyBoard.set_lens` colours and yield pips.
+- AI: settlers weigh worlds against `best_site`; an idle colony builds the module with the best value for its cost.
+
 ### Strategic resources and deposits
 
 Civ-style strategic resources make places matter: different bodies (and later, systems) have different

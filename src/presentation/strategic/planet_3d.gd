@@ -161,7 +161,7 @@ func _refresh_structures(planet: Planet) -> void:
 			if s == null:
 				continue
 			s.add_to_group("structure")
-			if b["type"] == "asteroid_belt":
+			if b["type"] in ["asteroid_belt", SiteRules.TYPE]:
 				# On the belt itself: out on the ring, a little apart from each other.
 				var ring_r: float = 0.0
 				for o in _orbiters:

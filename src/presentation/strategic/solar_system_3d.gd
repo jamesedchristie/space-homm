@@ -24,6 +24,8 @@ var gates: Array[Node3D] = []
 var gate_cells: Array[Vector2i] = []
 
 
+var _moon_orbits: Array = []  # [[mesh node, moon Planet, giant Planet]]
+
 ## Sector campaigns: the system this one draws ("" = the whole map is one system).
 var system_id := ""
 
@@ -147,7 +149,14 @@ func _orbits(board: GalaxyBoard3D, star_cell: Vector2i, system: Dictionary) -> v
 			var parent: Planet = engine.state.planets.get(moons[p.id])
 			if parent != null:
 				var pc := board.body_position(parent)
-				_circle(buf, Vector3(pc.x, ORBIT_Y, pc.z), Vector2(at.x - pc.x, at.z - pc.z).length(), 0.018, Color(ORBIT_COLOR, 0.09))
+				# (Its own mesh: a moon's orbit only shows once both are found.)
+				var ring := BoardGeometry.buffer()
+				_circle(ring, Vector3(pc.x, ORBIT_Y, pc.z), Vector2(at.x - pc.x, at.z - pc.z).length(), 0.018, Color(ORBIT_COLOR, 0.12))
+				var ring_mat := BoardGeometry.overlay_material()
+				ring_mat.render_priority = 1
+				var node := BoardGeometry.mesh_node(self, ring_mat)
+				node.mesh = BoardGeometry.commit(ring)
+				_moon_orbits.append([node, p, parent])
 			continue
 		var r := Vector2(at.x - center.x, at.z - center.z).length()
 		var close := false
@@ -181,6 +190,12 @@ func _circle(buf: Dictionary, center: Vector3, r: float, width: float, color: Co
 		var a0 := TAU * i / steps
 		var a1 := TAU * (i + 1) / steps
 		BoardGeometry.ribbon(buf, center + Vector3(cos(a0), 0, sin(a0)) * r, center + Vector3(cos(a1), 0, sin(a1)) * r, width, color)
+
+
+## Moon orbits appear as the moons are found (campaigns with hidden worlds).
+func show_found(engine: GalaxyEngine, faction_id: String) -> void:
+	for o in _moon_orbits:
+		(o[0] as Node3D).visible = engine.is_found(faction_id, o[1]) and engine.is_found(faction_id, o[2])
 
 
 # --- Jump points --------------------------------------------------------------

@@ -32,6 +32,10 @@ static func tech_effects(engine: GalaxyEngine, faction_id: String, effect_type: 
 		for e: Dictionary in m.get("effects", []):
 			if e.get("type", "") == effect_type:
 				out.append(e)
+	for kind: String in HexRules.wonders_held(engine, faction_id):
+		for e: Dictionary in engine.data.wonders.get(kind, {}).get("effects", []):
+			if e.get("type", "") == effect_type:
+				out.append(e)
 	return out
 
 
@@ -85,6 +89,9 @@ static func planet_yields(engine: GalaxyEngine, planet: Planet) -> Dictionary:
 		_add(out, body_yields(engine, b, planet.owner))
 	for mp_id in planet.megaprojects:
 		_add(out, engine.data.megaprojects.get(mp_id, {}).get("yields", {}))
+	if HexRules.enabled(engine):
+		_add(out, HexRules.worked(engine, planet)["yields"])  # what its people bring in from the hexes round it
+		_add(out, ModuleRules.output(engine, planet)["yields"])
 	if not planet.owner.is_empty():
 		for e in tech_effects(engine, planet.owner, "yield"):
 			if out.has(e["resource"]):
@@ -100,11 +107,13 @@ static func body_yields(engine: GalaxyEngine, b: Dictionary, faction_id: String 
 	var out := {}
 	if b["buildings"].is_empty() or is_offline(engine, b):
 		return out
-	var extra_pop := maxi(pop(b) - 1, 0)
+	var extra_pop := float(maxi(pop(b) - 1, 0))
+	if HexRules.enabled(engine):
+		extra_pop *= float(engine.data.economy.get("hexes", {}).get("pop_mul", 1.0))  # the hexes they work bring the rest
 	for building_id: String in b["buildings"]:
 		var def: Dictionary = engine.data.buildings.get(building_id, {})
 		_add(out, def.get("yields", {}))
-		if extra_pop > 0:
+		if extra_pop > 0.0:
 			var per_pop: Dictionary = def.get("pop_yields", {})
 			for k: String in per_pop:
 				out[k] = float(out.get(k, 0.0)) + float(per_pop[k]) * extra_pop
@@ -214,7 +223,7 @@ static func cost_of(engine: GalaxyEngine, cost: Dictionary) -> Dictionary:
 static func item_cost(engine: GalaxyEngine, kind: String, item: String) -> Dictionary:
 	var data := engine.data
 	var source: Dictionary = data.buildings.get(item, {}) if kind == "building" \
-			else (data.megaprojects.get(item, {}) if kind == "megaproject" else data.units.get(item, {}).get("strategic", {}))
+			else (data.modules.get(item, {}) if kind == ModuleRules.KIND else data.megaprojects.get(item, {}) if kind == "megaproject" else data.units.get(item, {}).get("strategic", {}))
 	return cost_of(engine, source.get("cost", {}))
 
 
@@ -239,7 +248,7 @@ static func slots(engine: GalaxyEngine, planet: Planet) -> int:
 	var n := 0
 	for b in planet.bodies:
 		n += 1
-		if is_habitable(engine, b):
+		if is_habitable(engine, b) or "colony" in b["buildings"]:
 			n += colony_slots(engine, b, planet.owner)
 	return n
 
@@ -386,6 +395,10 @@ static func building_defense_units(engine: GalaxyEngine, planet: Planet) -> Arra
 		var unit: String = engine.data.buildings.get(b, {}).get("defense_unit", "")
 		if not unit.is_empty():
 			out.append(unit)
+	for m: Dictionary in ModuleRules.modules_of(planet):
+		var unit: String = engine.data.modules.get(m["id"], {}).get("defense_unit", "")
+		if not unit.is_empty():
+			out.append(unit)
 	return out
 
 
@@ -435,12 +448,13 @@ static func pop_cap(engine: GalaxyEngine, b: Dictionary, faction_id: String = ""
 		for e in tech_effects(engine, faction_id, "body_bonus"):
 			if body_bonus_applies(engine, b, e):
 				n += int(e.get("pop_cap", 0))
-	return maxi(n, 1)
+	return maxi(n + ModuleRules.pop_cap(engine, b), 1)
 
 
 ## Growth progress a colony makes per turn: the base rate plus growth techs,
-## megaprojects and buildings, slowing as it fills up (0 at the cap).
-static func growth_rate(engine: GalaxyEngine, b: Dictionary, faction_id: String = "") -> float:
+## megaprojects and buildings, slowing as it fills up (0 at the cap). `planet` (the body's) adds what
+## the living hexes its people work give (HexRules).
+static func growth_rate(engine: GalaxyEngine, b: Dictionary, faction_id: String = "", planet: Planet = null) -> float:
 	var cap := pop_cap(engine, b, faction_id)
 	var current := pop(b)
 	if current <= 0 or current >= cap:
@@ -454,6 +468,8 @@ static func growth_rate(engine: GalaxyEngine, b: Dictionary, faction_id: String 
 		for e in tech_effects(engine, faction_id, "body_bonus"):
 			if body_bonus_applies(engine, b, e):
 				rate += float(e.get("growth", 0.0))
+	if planet != null:
+		rate += float(HexRules.worked(engine, planet)["growth"]) + float(ModuleRules.output(engine, planet)["growth"])
 	var slowdown := float(growth_cfg.get("slowdown", 0.5))
 	return maxf(rate, 0.0) * (1.0 - slowdown * float(current) / float(cap))
 
@@ -465,8 +481,8 @@ static func growth_cost(engine: GalaxyEngine, current: int) -> float:
 
 
 ## Turns until the colony's next pop at its current rate (-1 when full or stalled).
-static func turns_to_grow(engine: GalaxyEngine, b: Dictionary, faction_id: String) -> int:
-	var rate := growth_rate(engine, b, faction_id)
+static func turns_to_grow(engine: GalaxyEngine, b: Dictionary, faction_id: String, planet: Planet = null) -> int:
+	var rate := growth_rate(engine, b, faction_id, planet)
 	if rate <= 0.0:
 		return -1
 	var left := growth_cost(engine, pop(b)) - float(b.get("growth", 0.0))
@@ -626,6 +642,7 @@ static func build_options(engine: GalaxyEngine, planet: Planet) -> Array[Diction
 					int(def.get("turns", 1)), reason, busy, blockaded)
 			option["body"] = b["id"]
 			out.append(option)
+	out.append_array(ModuleRules.options(engine, planet, busy, blockaded))
 	if "colony" in planet.buildings:
 		for mp_id: String in engine.data.megaprojects:
 			if not megaproject_unlocked(engine, faction_id, mp_id) or megaproject_hidden(engine, mp_id):

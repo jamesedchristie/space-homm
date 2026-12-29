@@ -27,6 +27,11 @@ extends RefCounted
 ##               "categories"?: [body categories, in order of preference]}]: mission sites that appear when that story
 ##               milestone starts (StoryRules). They are placed before the other anomalies, on free bodies that aren't
 ##               habitable worlds (any such body if none fits), with their own RNG.
+##   "regions"?: {"count": [min, max], "size": [min, max], "kinds": {terrain id: weight}, "sunlit"?: radius,
+##               "home_kinds"?, "home_hexes"?: what a homeworld has within 2 hexes, and how much of it}: clouds,
+##               drifts and shoals (terrain with "yields", see HexRules) that colour the space between the bodies. Every
+##               system favours some kinds over others, so no two look alike. "sunlit": the reach round the sun.
+##   "wonder"?: a kind from wonders.json, placed out of sight of the homeworld,
 ##   "backdrop": {...}
 ## }
 ## The output also carries "system": {"star", "name", "at", "orbits": [radii], "belt": {radius, from, to}}
@@ -363,7 +368,11 @@ static func _assemble(data: DataRegistry, gen: Dictionary, out: Dictionary, grid
 		for l: Vector2i in jumps:
 			terrain["jump_point"].append([l.x, l.y])
 			occupied[l] = true
+	_grow_regions(gen, grid, center, terrain, occupied, home_cell, seed_value)
 	out["map"] = {"grid": "hex", "width": grid.width, "height": grid.height, "terrain": terrain}
+	out["wonders"] = _place_wonder(gen, grid, center, terrain, planets, home_cell, seed_value)
+	for w: Dictionary in out["wonders"]:
+		occupied[Vector2i(int(w["at"][0]), int(w["at"][1]))] = true
 
 	# Fleets, civilians and heroes.
 	var fleets: Array = []
@@ -452,6 +461,141 @@ static func _assemble(data: DataRegistry, gen: Dictionary, out: Dictionary, grid
 			"orbits": orbit_radii, "belt": layout.get("belt_spec", {})}
 	if gen.has("backdrop"):
 		out["backdrop"] = gen["backdrop"]
+
+
+## The colourful part of the map: blobs of region terrain grown cell by cell between the bodies, and the
+## sunlit reach round the star. Bodies, the belt, gates and the hexes right beside the homeworld stay
+## as they are. Its own RNG, so the rest of the layout doesn't depend on it.
+static func _grow_regions(gen: Dictionary, grid: HexGrid, center: Vector2i, terrain: Dictionary, occupied: Dictionary,
+		home_cell: Vector2i, seed_value: int) -> void:
+	var spec: Dictionary = gen.get("regions", {})
+	if spec.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 52361 + 17
+	var free := {}  # cell -> true: open space a region may take
+	for c in grid.cells():
+		if not occupied.has(grid.layout_from_cell(c)):
+			free[c] = true
+	for l: Vector2i in occupied:
+		if [l.x, l.y] in terrain.get("jump_point", []):
+			for n in grid.neighbors(grid.cell_from_layout(l)):
+				free.erase(n)  # the way to the gate stays clear
+	var put := func(kind: String, c: Vector2i) -> void:
+		var l := grid.layout_from_cell(c)
+		(terrain.get_or_add(kind, []) as Array).append([l.x, l.y])
+		free.erase(c)
+	var sunlit := float(spec.get("sunlit", 0.0))
+	if sunlit > 0.0:
+		for c: Vector2i in free.keys():
+			if pixel_distance(grid, c, center) <= sunlit:
+				put.call("sunlit", c)
+	# This system's taste: some kinds are common here, others all but absent.
+	var weights := {}
+	var kinds: Dictionary = spec.get("kinds", {})
+	for k: String in kinds:
+		weights[k] = float(kinds[k]) * pow(rng.randf_range(0.25, 1.7), 2.0)
+	var counts: Array = spec.get("count", [5, 7])
+	var sizes: Array = spec.get("size", [5, 10])
+	var last := ""
+	for i in rng.randi_range(int(counts[0]), int(counts[1])):
+		var kind := _weighted(weights, rng, last)
+		if kind.is_empty() or free.is_empty():
+			break
+		last = kind
+		var open: Array = free.keys()
+		# The first region lies near the homeworld: something pretty (and useful) to start with.
+		if i == 0 and grid.has_cell(home_cell):
+			var home_kinds: Array = spec.get("home_kinds", [])
+			if not home_kinds.is_empty():
+				kind = home_kinds[rng.randi() % home_kinds.size()]
+			var near := open.filter(func(c: Vector2i) -> bool: return grid.distance(c, home_cell) == 2)
+			open = near if not near.is_empty() else open
+		var blob := {open[rng.randi() % open.size()]: true}
+		var size := rng.randi_range(int(sizes[0]), int(sizes[1]))
+		for step in size * 4:
+			if blob.size() >= size:
+				break
+			var from: Vector2i = blob.keys()[rng.randi() % blob.size()]
+			var around: Array[Vector2i] = grid.neighbors(from)
+			var next: Vector2i = around[rng.randi() % around.size()]
+			if free.has(next):
+				blob[next] = true
+		for c: Vector2i in blob:
+			put.call(kind, c)
+		if i == 0 and grid.has_cell(home_cell):
+			# Every homeworld has a fair share of it within reach of its people.
+			var want := int(spec.get("home_hexes", 0))
+			var ring: Array = grid.cells_within(home_cell, 2)
+			for c: Vector2i in ring:
+				if grid.layout_from_cell(c) in (terrain[kind] as Array).map(func(l: Array) -> Vector2i: return Vector2i(int(l[0]), int(l[1]))):
+					want -= 1
+			ring.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+				return grid.distance(a, blob.keys()[0]) < grid.distance(b, blob.keys()[0]))
+			for c: Vector2i in ring:
+				if want > 0 and free.has(c):
+					put.call(kind, c)
+					want -= 1
+	if terrain.has("ion_storm") and grid.has_cell(home_cell):
+		# No storm right on the homeworld's doorstep.
+		terrain["ion_storm"] = (terrain["ion_storm"] as Array).filter(func(l: Array) -> bool:
+			return grid.distance(grid.cell_from_layout(Vector2i(int(l[0]), int(l[1]))), home_cell) > 2)
+
+
+## A key of `weights` picked by weight, any but `skip` (if there's a choice).
+static func _weighted(weights: Dictionary, rng: RandomNumberGenerator, skip: String = "") -> String:
+	var total := 0.0
+	for k: String in weights:
+		if k != skip or weights.size() == 1:
+			total += float(weights[k])
+	var roll := rng.randf() * total
+	for k: String in weights:
+		if k == skip and weights.size() > 1:
+			continue
+		roll -= float(weights[k])
+		if roll <= 0.0:
+			return k
+	return ""
+
+
+## The system's wonder of space (gen "wonder"): out in the open, clear of bodies and gates, and out of
+## sight of the homeworld so it has to be found. Its cell becomes "landmark" terrain (impassable).
+static func _place_wonder(gen: Dictionary, grid: HexGrid, center: Vector2i, terrain: Dictionary, planets: Array,
+		home_cell: Vector2i, seed_value: int) -> Array:
+	var kind: String = gen.get("wonder", "")
+	if kind.is_empty():
+		return []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value * 15551 + 3
+	var solid: Array[Vector2i] = [center]
+	for p: Dictionary in planets:
+		solid.append(_def_cell(grid, p))
+	for l: Array in terrain.get("jump_point", []):
+		solid.append(grid.cell_from_layout(Vector2i(int(l[0]), int(l[1]))))
+	var best := Vector2i(-999, -999)
+	var best_score := -INF
+	for c in grid.cells():
+		var l := grid.layout_from_cell(c)
+		if l.x < 2 or l.y < 2 or l.x >= grid.width - 2 or l.y >= grid.height - 2:
+			continue
+		var gap := 99
+		for o in solid:
+			gap = mini(gap, grid.distance(c, o))
+		var from_home := grid.distance(c, home_cell) if grid.has_cell(home_cell) else 6
+		if gap < 2 or from_home < 5:
+			continue
+		# Room round it, not too far off, and a good deal of luck.
+		var score := minf(gap, 3.0) - 0.25 * absf(from_home - 7.0) + rng.randf() * 4.0
+		if score > best_score:
+			best_score = score
+			best = c
+	if best.x == -999:
+		return []
+	var at := grid.layout_from_cell(best)
+	for id: String in terrain:
+		terrain[id] = (terrain[id] as Array).filter(func(l: Array) -> bool: return int(l[0]) != at.x or int(l[1]) != at.y)
+	terrain["landmark"] = [[at.x, at.y]]
+	return [{"kind": kind, "at": [at.x, at.y]}]
 
 
 ## Strategic deposits for every body ("deposits" on its body def), rolled from the body types' tables

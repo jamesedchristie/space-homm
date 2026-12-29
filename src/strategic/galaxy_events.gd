@@ -108,6 +108,11 @@ const BLOCKADE_STARTED := "blockade_started"    # {planet, faction, owner}
 const BLOCKADE_LIFTED := "blockade_lifted"      # {planet, faction}
 
 # System-scale campaigns (one star system on the map, every body its own Planet)
+## A colony finished a module on a hex beside it: {planet, module, cell, faction}.
+const MODULE_COMPLETED := "module_completed"
+## A Colony Ship founded a space station in open space: {planet, faction, cell, fleet}.
+const STATION_FOUNDED := "station_founded"
+const WONDER_FOUND := "wonder_found"            # {faction, wonder: kind, cell, first: bool, rewards, fleet: id or ""}
 const BODY_SURVEYED := "body_surveyed"          # {faction, planet, traits: [ids]}: a ship of the faction came close
 
 # Story arcs (campaign "story", see StoryRules)

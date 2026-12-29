@@ -15,12 +15,14 @@ extends RefCounted
 ##             discoveries; anomalies...). Neutral systems drop the "home" flag (their best world is free),
 ##   "homes": {faction id: {"slot": block index, "home_buildings", "home_pop", "homeworld_name"?, "star_name"?,
 ##             "star"? (star type)}},
+##   "archetypes"?: [system_generate keys that replace the common ones]: each system nobody lives in takes one,
 ##   "home_system"?: extra system_generate keys for every major power's home system:
 ##             "dens" (added to the system's, e.g. a separatist stronghold), "anomalies", "story_anomalies"
 ##             (placed per home, ids prefixed with the system, "for": that power: StoryRules reveals a
 ##             site only to the power it is for),
 ##   "dens": [{"faction", "buildings", "description"}]: one barbarian/minor base each in a neutral system,
 ##   "minors": {faction id: {"home_buildings", "home_pop"}}: minor powers settle a neutral system,
+##   "wonders"?: true: every system gets one wonder of space (wonders.json), no kind twice,
 ##   "fleets": [fleet defs with "at": "home" (the owner's home system) | "den"], "heroes": [...]
 ## }
 ## Output: an ordinary system-scale campaign (planets, fleets, map...) plus
@@ -95,6 +97,19 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 	# the rest of the sector doesn't depend on it.
 	var star_rng := RandomNumberGenerator.new()
 	star_rng.seed = seed_value * 7919 + 13
+	# One wonder of space per system, each kind at most once in the sector (their own dice too).
+	var wonders: Array = []
+	var wonder_kinds: Array = []
+	if gen.get("wonders", false):
+		var wonder_rng := RandomNumberGenerator.new()
+		wonder_rng.seed = seed_value * 6101 + 41
+		wonder_kinds = data.wonders.keys()
+		wonder_kinds.sort()
+		_shuffle(wonder_kinds, wonder_rng)
+	# The systems nobody lives in take a character each ("archetypes"), no two alike while they last.
+	var archetype_rng := RandomNumberGenerator.new()
+	archetype_rng.seed = seed_value * 3571 + 5
+	var archetypes: Array = []
 	for i in cols * rows:
 		var col := i % cols
 		var row := i / cols
@@ -116,11 +131,21 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 		else:
 			for o: Dictionary in spec.get("orbits", []):
 				o.erase("home")
+			if archetypes.is_empty():
+				archetypes = (gen.get("archetypes", []) as Array).duplicate()
+				_shuffle(archetypes, archetype_rng)
+			if not archetypes.is_empty():
+				var kind: Dictionary = archetypes.pop_back()
+				for key: String in kind:
+					if key != "id":
+						spec[key] = (kind[key] as Variant).duplicate(true) if kind[key] is Array or kind[key] is Dictionary else kind[key]
 		if star_name.is_empty():
 			star_name = names.pop_back() if not names.is_empty() else "System %d" % (i + 1)
 		spec["star_name"] = star_name
+		if i < wonder_kinds.size():
+			spec["wonder"] = wonder_kinds[i]
 		var rolled := SystemBuilder.random_star(data, star_rng)
-		spec["star"] = homes[owner].get("star", "yellow") if homes.has(owner) else rolled
+		spec["star"] = homes[owner].get("star", "yellow") if homes.has(owner) else spec.get("star", rolled)
 		spec["dens"] = [den_at[i]] if den_at.has(i) else []
 		var home_extra: Dictionary = gen.get("home_system", {}) if homes.has(owner) else {}
 		for key: String in home_extra:
@@ -155,6 +180,10 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 				else:
 					discoveries.append(item)
 				occupied[Vector2i(int(item["at"][0]), int(item["at"][1]))] = true
+		for w: Dictionary in sys.get("wonders", []):
+			var placed_at := [int(w["at"][0]) + origin.x, int(w["at"][1]) + origin.y]
+			wonders.append({"kind": w["kind"], "at": placed_at})
+			occupied[Vector2i(placed_at[0], placed_at[1])] = true
 		for site: Dictionary in sys.get("story_anomalies", []):
 			var placed := site.duplicate(true)
 			placed["at"] = [int(site["at"][0]) + origin.x, int(site["at"][1]) + origin.y]
@@ -189,6 +218,7 @@ static func generate(data: DataRegistry, template: Dictionary, seed_value: int) 
 	out["systems"] = systems
 	out["planets"] = planets
 	out["discoveries"] = discoveries
+	out["wonders"] = wonders
 	out["anomalies"] = anomalies
 	if not story_sites.is_empty():
 		out["story_anomalies"] = story_sites

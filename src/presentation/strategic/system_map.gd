@@ -475,7 +475,7 @@ func _draw_overlay(c: Control) -> void:
 			continue
 		var pos: Vector2 = a["pos"]
 		var r: float = a["radius"]
-		if id == selected_body:
+		if id == selected_body and not _single:
 			c.draw_arc(pos, r + 9.0, 0.0, TAU, 40, Palette.ACTIVE, 2.5, true)
 			for k in 4:
 				var ang := k * PI / 2.0 + 0.4

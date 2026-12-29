@@ -1,0 +1,276 @@
+{
+  "maw": {
+    "name": "The Maw",
+    "description": "A black hole, wearing a crown of burning gas. Time runs slower the closer you look.",
+    "lore": "Nothing that falls in is ever heard from again. Everything that falls in is heard forever.",
+    "color": "#ff9a3d",
+    "yields": {
+      "research": 5
+    },
+    "near": {
+      "research": 1
+    },
+    "effects": [
+      {
+        "type": "yield",
+        "resource": "research",
+        "mul": 1.1
+      }
+    ],
+    "effect_text": "+10% research across the empire",
+    "first": {
+      "research": 60
+    }
+  },
+  "metronome": {
+    "name": "The Metronome",
+    "description": "A pulsar, turning eleven times a second, sweeping the dark with two blades of light.",
+    "lore": "Every clock you have ever built is slightly wrong. This one is not.",
+    "color": "#8fd4ff",
+    "yields": {
+      "research": 3,
+      "credits": 2
+    },
+    "near": {
+      "research": 1
+    },
+    "effects": [
+      {
+        "type": "empire_modifier",
+        "stat": "sensor",
+        "add": 1
+      }
+    ],
+    "effect_text": "+1 sensor range for every ship and world",
+    "first": {
+      "research": 30,
+      "intel": 7
+    }
+  },
+  "leviathan": {
+    "name": "The Sleeping Leviathan",
+    "description": "The skeleton of something that swam between the stars. Its ribs could hold a fleet.",
+    "lore": "The bones are ninety kilometres long. The bite marks on them are not small either.",
+    "color": "#9dffb0",
+    "yields": {
+      "rare_elements": 2,
+      "growth": 0.5
+    },
+    "near": {
+      "growth": 0.2
+    },
+    "effects": [
+      {
+        "type": "empire_modifier",
+        "stat": "growth",
+        "add": 0.25
+      }
+    ],
+    "effect_text": "Colonies across the empire grow faster",
+    "first": {
+      "rare_elements": 10,
+      "research": 20
+    }
+  },
+  "broken_anvil": {
+    "name": "The Broken Anvil",
+    "description": "A world torn open like a fruit. Its heart is still molten, and still turning.",
+    "lore": "Nobody knows what hit it. The angle suggests it was aimed.",
+    "color": "#ff6a3a",
+    "yields": {
+      "alloys": 7
+    },
+    "near": {
+      "alloys": 2
+    },
+    "effects": [
+      {
+        "type": "yield",
+        "resource": "alloys",
+        "mul": 1.1
+      }
+    ],
+    "effect_text": "+10% alloys across the empire",
+    "first": {
+      "alloys": 80
+    }
+  },
+  "singing_spire": {
+    "name": "The Singing Spire",
+    "description": "Crystals taller than mountains, humming one long chord on every radio band.",
+    "lore": "The chord changes when you approach. Our musicians say it sounds pleased.",
+    "color": "#ff7ae0",
+    "yields": {
+      "rare_elements": 3,
+      "research": 2
+    },
+    "near": {
+      "rare_elements": 1
+    },
+    "effects": [
+      {
+        "type": "yield",
+        "resource": "rare_elements",
+        "mul": 1.25
+      }
+    ],
+    "effect_text": "+25% rare elements across the empire",
+    "first": {
+      "rare_elements": 14
+    }
+  },
+  "broken_crown": {
+    "name": "The Broken Crown",
+    "description": "A shard of an inhabited ring that once went all the way round the sun. Some of its lights are still on.",
+    "lore": "It had weather. It had coastlines. It had, by our count, room for four trillion.",
+    "color": "#7af0ff",
+    "yields": {
+      "credits": 4,
+      "alloys": 3
+    },
+    "near": {
+      "credits": 1
+    },
+    "effects": [
+      {
+        "type": "yield",
+        "resource": "credits",
+        "mul": 1.1
+      }
+    ],
+    "effect_text": "+10% credits across the empire",
+    "first": {
+      "credits": 70,
+      "research": 30
+    }
+  },
+  "quiet_armada": {
+    "name": "The Quiet Armada",
+    "description": "Hundreds of warships of a dozen dead empires, drifting in perfect formation.",
+    "lore": "They were all running from the same direction.",
+    "color": "#a8b8ff",
+    "yields": {
+      "alloys": 5,
+      "credits": 1
+    },
+    "near": {
+      "alloys": 1
+    },
+    "effects": [
+      {
+        "type": "empire_modifier",
+        "stat": "upkeep",
+        "add": -0.15
+      }
+    ],
+    "effect_text": "-15% fleet upkeep",
+    "first": {
+      "ship": "frigate",
+      "alloys": 30
+    }
+  },
+  "cradle": {
+    "name": "The Cradle",
+    "description": "A pillar of gas light-minutes tall where new suns are being born.",
+    "lore": "In fifty thousand years there will be planets here. We should leave a note.",
+    "color": "#ffb8f0",
+    "yields": {
+      "credits": 4,
+      "growth": 0.3
+    },
+    "near": {
+      "credits": 1
+    },
+    "effects": [
+      {
+        "type": "empire_modifier",
+        "stat": "growth",
+        "add": 0.15
+      },
+      {
+        "type": "yield",
+        "resource": "credits",
+        "mul": 1.05
+      }
+    ],
+    "effect_text": "Colonies grow faster and +5% credits",
+    "first": {
+      "credits": 90
+    }
+  },
+  "dancers": {
+    "name": "The Dancers",
+    "description": "Two comets locked in a waltz, their tails braided into one ribbon of light.",
+    "lore": "They have been falling towards each other for a million years, and missing.",
+    "color": "#bff4ff",
+    "yields": {
+      "volatiles": 4,
+      "credits": 1
+    },
+    "near": {
+      "volatiles": 1
+    },
+    "effects": [
+      {
+        "type": "empire_modifier",
+        "stat": "fleet_speed",
+        "add": 1
+      }
+    ],
+    "effect_text": "+1 movement for every fleet",
+    "first": {
+      "volatiles": 18,
+      "credits": 20
+    }
+  },
+  "listener": {
+    "name": "The Listener",
+    "description": "A perfect black sphere the size of a moon. When you look at it, it turns to look at you.",
+    "lore": "We broadcast a greeting. It repeated it back in the voice of the engineer who wrote it.",
+    "color": "#ffe27a",
+    "yields": {
+      "exotic_matter": 1,
+      "research": 2
+    },
+    "near": {
+      "research": 1
+    },
+    "effects": [
+      {
+        "type": "yield",
+        "resource": "exotic_matter",
+        "mul": 1.5
+      }
+    ],
+    "effect_text": "+50% exotic matter across the empire",
+    "first": {
+      "exotic_matter": 4,
+      "research": 30
+    }
+  },
+  "lantern_shoal": {
+    "name": "The Lantern Shoal",
+    "description": "Thousands of luminous creatures, drifting in one slow spiral. They like engines.",
+    "lore": "Tourists weep. Hardened marines weep. The creatures seem to find this interesting.",
+    "color": "#ffd27a",
+    "yields": {
+      "credits": 5,
+      "growth": 0.2
+    },
+    "near": {
+      "credits": 1
+    },
+    "effects": [
+      {
+        "type": "empire_modifier",
+        "stat": "opinion_drift",
+        "add": 1
+      }
+    ],
+    "effect_text": "Other powers warm to you every turn",
+    "first": {
+      "credits": 80,
+      "xp": 40
+    }
+  }
+}

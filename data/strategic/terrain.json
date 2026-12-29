@@ -1,25 +1,40 @@
 {
   "nebula": {
-    "name": "Nebula",
-    "description": "Ionised gas clouds. Costs 2 movement. Battles here are fought in the nebula.",
+    "name": "Violet Nebula",
+    "description": "Veils of ionised gas round newborn stars. Observatories dream of a view like this. Battles here are fought in the nebula.",
     "move_cost": 2,
-    "color": "#2f1f4a",
-    "battle_map": "nebula_cloud"
+    "color": "#8a3df0",
+    "battle_map": "nebula_cloud",
+    "accent": "#3f6bff",
+    "style": "cloud",
+    "density": 1.0,
+    "yields": {
+      "research": 1
+    }
   },
   "asteroid_belt": {
     "name": "Asteroid Belt",
-    "description": "Dense rock field. Costs 2 movement. Battles here are fought among the asteroids.",
+    "description": "A dense field of tumbling rock, rich in metals. Battles here are fought among the asteroids.",
     "move_cost": 2,
     "color": "#3a332c",
     "decoration": "rocks",
-    "battle_map": "asteroid_field"
+    "battle_map": "asteroid_field",
+    "yields": {
+      "alloys": 1
+    }
   },
   "ion_storm": {
     "name": "Ion Storm",
-    "description": "A churning electrical storm. Costs 3 movement. Battles here are fought in the storm.",
+    "description": "A churning electrical storm. Hard to cross, but its physics is like nothing in a laboratory. Battles here are fought in the storm.",
     "move_cost": 3,
-    "color": "#1d3a5c",
-    "battle_map": "nebula_cloud"
+    "color": "#2f9bff",
+    "battle_map": "nebula_cloud",
+    "accent": "#7a5cff",
+    "style": "storm",
+    "density": 1.0,
+    "yields": {
+      "research": 2
+    }
   },
   "rift": {
     "name": "Gravitational Rift",
@@ -35,9 +50,12 @@
   },
   "corona": {
     "name": "Corona",
-    "description": "Searing plasma close to the sun. Costs 3 movement; battles here are fought in its glare.",
+    "description": "Searing plasma close to the sun. Hard to cross, blinding, and overflowing with energy.",
     "move_cost": 3,
-    "color": "#5a2c10"
+    "color": "#5a2c10",
+    "yields": {
+      "credits": 3
+    }
   },
   "jump_point": {
     "name": "Jump Point",
@@ -50,5 +68,73 @@
     "description": "Empty space between the stars. Impassable.",
     "passable": false,
     "color": "#020306"
+  },
+  "sunlit": {
+    "name": "Sunlit Reach",
+    "description": "Space close enough to the sun to feel it. Collectors here never sleep.",
+    "move_cost": 1,
+    "color": "#ffb13d",
+    "accent": "#ff7a1f",
+    "style": "light",
+    "density": 0.42,
+    "yields": {
+      "credits": 2
+    }
+  },
+  "ember_nebula": {
+    "name": "Ember Nebula",
+    "description": "The glowing ash of a dead star, heavy with fresh metals. Costs 2 movement.",
+    "move_cost": 2,
+    "color": "#ff4a1c",
+    "accent": "#ffb03a",
+    "style": "ember",
+    "density": 1.0,
+    "battle_map": "nebula_cloud",
+    "yields": {
+      "alloys": 2
+    }
+  },
+  "verdant_bloom": {
+    "name": "Verdant Bloom",
+    "description": "Living gas: drifting forests of spores that thrive in hard vacuum. Colonies beside it flourish.",
+    "move_cost": 1,
+    "color": "#2fe07a",
+    "accent": "#b6ff4a",
+    "style": "bloom",
+    "density": 0.9,
+    "yields": {
+      "credits": 1,
+      "growth": 0.2
+    }
+  },
+  "ice_drift": {
+    "name": "Ice Drift",
+    "description": "A slow river of comet ice, catching the light. Water, air and fuel for the taking.",
+    "move_cost": 1,
+    "color": "#6fd8ff",
+    "accent": "#e6fbff",
+    "style": "ice",
+    "density": 0.6,
+    "yields": {
+      "volatiles": 1
+    }
+  },
+  "crystal_shoal": {
+    "name": "Crystal Shoal",
+    "description": "Shards of something that grew here, humming softly. Costs 2 movement.",
+    "move_cost": 2,
+    "color": "#ff5fc8",
+    "accent": "#7af0ff",
+    "style": "crystal",
+    "density": 0.7,
+    "yields": {
+      "rare_elements": 1
+    }
+  },
+  "landmark": {
+    "name": "Wonder of Space",
+    "description": "One of a kind.",
+    "passable": false,
+    "color": "#ffe9a8"
   }
 }

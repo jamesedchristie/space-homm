@@ -84,6 +84,7 @@ static func to_dict(engine: GalaxyEngine, campaign_id: String) -> Dictionary:
 			"inventory": s.inventory.duplicate(true),
 			"anomalies": s.anomalies.duplicate(true),
 			"discoveries": s.discoveries.duplicate(true),
+			"wonders": s.wonders.duplicate(true),
 			"permadeath": s.permadeath,
 			"resources": s.resources.duplicate(true),
 			"research": s.research.duplicate(true),
@@ -201,6 +202,7 @@ static func from_dict(data: DataRegistry, save: Dictionary) -> Dictionary:
 	s.inventory = d["inventory"]
 	s.anomalies = d["anomalies"]
 	s.discoveries = d.get("discoveries", {})
+	s.wonders = d.get("wonders", {})
 	s.permadeath = d["permadeath"]
 	s.resources = d["resources"]
 	for faction_id: String in s.resources:  # saves before strategic resources (version 5): none in store

@@ -94,6 +94,8 @@ func _draw() -> void:
 	for p: Planet in s.planets.values():
 		if not board.shows_cell(p.cell):
 			continue  # in another system
+		if not engine.is_found(player_faction, p):
+			continue
 		var at := _to_mini(s.grid.to_pixel(p.cell, GridMapView.CELL_SIZE))
 		var known := engine.known_owner(player_faction, p, _visible) if not _visible.is_empty() else p.owner
 		var owned := known not in ["", "?"]
@@ -103,6 +105,15 @@ func _draw() -> void:
 		draw_circle(at, maxf(2.4, cell_r * 1.15), col if owned else Color(col, 0.8))
 		if p.blockade != "":
 			draw_arc(at, cell_r * 2.2, 0, TAU, 12, Palette.BAD, 1.5)
+	for w: Dictionary in s.wonders.values():
+		if board.shows_cell(w["cell"]) and _explored.has(w["cell"]):
+			var at := _to_mini(s.grid.to_pixel(w["cell"], GridMapView.CELL_SIZE))
+			var c := Color(str(engine.data.wonders[w["kind"]]["color"])).lightened(0.3)
+			var r := maxf(4.0, cell_r * 1.7)
+			for k in 2:
+				var d := Vector2(r, 0).rotated(PI / 4 + k * PI / 2)
+				draw_line(at - d, at + d, c, 1.6, true)
+			draw_circle(at, r * 0.42, Color.WHITE)
 	for f: Fleet in s.fleets.values():
 		if not board.shows_cell(f.cell) or not engine.can_see_fleet(player_faction, f, _visible):
 			continue

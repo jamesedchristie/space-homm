@@ -37,6 +37,11 @@ static func building(data: DataRegistry, building_id: String, style: String, col
 	return _picture(data, model_id, style, color, size, true)
 
 
+## A colony module (StationKit).
+static func module(data: DataRegistry, module_id: String, color: Color, size := Vector2i(160, 110)) -> Texture2D:
+	return _picture(data, "module:" + module_id, "", color, size, true) if data.modules.has(module_id) else null
+
+
 ## Any model by id (e.g. a battle unit's species or raider variant from Unit3D.model_id_for).
 static func model(data: DataRegistry, model_id: String, style: String, color: Color, size := Vector2i(160, 110)) -> Texture2D:
 	if not data.models.has(model_id):
@@ -102,7 +107,14 @@ static func _render(job: Dictionary) -> void:
 	rim.light_energy = 0.7
 	rim.light_color = Color(0.55, 0.75, 1.0)
 	world.add_child(rim)
-	var model := ModelFactory.build(job["data"], job["model"], job["color"], job["style"])
+	var model_id: String = job["model"]
+	var model: Node3D = null
+	if model_id.begins_with("module:"):
+		var def: Dictionary = (job["data"] as DataRegistry).modules[model_id.trim_prefix("module:")]
+		model = StationKit.module(model_id.trim_prefix("module:"), Color(def["color"]), job["color"], false)
+		_solid_lights(model)
+	else:
+		model = ModelFactory.build(job["data"], model_id, job["color"], job["style"])
 	world.add_child(model)
 	var box := _bounds(model, Transform3D.IDENTITY)
 	var center := box.get_center()
@@ -130,6 +142,26 @@ static func _render(job: Dictionary) -> void:
 			vp.queue_free()
 		_active -= 1
 		_pump())
+
+
+## Additive glows leave black squares on a transparent picture: little bright balls stand in for them.
+static func _solid_lights(node: Node) -> void:
+	for child in node.get_children():
+		_solid_lights(child)
+		var mi := child as MeshInstance3D
+		var mat := mi.material_override as ShaderMaterial if mi != null else null
+		if mat != null and mat.shader == SpaceKit.MOTE:
+			var ball := SphereMesh.new()
+			ball.radius = (mi.mesh as QuadMesh).size.x * 0.1
+			ball.height = ball.radius * 2.0
+			mi.mesh = ball
+			mi.material_override = BoardGeometry.flat_material((mat.get_shader_parameter("color") as Color).lightened(0.35))
+		elif mi != null and mi.material_override is StandardMaterial3D and (mi.material_override as StandardMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD:
+			var glass := StandardMaterial3D.new()
+			glass.albedo_color = Color((mi.material_override as StandardMaterial3D).albedo_color, 0.22)
+			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mi.material_override = glass
 
 
 ## Bounds of every mesh under `node` (spinning rings included), in the model's space.

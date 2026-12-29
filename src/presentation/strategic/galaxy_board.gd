@@ -127,6 +127,12 @@ func set_highlights(_move: Array[Vector2i], _attack: Array[Vector2i], _path: Arr
 	pass
 
 
+## Colours hexes and says what they give (settling, placing a module, looking at a colony): cell ->
+## {"color", "alpha" (0..1), "yields": {} (chips), "text", "outline": bool}. {} clears it.
+func set_lens(_lens: Dictionary) -> void:
+	pass
+
+
 func set_hover(_cell: Variant) -> void:
 	pass
 

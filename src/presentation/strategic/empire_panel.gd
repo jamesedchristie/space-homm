@@ -158,7 +158,7 @@ func _colony_row(engine: GalaxyEngine, planet: Planet, faction_id: String, inter
 	pills.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pills.add_theme_constant_override("h_separation", 4)
 	for b in planet.colonies():
-		var grow := EmpireRules.turns_to_grow(engine, b, faction_id)
+		var grow := EmpireRules.turns_to_grow(engine, b, faction_id, planet)
 		pills.add_child(UiKit.icon_chip("pop", "%d/%d%s" % [EmpireRules.pop(b), EmpireRules.pop_cap(engine, b, faction_id),
 				("  +1 in %d" % grow) if grow > 0 else ""], Palette.GOOD, "Population (next in %d turns)" % grow if grow > 0 else "Population"))
 	var y := EmpireRules.planet_yields(engine, planet)
@@ -177,6 +177,8 @@ func _colony_row(engine: GalaxyEngine, planet: Planet, faction_id: String, inter
 	match str(now.get("kind", "")):
 		"unit":
 			pic = Thumbnails.unit(data, now["item"], faction.get("species", ""), team, Vector2i(88, 56))
+		ModuleRules.KIND:
+			pic = Thumbnails.module(data, now["item"], team, Vector2i(88, 56))
 		"building":
 			pic = Thumbnails.building(data, now["item"], faction.get("species", ""), team, Vector2i(88, 56))
 	var art := UiKit.thumb(pic, Vector2(58, 38))

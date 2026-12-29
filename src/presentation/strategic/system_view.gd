@@ -12,6 +12,8 @@ extends PanelContainer
 signal command_requested(cmd: GalaxyCommand)
 ## "Send..." on an idle civilian ship: the galaxy screen lets you click a destination world.
 signal send_ship_requested(ship_uid: String)
+## Pick a hex on the map for this module.
+signal place_module_requested(planet_id: String, module_id: String)
 signal closed
 ## Space: end the turn from the system screen.
 signal end_turn_requested
@@ -371,7 +373,7 @@ func _body_card(planet: Planet, b: Dictionary, ships: Array[Dictionary]) -> Cont
 		box.add_child(row)
 		box.add_child(UiKit.yield_chips(data, EmpireRules.body_yields(_engine, b, planet.owner)))
 	if "colony" in b["buildings"]:
-		_text(box, UiKit.color_tag(_population_text(_engine, b, planet.owner), Palette.TEXT_DIM), 11)
+		_text(box, UiKit.color_tag(_population_text(_engine, b, planet.owner, planet), Palette.TEXT_DIM), 11)
 	_body_actions(box, planet, b, ships)
 	return _finish(box)
 
@@ -505,7 +507,7 @@ func _ships_card(planet: Planet, ships: Array[Dictionary]) -> Control:
 const TILE_W := 156.0
 const TILE_H := 128.0
 const KIND_COLORS := {"building": Color(0.45, 0.85, 0.6), "civilian": Color(0.5, 0.8, 1.0), "warship": Color(1.0, 0.62, 0.35),
-		"megaproject": Color(1.0, 0.82, 0.35)}
+		"megaproject": Color(1.0, 0.82, 0.35), ModuleRules.KIND: Color(0.45, 0.75, 1.0)}
 
 
 ## Yields, population and growth, slots and defenses as chips under the title.
@@ -525,7 +527,7 @@ func _fill_stats(planet: Planet, mine: bool) -> void:
 	for b in planet.colonies():
 		var cap := EmpireRules.pop_cap(_engine, b, planet.owner)
 		var pop := EmpireRules.pop(b)
-		var grow := EmpireRules.turns_to_grow(_engine, b, planet.owner)
+		var grow := EmpireRules.turns_to_grow(_engine, b, planet.owner, planet)
 		_stats.add_child(UiKit.icon_chip("pop", "%d/%d%s" % [pop, cap, "" if pop >= cap else "  +1 in %d" % grow], Palette.GOOD,
 				"Population %d of %d%s. Growth fills over time; every 2 pop opens a building slot." % [pop, cap,
 				"" if pop >= cap else ", the next in %d turns" % grow]))
@@ -645,6 +647,8 @@ func _item_thumb(kind: String, item: String) -> Texture2D:
 			return Thumbnails.unit(_engine.data, item, faction.get("species", ""), team, Vector2i(88, 56))
 		"building":
 			return Thumbnails.building(_engine.data, item, faction.get("species", ""), team, Vector2i(88, 56))
+		ModuleRules.KIND:
+			return Thumbnails.module(_engine.data, item, team, Vector2i(88, 56))
 	return null
 
 
@@ -688,11 +692,14 @@ func _build_card(planet: Planet) -> Control:
 	var tabs_def := [["Buildings", options.filter(func(o: Dictionary) -> bool: return o["kind"] == "building")],
 			["Ships", options.filter(func(o: Dictionary) -> bool: return o["kind"] == "unit")],
 			["Wonders", options.filter(func(o: Dictionary) -> bool: return o["kind"] == "megaproject")]]
+	if HexRules.enabled(_engine) and planet.has_colony():
+		tabs_def.insert(1, ["Modules", options.filter(func(o: Dictionary) -> bool: return o["kind"] == ModuleRules.KIND)])
 	var bar := TabBar.new()
 	bar.focus_mode = Control.FOCUS_NONE
 	for t: Array in tabs_def:
 		bar.add_tab("%s (%d)" % [t[0], t[1].size()])
-	bar.current_tab = clampi(_build_tab, 0, 2)
+	bar.current_tab = clampi(_build_tab, 0, tabs_def.size() - 1)
+	var tab_name: String = tabs_def[bar.current_tab][0]
 	bar.tab_changed.connect(func(i: int) -> void:
 		_build_tab = i
 		_refresh())
@@ -700,13 +707,18 @@ func _build_card(planet: Planet) -> Control:
 	var list: Array = tabs_def[bar.current_tab][1]
 	if list.is_empty():
 		var why := "Nothing to build here yet."
-		if bar.current_tab == 1 and not EmpireRules.has_shipyard(_engine, planet):
+		if tab_name == "Ships" and not EmpireRules.has_shipyard(_engine, planet):
 			why = "Ships need a shipyard (a colony building)."
-		elif bar.current_tab == 2:
+		elif tab_name == "Modules":
+			why = "Every module you know stands already. Research brings more kinds."
+		elif tab_name == "Wonders":
 			why = "Wonders come with research (megaprojects)."
 		box.add_child(UiKit.label(why, 12, Palette.TEXT_DIM))
 		return _finish(box)
-	if bar.current_tab == 1:
+	if tab_name == "Modules":
+		var have := ModuleRules.modules_of(planet).size()
+		box.add_child(UiKit.label("%d of %d running  ·  you pick the hex; neighbours decide the yield" % [have, ModuleRules.room(_engine, planet)], 12, Palette.TEXT_DIM))
+	if tab_name == "Ships":
 		# Civilian ships first, then warships cheapest first.
 		list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			var ca := Fleet.is_civilian_unit(data, a["id"])
@@ -742,6 +754,8 @@ func _tile(planet: Planet, o: Dictionary) -> Button:
 			art = Thumbnails.unit(data, o["id"], style, team, Vector2i(150, 84))
 		"building":
 			art = Thumbnails.building(data, o["id"], style, team, Vector2i(150, 84))
+		ModuleRules.KIND:
+			art = Thumbnails.module(data, o["id"], team, Vector2i(150, 84))
 	if art == null:
 		var icon := TechIcon.new("megaproject" if o["kind"] == "megaproject" else "building", color)
 		icon.custom_minimum_size = Vector2(54, 54)
@@ -749,6 +763,8 @@ func _tile(planet: Planet, o: Dictionary) -> Button:
 	var probe := QueueBuildCommand.new(planet.owner, planet.id, o["kind"], o["id"], o["body"])
 	var error := _engine.validate(probe)
 	var blocked := not error.is_empty()
+	if o["kind"] == ModuleRules.KIND and not str(o["body"]).is_empty():
+		tag = _short_yields(ModuleRules.forecast(_engine, o["id"], ModuleRules.cell_of(o["body"]))["yields"])
 	var b := UiKit.picture_tile(art, o["name"], UiKit.cost_row(data, o["cost"], int(o["turns"]), 12, blocked),
 			color, Vector2(TILE_W, TILE_H), tag, color)
 	b.disabled = not _interactive or blocked
@@ -756,11 +772,41 @@ func _tile(planet: Planet, o: Dictionary) -> Button:
 		b.modulate = Color(1, 1, 1, 0.55)
 	b.tooltip_text = "%s\n%s\n\n%s" % [o["name"], EmpireRules.cost_text(_engine, o["cost"]) + "  ·  %d turns" % int(o["turns"]), _tile_tip(o)] \
 			+ ("\n\n" + error if blocked else ("\n\nQueued behind the current build: paid when it starts." if not planet.queue.is_empty() else ""))
+	if o["kind"] == ModuleRules.KIND:
+		b.pressed.connect(func() -> void: place_module_requested.emit(planet.id, o["id"]))
+		return b
 	b.pressed.connect(func() -> void:
 		var count: int = 5 if Input.is_key_pressed(KEY_SHIFT) and o["kind"] == "unit" else 1
 		var repeat: bool = (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)) and o["kind"] == "unit"
 		command_requested.emit(QueueBuildCommand.new(planet.owner, planet.id, o["kind"], o["id"], o["body"], count, repeat)))
 	return b
+
+
+## "+3 cr" style tag: the best a module can do here, its strongest yield only.
+func _short_yields(yields: Dictionary) -> String:
+	var best := ""
+	for k: String in yields:
+		if best.is_empty() or float(yields[k]) > float(yields[best]):
+			best = k
+	if best.is_empty():
+		return "guns"
+	return "up to +%s" % String.num(float(yields[best]), 1).trim_suffix(".0") if best != HexRules.GROWTH else "growth"
+
+
+func _module_tip(o: Dictionary) -> String:
+	var def: Dictionary = _engine.data.modules[o["id"]]
+	var lines := PackedStringArray([def.get("description", "")])
+	if not (def.get("yields", {}) as Dictionary).is_empty():
+		lines.append("Gives %s" % SiteLens.yields_text(_engine.data, def["yields"]))
+	if int(def.get("pop_cap", 0)) > 0:
+		lines.append("Room for %d more people" % int(def["pop_cap"]))
+	if float(def.get("growth", 0.0)) > 0.0:
+		lines.append("+%d%% growth" % roundi(float(def["growth"]) * 100.0))
+	if def.has("defense_unit"):
+		lines.append("Guns: fights for the colony when it is attacked")
+	for rule: Dictionary in def.get("adjacent", []):
+		lines.append("%s for each neighbouring hex of %s" % [SiteLens.yields_text(_engine.data, rule["yields"]), rule["text"]])
+	return "\n".join(lines)
 
 
 func _tile_tip(o: Dictionary) -> String:
@@ -770,6 +816,8 @@ func _tile_tip(o: Dictionary) -> String:
 			return data.buildings[o["id"]].get("description", "")
 		"megaproject":
 			return data.megaprojects[o["id"]].get("description", "")
+		ModuleRules.KIND:
+			return _module_tip(o)
 	var def: Dictionary = data.units[o["id"]]
 	var desc: String = def.get("description", "")
 	var summary := RoleRules.summary(data, def)
@@ -784,6 +832,8 @@ func _tile_tip(o: Dictionary) -> String:
 func _kind_color(kind: String, item: String) -> Color:
 	if kind == "unit":
 		return KIND_COLORS["civilian"] if Fleet.is_civilian_unit(_engine.data, item) else KIND_COLORS["warship"]
+	if kind == ModuleRules.KIND:
+		return Color(_engine.data.modules[item]["color"])
 	return KIND_COLORS.get(kind, Palette.TEXT)
 
 
@@ -793,6 +843,8 @@ func _item_name(kind: String, item: String) -> String:
 			return _engine.data.buildings[item]["name"]
 		"megaproject":
 			return _engine.data.megaprojects[item]["name"]
+		ModuleRules.KIND:
+			return _engine.data.modules[item]["name"]
 	return _engine.data.units[item]["name"]
 
 
@@ -802,6 +854,8 @@ func _item_source(kind: String, item: String) -> Dictionary:
 			return _engine.data.buildings[item]
 		"megaproject":
 			return _engine.data.megaprojects[item]
+		ModuleRules.KIND:
+			return _engine.data.modules[item]
 	return _engine.data.units[item].get("strategic", {})
 
 
@@ -821,6 +875,8 @@ static func _queue_name(data: DataRegistry, planet: Planet) -> String:
 			return data.buildings[q["item"]]["name"]
 		"megaproject":
 			return data.megaprojects[q["item"]]["name"]
+		ModuleRules.KIND:
+			return data.modules[q["item"]]["name"]
 	return data.units[q["item"]]["name"]
 
 
@@ -862,13 +918,13 @@ static func deposit_lines(engine: GalaxyEngine, viewer: String, planet: Planet, 
 
 
 ## "Population 5 / 8   ·   growth +0.8/turn, next in 4 turns" for a colony body.
-static func _population_text(engine: GalaxyEngine, b: Dictionary, faction_id: String) -> String:
+static func _population_text(engine: GalaxyEngine, b: Dictionary, faction_id: String, planet: Planet = null) -> String:
 	var cap := EmpireRules.pop_cap(engine, b, faction_id)
 	var current := EmpireRules.pop(b)
 	var text := "Population [b]%d / %d[/b]" % [current, cap]
 	if current >= cap:
 		return text + UiKit.color_tag("   ·   full", Palette.TEXT_DIM)
-	var rate := EmpireRules.growth_rate(engine, b, faction_id)
+	var rate := EmpireRules.growth_rate(engine, b, faction_id, planet)
 	var progress := "%d/%d" % [floori(float(b.get("growth", 0.0))), ceili(EmpireRules.growth_cost(engine, current))]
 	return text + UiKit.color_tag("   ·   growth %+.1f/turn (%s), next pop in %d turns" % [rate, progress,
-			EmpireRules.turns_to_grow(engine, b, faction_id)], Palette.GOOD)
+			EmpireRules.turns_to_grow(engine, b, faction_id, planet)], Palette.GOOD)

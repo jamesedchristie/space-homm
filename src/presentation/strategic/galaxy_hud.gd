@@ -149,6 +149,7 @@ func set_attention(items: Array[Dictionary]) -> void:
 		b.tooltip_text = item.get("tooltip", item["text"])  # clipped text: hover for all of it
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.custom_minimum_size = Vector2(250, 26)
 		b.add_theme_font_size_override("font_size", 12)
 		var color: Color = item.get("color", Palette.ACTIVE)

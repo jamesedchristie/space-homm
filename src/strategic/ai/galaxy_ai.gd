@@ -108,6 +108,15 @@ const RARE_LOW := 12
 const SYSTEM_CIVILIAN_RANGE := 99
 const SYSTEM_COLONY_SCORE := 4.0
 const COLONY_SCORE := 9.0
+## Space stations: how far from our colonies to look for a site, the site score (SiteRules.survey) worth
+## a Colony Ship, and what a station is worth before its surroundings, on the scale worlds are judged by.
+const STATION_RADIUS := 6
+const STATION_WORTH := 9.0
+## ...and what a settler already waiting for a home puts up with.
+const STATION_LAST_RESORT := 4.0
+const STATION_BASE := 7.0
+## A module has to be worth this much (ModuleRules.best_cell "value") to be built.
+const MODULE_WORTH := 2.5
 ## Ship classes (choose_warship): every role's floor share of the wanted mix, how much a
 ## role the fleet is short of counts, and how much bigger hulls are preferred (exponent on hp).
 const MIX_FLOOR := 0.25
@@ -132,6 +141,9 @@ var _needs := {}
 ## Visible cells per faction, memoised for one decide() call (vision is costly and many
 ## helpers ask for it while nothing changes).
 var _vis_memo: Dictionary = {}
+## Fleet id -> the hex a settler is going to found a station on; and this turn's list of good sites.
+var _sites := {}
+var _site_memo := {}
 
 
 func _vis(engine: GalaxyEngine, faction_id: String) -> Dictionary:
@@ -751,6 +763,7 @@ func choose_build(engine: GalaxyEngine, planet: Planet) -> Dictionary:
 	var ships: Array[Dictionary] = []
 	var buildings := {}
 	var megaprojects := {}
+	var modules: Array[Dictionary] = []
 	var saving := false
 	var collider: Dictionary = {}
 	for option in EmpireRules.build_options(engine, planet):
@@ -768,6 +781,8 @@ func choose_build(engine: GalaxyEngine, planet: Planet) -> Dictionary:
 		if option["kind"] == "unit":
 			if not Fleet.is_civilian_unit(engine.data, option["id"]):
 				ships.append(option)
+		elif option["kind"] == ModuleRules.KIND:
+			modules.append(option)
 		else:
 			var keep: Dictionary = buildings.get(option["id"], {})
 			if keep.is_empty() or _body_pop(planet, option["body"]) > _body_pop(planet, keep["body"]):
@@ -814,12 +829,32 @@ func choose_build(engine: GalaxyEngine, planet: Planet) -> Dictionary:
 		if int(stock.get("credits", 0)) >= RICH_CREDITS + int(reserve.get("credits", 0)) \
 				and int(stock.get("alloys", 0)) >= RICH_ALLOYS + int(reserve.get("alloys", 0)):
 			return _pick_ship(engine, faction_id, affordable_ships)
+	var module := _best_module(engine, planet, modules)
+	if not module.is_empty() and (not saving or float(module["score"]) >= 4.0):
+		return module
 	for b_id in BUILD_PRIORITY:
 		if buildings.has(b_id) and (not saving or b_id in SAVING_OK):
 			return buildings[b_id]
 	if not affordable_ships.is_empty() and mine < theirs * 1.5 and not saving:
 		return _pick_ship(engine, faction_id, affordable_ships)
 	return {}
+
+
+## The module that would bring this colony the most where it could stand (a Bastion counts for more on
+## a colony that has been fought over or sits by a gate), or {} if none is worth its price.
+func _best_module(engine: GalaxyEngine, planet: Planet, options: Array[Dictionary]) -> Dictionary:
+	var best := {}
+	for o in options:
+		var site := ModuleRules.best_cell(engine, planet, o["id"])
+		if site.is_empty():
+			continue
+		var score := float(site["value"])
+		if o["id"] == "garden_ring" and planet.population() < EmpireRules.pop_cap(engine, ModuleRules.colony_body(planet), planet.owner) - 2:
+			score *= 0.4  # there is still room
+		if score >= MODULE_WORTH and (best.is_empty() or score > float(best["score"])):
+			best = o.duplicate()
+			best["score"] = score
+	return best
 
 
 ## Whether an enemy the faction is at war with has a navy about as strong as its own or stronger.
@@ -1051,7 +1086,8 @@ func _choose_civilian_build(engine: GalaxyEngine, planet: Planet, saving: bool) 
 		if have < want and _development_work(engine, faction_id) > have:
 			return options["constructor"]
 	if options.has("colony") and _civilian_count(engine, faction_id, "colony") == 0 and not (saving and not rich):
-		if not _colony_targets(engine, faction_id).is_empty() and _net_income_ok(engine, faction_id):
+		if _net_income_ok(engine, faction_id) and (not _colony_targets(engine, faction_id).is_empty() \
+				or not _station_site(engine, faction_id, planet.cell).is_empty()):
 			return options["colony"]
 	# A trade convoy once the gates are open and someone friendly is out there to sell to.
 	if options.has("trade") and rich and engine.can_jump(faction_id) and _civilian_count(engine, faction_id, "trade") == 0 \
@@ -1117,6 +1153,34 @@ func _near_any(s: GalaxyState, cell: Vector2i, planets: Array[Planet], radius: i
 	return false
 
 
+## Where to found a space station: the best known site near one of our colonies (nearest to `from`
+## first), good enough to be worth a Colony Ship: {"cell", "score"} or {}. Looked up once a turn.
+func _station_site(engine: GalaxyEngine, faction_id: String, from: Vector2i, worth: float = STATION_WORTH) -> Dictionary:
+	if not HexRules.enabled(engine):
+		return {}
+	var stamp := "%d:%s" % [engine.state.turn_number, faction_id]
+	if _site_memo.get("stamp", "") != stamp:
+		_site_memo = {"stamp": stamp, "sites": []}
+		var tried := {}
+		for p: Planet in engine.state.planets_of(faction_id):
+			if not p.has_colony() or p.is_blockaded():
+				continue
+			var near := SiteRules.best_site(engine, faction_id, p.cell, STATION_RADIUS)
+			if not near.is_empty() and float(near["score"]) >= STATION_LAST_RESORT and not tried.has(near["cell"]):
+				tried[near["cell"]] = true
+				_site_memo["sites"].append(near)
+	var best := {}
+	for site: Dictionary in _site_memo["sites"]:
+		if float(site["score"]) < worth:
+			continue
+		if not SiteRules.found_error(engine, faction_id, site["cell"]).is_empty() or _warships_near(engine, faction_id, site["cell"]):
+			continue
+		var score := float(site["score"]) - 0.3 * engine.state.grid.distance(from, site["cell"])
+		if best.is_empty() or score > float(best["score"]):
+			best = {"cell": site["cell"], "score": score}
+	return best
+
+
 ## Systems with a habitable body a colony ship could settle: [{"planet", "body", "score"}], best first.
 func _colony_targets(engine: GalaxyEngine, faction_id: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -1144,6 +1208,8 @@ func _best_colony_body(engine: GalaxyEngine, planet: Planet, faction_id: String)
 		score += _yield_value(engine.data.body_types.get(b["type"], {}).get("bonus", {}))
 		score += _yield_value(_extraction_of(engine, "colony", engine.known_deposits(faction_id, planet, b)),
 				_need_of(engine, faction_id))
+		if HexRules.enabled(engine):
+			score += 0.5 * float(SiteRules.survey(engine, faction_id, planet.cell)["score"])
 		if best.is_empty() or score > float(best["score"]):
 			best = {"body": b, "score": score}
 	return best
@@ -1219,6 +1285,15 @@ func _yield_value_traits(engine: GalaxyEngine, traits: Array[String]) -> float:
 ## with the engine first, so the AI never submits something it would reject.
 func _civilian_command(engine: GalaxyEngine, faction_id: String) -> GalaxyCommand:
 	var s := engine.state
+	for f in s.fleets_of(faction_id):
+		# A settler that has reached its site founds the station.
+		if not f.in_transit() and _sites.get(f.id, null) == f.cell and f.has_role(engine.data, "colony"):
+			_sites.erase(f.id)
+			for ship in f.ships:
+				if Fleet.role_of(engine.data, ship["unit"]) == "colony":
+					var cmd := _checked(engine, FoundStationCommand.new(faction_id, f.id, ship["uid"]))
+					if cmd != null:
+						return cmd
 	var has_colony := EmpireRules.colony_count(engine, faction_id) > 0
 	for planet: Planet in s.planets.values():
 		var here := SystemRules.ships_here(engine, planet, faction_id)
@@ -1229,7 +1304,8 @@ func _civilian_command(engine: GalaxyEngine, faction_id: String) -> GalaxyComman
 			if entry["role"] == "colony":
 				var best := _best_colony_body(engine, planet, faction_id)
 				if best.is_empty():
-					if entry["deployed"] and not _colony_targets(engine, faction_id).is_empty():
+					if entry["deployed"] and (not _colony_targets(engine, faction_id).is_empty() \
+							or not _station_site(engine, faction_id, planet.cell, STATION_LAST_RESORT).is_empty()):
 						var cmd := _checked(engine, CivilianCommand.new(faction_id, planet.id, ship["uid"], CivilianCommand.DEPART))
 						if cmd != null:
 							return cmd
@@ -1333,6 +1409,22 @@ func _civilian_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 	for role: String in ["transport", "colony", "constructor"]:
 		if fleet.has_role(data, role):
 			target = _civilian_goal(engine, fleet.owner, role, fleet.cell, fleet.id)
+			if role == "colony":
+				# A good empty spot nearer than a good world: a station.
+				var site := _station_site(engine, fleet.owner, fleet.cell,
+						STATION_WORTH if engine.state.turn_number < 5 or target != null else STATION_LAST_RESORT)
+				var keep: Variant = _sites.get(fleet.id, null)
+				if keep != null and SiteRules.found_error(engine, fleet.owner, keep).is_empty():
+					site = {"cell": keep, "score": 1000.0}
+				var world := -1.0
+				for t in _colony_targets(engine, fleet.owner):
+					if target != null and t["planet"] == target:
+						world = float(t["score"]) - 0.8 * float(s.grid.distance(fleet.cell, target.cell))
+				if not site.is_empty() and STATION_BASE + 0.5 * float(site["score"]) > world:
+					_sites[fleet.id] = site["cell"]
+					_targets.erase(fleet.id)
+					return _step_towards(engine, fleet, site["cell"]) if site["cell"] != fleet.cell else fleet.cell
+				_sites.erase(fleet.id)
 			if target != null:
 				break
 	if target == null and fleet.has_role(data, "trade"):

@@ -41,7 +41,7 @@ func test_far_move_sets_a_course_and_arrives() -> void:
 		assert_true(not e.state.pending_battle.is_empty() or not e.state.pending_event.is_empty() or e.state.fleets.size() > 0)
 		return
 	assert_eq(fleet.order.get("action", ""), "goto")
-	assert_eq(fleet.moves_left, 0)
+	assert_true(fleet.moves_left <= 2, "it flew as far as it could (thick regions cost up to 3)")
 	for i in turns + 2:
 		if fleet.cell == to or not e.state.fleets.has(fleet.id):
 			break

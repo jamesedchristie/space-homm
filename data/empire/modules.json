@@ -1,0 +1,111 @@
+{
+  "sun_farm": {
+    "name": "Sun Farm",
+    "description": "Acres of mirror drinking starlight.",
+    "color": "#ffc94a",
+    "icon": "credits",
+    "cost": {"credits": 30, "alloys": 25},
+    "turns": 2,
+    "yields": {"credits": 1},
+    "adjacent": [
+      {"near": ["sunlit", "corona"], "yields": {"credits": 1}, "text": "sunlit space"},
+      {"near": ["wonder"], "yields": {"credits": 2}, "text": "wonder"}
+    ]
+  },
+  "ore_works": {
+    "name": "Ore Works",
+    "description": "Smelters fed by whatever drifts close.",
+    "color": "#e08a4a",
+    "icon": "alloys",
+    "cost": {"credits": 45},
+    "turns": 2,
+    "yields": {"alloys": 1},
+    "adjacent": [
+      {"near": ["asteroid_belt", "ember_nebula"], "yields": {"alloys": 1}, "text": "rubble or embers"},
+      {"near": ["body:asteroid_belt", "body:barren", "body:volcanic"], "yields": {"alloys": 2}, "text": "rocky world"},
+      {"near": ["wonder"], "yields": {"alloys": 2}, "text": "wonder"}
+    ]
+  },
+  "observatory": {
+    "name": "Observatory",
+    "description": "Quiet instruments pointed at loud things.",
+    "color": "#7fb8ff",
+    "icon": "research",
+    "cost": {"credits": 40, "alloys": 20},
+    "turns": 3,
+    "yields": {"research": 1},
+    "adjacent": [
+      {"near": ["nebula"], "yields": {"research": 0.5}, "text": "violet nebula"},
+      {"near": ["ion_storm"], "yields": {"research": 1}, "text": "ion storm"},
+      {"near": ["body:ice_moon", "body:arctic", "body:gas_giant"], "yields": {"research": 1}, "text": "ice or giant"},
+      {"near": ["wonder"], "yields": {"research": 4}, "text": "wonder"}
+    ]
+  },
+  "garden_ring": {
+    "name": "Garden Ring",
+    "description": "Soil, rain and room to raise children.",
+    "color": "#6fe08a",
+    "icon": "volatiles",
+    "cost": {"credits": 40, "alloys": 30},
+    "turns": 3,
+    "yields": {},
+    "pop_cap": 3,
+    "growth": 0.3,
+    "adjacent": [
+      {"near": ["verdant_bloom", "sunlit"], "yields": {"growth": 0.15}, "text": "living or sunlit space"},
+      {"near": ["wonder"], "yields": {"growth": 0.5}, "text": "wonder"}
+    ]
+  },
+  "ice_harvester": {
+    "name": "Ice Harvester",
+    "description": "Nets and heaters: the drift becomes fuel and water.",
+    "color": "#6fe0d0",
+    "icon": "volatiles",
+    "cost": {"credits": 40, "alloys": 20},
+    "turns": 2,
+    "yields": {},
+    "adjacent": [
+      {"near": ["ice_drift"], "yields": {"volatiles": 0.5}, "text": "ice drift"},
+      {"near": ["body:gas_giant", "body:ice_moon"], "yields": {"volatiles": 1}, "text": "giant or ice moon"}
+    ]
+  },
+  "resonator": {
+    "name": "Crystal Resonator",
+    "description": "It sings the shoal apart, grain by rare grain.",
+    "color": "#ff7ad0",
+    "icon": "rare_elements",
+    "cost": {"credits": 60, "alloys": 40},
+    "turns": 3,
+    "requires_tech": "asteroid_refining",
+    "yields": {},
+    "adjacent": [
+      {"near": ["crystal_shoal"], "yields": {"rare_elements": 0.5}, "text": "crystal shoal"},
+      {"near": ["wonder"], "yields": {"exotic_matter": 1}, "text": "wonder"}
+    ]
+  },
+  "trade_spindle": {
+    "name": "Trade Spindle",
+    "description": "Everyone passes through sooner or later. Best among other modules and at the gate.",
+    "color": "#ffe08a",
+    "icon": "credits",
+    "cost": {"credits": 50, "alloys": 30},
+    "turns": 3,
+    "yields": {"credits": 2},
+    "adjacent": [
+      {"near": ["module"], "yields": {"credits": 2}, "text": "module"},
+      {"near": ["gate"], "yields": {"credits": 5}, "text": "jump gate"},
+      {"near": ["body"], "yields": {"credits": 1}, "text": "world"}
+    ]
+  },
+  "bastion": {
+    "name": "Bastion",
+    "description": "Guns, armour and a garrison that never sleeps. Defends its colony.",
+    "color": "#ff7a5a",
+    "icon": "shield",
+    "cost": {"credits": 45, "alloys": 60},
+    "turns": 3,
+    "yields": {},
+    "defense_unit": "defense_platform",
+    "adjacent": []
+  }
+}

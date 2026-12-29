@@ -443,4 +443,5 @@ func test_the_quarry_is_hunted_anywhere() -> void:
 	assert_true(e.visible_cells("patrol").has(prey.cell), "patrol sees the prey")
 	hunter.moves_left = e.fleet_speed(hunter)
 	var dest := GalaxyAI.new().choose_destination(e, hunter)
-	assert_true(s.grid.distance(dest, prey.cell) < s.grid.distance(hunter.cell, prey.cell), "the hunter closes in")
+	var way := Pathfinding.distance_field(s.grid, [prey.cell] as Array[Vector2i])  # (it may have to go round something)
+	assert_true(int(way[dest]) < int(way[hunter.cell]), "the hunter closes in")
