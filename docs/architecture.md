@@ -503,6 +503,23 @@ state. `HorizonStrip` draws it and `ToastStack` announces what is done; both use
 - Presentation: `IncomingPanel`, `AlarmBanner` (`hazard.gdshader`), the edge pulse `alert_vignette.gdshader`, and
   `GalaxyBoard.set_threats` (drawn by `GalaxyOverlay3D`).
 
+### Delves
+
+`data/strategic/delves.json` holds the odds, what doors can hide (`themes`), the places (`sites`) and the `relics`; the
+campaign flag is `"delves"`. A discovery kind with a `"delve"` key is a door into a site instead of a roll on an outcome
+table; `SystemLayout` places them from a system's `"delves": {"count", "kinds", "min_radius"}` with their own dice.
+
+- `GalaxyEngine._claim_discovery` hands them to `DelveRules.start` if the fleet may enter (a major's warfleet; anyone
+  else leaves the place alone), which fills `GalaxyState.pending_delve`. Until it is empty, only `DelveCommand(faction,
+  door)` is accepted (`DelveRules.LEAVE` to walk out), and the fleet's move stops there.
+- Doors and what happens behind them come from an RNG seeded by game seed + find + chamber (+ door), never the game's
+  own, so a reload changes nothing. The haul lives in `pending_delve["haul"]` and is granted only on leaving.
+- Relics: `GalaxyState.relics[faction]`, read by `EmpireRules.tech_effects` like a tech's effects. The empire modifier
+  `delve_risk` shifts every door.
+- AI: `DelveRules.ai_choice` goes on while a door's chance times (haul + prize) beats the haul.
+- Presentation: `DelveView` (driven by `GalaxyScreen._resolve_delve`), `delve_shaft.gdshader` (one tunnel, a motif per
+  site), `relic_art.gdshader` (a ray-marched jewel, its shape from the relic's id) and `Discovery3D._build_delve`.
+
 ### Strategic resources and deposits
 
 Civ-style strategic resources make places matter: different bodies (and later, systems) have different

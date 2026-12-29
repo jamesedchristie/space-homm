@@ -104,6 +104,10 @@ var story: Dictionary = {}
 ## While non-empty, a faction has to answer a galactic event before anything else happens:
 ## {"faction", "event": id, "turn", "planet": system id or ""}
 var pending_event: Dictionary = {}
+## A fleet inside a delve (DelveRules), waiting for its next order; {} otherwise.
+var pending_delve: Dictionary = {}
+## Relics brought up from delves: faction id -> [relic ids], each one of a kind.
+var relics: Dictionary = {}
 
 
 func current_faction() -> Dictionary:

@@ -1,0 +1,86 @@
+{
+  "_doc": "Delves (campaigns with \"delves\": true, DelveRules): old places a warfleet can enter, one chamber at a time. Each chamber offers two doors with their risk in plain sight. What is found is only yours once you leave; one bad door loses it all. The last chamber holds a relic: one of a kind, for good.",
+  "chambers": 4,
+  "risk": {"safe": [0.05, 0.15, 0.25, 0.35], "bold": [0.14, 0.28, 0.4, 0.52], "heart": 0.45, "per_commander_level": 0.02, "commander_max": 0.1, "min": 0.02},
+  "worth": [32, 52, 82, 125],
+  "bold_worth": 1.8,
+  "heart_worth": 380,
+  "worth_per_turn": 0.012,
+  "lost": {"damage": 0.16, "damage_per_chamber": 0.05, "xp": 15, "ambush_from": 3, "ambush_chance": 0.35},
+  "found_xp": 6,
+  "themes": {
+    "cargo": {"names": ["The Cargo Holds", "Sealed Crates", "The Long Racks", "The Loading Dock"], "icon": "industry", "color": "#9fb4c8", "gives": "alloys", "rate": 0.95, "weight": 5},
+    "strongroom": {"names": ["The Strongroom", "The Purser's Office", "The Tithe Box", "The Counting Room"], "icon": "credits", "color": "#f0c060", "gives": "credits", "rate": 1.1, "weight": 5},
+    "archive": {"names": ["The Archive", "The Reading Room", "The Whispering Stacks", "The Laboratory"], "icon": "science", "color": "#6fd6ff", "gives": "research", "rate": 0.6, "weight": 5},
+    "cold_store": {"names": ["The Cold Store", "The Ice Cellar", "The Tank Farm"], "icon": "volatiles", "color": "#5fe0b0", "gives": "volatiles", "rate": 0.17, "weight": 3},
+    "reliquary": {"names": ["The Reliquary", "The Jewel Case", "The Bright Vein"], "icon": "rare_elements", "color": "#b68cff", "gives": "rare_elements", "rate": 0.14, "weight": 3, "from": 1},
+    "black_vault": {"names": ["The Black Vault", "The Room Without Corners"], "icon": "exotic_matter", "color": "#ff5fc8", "gives": "exotic_matter", "rate": 0.045, "weight": 3, "from": 2, "bold": true},
+    "hangar": {"names": ["The Hangar", "The Launch Tubes", "The Dry Dock"], "icon": "ship", "color": "#8fc0ff", "gives": "ship", "ships": ["interceptor", "corvette", "frigate", "destroyer"], "weight": 3, "from": 1, "bold": true},
+    "armoury": {"names": ["The Armoury", "The Weapon Shrine", "The Duelling Hall"], "icon": "weapon", "color": "#ff8a6a", "gives": "item", "weight": 2, "from": 1},
+    "chart_room": {"names": ["The Chart Room", "The Orrery"], "icon": "eye", "color": "#e8f0ff", "gives": "intel", "rate": 0.12, "weight": 2, "until": 1}
+  },
+  "sites": {
+    "drowned_ark": {
+      "name": "The Drowned Ark",
+      "tagline": "A city-ship, frozen in the ice it was carrying.",
+      "color": "#7fd0ff",
+      "motif": 0,
+      "chambers": ["The Breach", "The Promenade", "The Sleepers' Deck", "The Flooded Bridge", "The Captain's Garden"],
+      "enter": ["Your boots break frost that has not been touched in nine hundred years.", "Shop windows, all lit. All empty.", "Row after row of glass. Do not wipe the frost away.", "Water stands on the ceiling here. It ripples as you pass.", "Something is still growing."],
+      "found": ["The lock gives with a sigh.", "Everything is exactly where they left it.", "The cold has kept it perfect."],
+      "lost": ["The bulkhead was holding back a frozen sea. It lets go.", "The lights come on, deck by deck, towards you. Your crews run.", "The hull groans, folds, and takes the airlock with it."]
+    },
+    "hollow_moon": {
+      "name": "The Hollow Moon",
+      "tagline": "It rings when you land on it.",
+      "color": "#ffc46a",
+      "motif": 1,
+      "chambers": ["The Skylight", "The Gear Forest", "The Switchyard", "The Slow Pendulum", "The Mainspring"],
+      "enter": ["A shaft drops straight down. There is a breeze.", "Wheels the size of hills, turning once a year.", "Rails run up the walls and across the roof.", "It passes overhead without a sound. It will be back in an hour.", "The whole moon is wound around this room."],
+      "found": ["The mechanism opens like a hand.", "A drawer slides out. It has been waiting.", "The key was in the lock all along."],
+      "lost": ["Somewhere below, something that had stopped starts again.", "The floor was a lid. The lid turns over.", "Every gear in the moon jumps one tooth. You are between two of them."]
+    },
+    "singing_vault": {
+      "name": "The Singing Vault",
+      "tagline": "Every hull in the fleet hums the same note.",
+      "color": "#c79aff",
+      "motif": 2,
+      "chambers": ["The First Note", "The Hall of Prisms", "The Choir", "The Long Rest", "The Last Chord"],
+      "enter": ["The walls are glass, and the glass is listening.", "There are twelve of you. There are hundreds of you.", "They stand in rows. They were people, or statues of people.", "No sound at all. You can hear your own eyes move.", "One crystal, taller than a ship, holding its breath."],
+      "found": ["You hum the note back. The wall unfolds.", "The crystal rings once and falls neatly open.", "It lets you take it. You are almost sure it lets you."],
+      "lost": ["Someone drops a wrench. The Vault answers.", "The note climbs until the visors crack.", "The reflections stop copying you, and start to walk."]
+    },
+    "quiet_hive": {
+      "name": "The Quiet Hive",
+      "tagline": "Grown, not built. Asleep, probably.",
+      "color": "#9be05a",
+      "motif": 3,
+      "chambers": ["The Mouth", "The Amber Galleries", "The Nursery", "The Warm Dark", "The Queen's Rest"],
+      "enter": ["It opens for you. It is polite about it.", "Things hang in the amber. Some of them are ships.", "Walk between the rows. Do not count them.", "The floor has a pulse. Step between the beats.", "She has been dead for a thousand years. Her crown has not."],
+      "found": ["The membrane parts. It is warm to the touch.", "They stored what they could not eat.", "The amber softens under the lamps and gives it up."],
+      "lost": ["One of them turns over in its sleep. Then all of them do.", "The walls remember how to swallow.", "The pulse in the floor doubles. So does yours."]
+    },
+    "engine_tomb": {
+      "name": "The Tomb of Engines",
+      "tagline": "Someone buried a warfleet here, and wrote DO NOT on the door.",
+      "color": "#ff7a4a",
+      "motif": 4,
+      "chambers": ["The Warning", "The Rank and File", "The Forge Floor", "The Admirals", "The First Engine"],
+      "enter": ["DO NOT, it says, in eleven languages. The rest has been scratched off.", "Dead warships in rows, noses to the door.", "The furnaces are cold. The hammers are not.", "Seven flagships in a ring, guns pointing inward.", "It is small. It is still running."],
+      "found": ["You read the warning again, and take it anyway.", "The seals were for show. Mostly.", "A guard machine salutes, and falls apart."],
+      "lost": ["The dead ships light their running lamps, one row at a time.", "The hammers begin. The door behind you is the anvil.", "It was not a tomb. It was a barracks."]
+    }
+  },
+  "relics": {
+    "captains_clock": {"name": "The Captain's Clock", "color": "#ffd98a", "text": "Warbands and jumps are seen sooner and clearer.", "flavor": "It runs eleven minutes ahead, and it is always right.", "effects": [{"type": "empire_modifier", "stat": "transit_intel", "add": 1}]},
+    "seed_of_dawn": {"name": "The Seed of Dawn", "color": "#8ff08a", "text": "Colonies grow 40% faster.", "flavor": "Plant it in anything. Stand back.", "effects": [{"type": "empire_modifier", "stat": "growth", "add": 0.4}]},
+    "golden_abacus": {"name": "The Golden Abacus", "color": "#ffcf5a", "text": "+18% credits.", "flavor": "It has never been wrong, only early.", "effects": [{"type": "yield", "resource": "credits", "mul": 1.18}]},
+    "dreaming_anvil": {"name": "The Anvil That Dreams", "color": "#ff9a5a", "text": "+18% alloys.", "flavor": "Leave metal on it overnight. Do not look at what it makes.", "effects": [{"type": "yield", "resource": "alloys", "mul": 1.18}]},
+    "unfinished_symphony": {"name": "The Unfinished Score", "color": "#7fdcff", "text": "+18% research.", "flavor": "Every mind that hears it hums a different ending.", "effects": [{"type": "yield", "resource": "research", "mul": 1.18}]},
+    "paper_moon": {"name": "The Paper Moon", "color": "#f4ecd8", "text": "Every colony has room for 2 more people.", "flavor": "Folded once a year. There is always more of it.", "effects": [{"type": "empire_modifier", "stat": "pop_cap", "add": 2}]},
+    "wayfinders_eye": {"name": "The Wayfinder's Eye", "color": "#9ab8ff", "text": "Fleets fly 1 hex farther and see 1 hex farther.", "flavor": "It blinks when you are about to be lost.", "effects": [{"type": "empire_modifier", "stat": "fleet_speed", "add": 1}, {"type": "empire_modifier", "stat": "sensor", "add": 1}]},
+    "mothers_hand": {"name": "The Mending Hand", "color": "#8ff0d0", "text": "Fleets mend another 8% of their hull each turn, anywhere.", "flavor": "It pats the bulkhead, and the bulkhead feels better.", "effects": [{"type": "empire_modifier", "stat": "field_repair", "add": 0.08}]},
+    "second_shadow": {"name": "The Second Shadow", "color": "#b48aff", "text": "Every colony can run one more module.", "flavor": "It works the night shift.", "effects": [{"type": "empire_modifier", "stat": "module_room", "add": 1}]},
+    "old_key": {"name": "The Old Key", "color": "#d8b070", "text": "Every door in a delve is 10% safer, and finds are worth 25% more.", "flavor": "It fits. It has always fitted.", "effects": [{"type": "empire_modifier", "stat": "delve_risk", "add": -0.1}, {"type": "empire_modifier", "stat": "find_value", "add": 0.25}]}
+  }
+}

@@ -64,6 +64,8 @@ var diplomacy: DiplomacyScreen
 var sector_map: SectorMapView
 ## The renown overlay: legacy cards to choose, or the ones held.
 var legacy: LegacyView
+## Inside a delve: doors, odds and the haul.
+var delve: DelveView
 ## What finishes in the next few turns, along the bottom of the map.
 var horizon: HorizonStrip
 var toasts: ToastStack
@@ -84,7 +86,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# The attention list steps aside for any overlay or dialog.
 	var covered := empire.visible or roster.visible or system_view.visible or tech_tree.visible or sector_map.visible \
-			or diplomacy.visible or is_dialog_open() or is_settings_open() or legacy.visible
+			or diplomacy.visible or is_dialog_open() or is_settings_open() or legacy.visible or delve.visible
 	_attention.visible = _attention.get_child_count() > 0 and not covered
 	horizon.visible = not covered
 	toasts.visible = not covered
@@ -586,6 +588,9 @@ func _build() -> void:
 	UiKit.anchor(sector_map, 0, 0, 1, 1, 16, TOP_H + 8, -RIGHT_W - 8, -BOTTOM_H - 8)
 	add_child(sector_map)
 
+	delve = DelveView.new()
+	add_child(delve)
+	delve.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	legacy = LegacyView.new()
 	add_child(legacy)
 	legacy.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

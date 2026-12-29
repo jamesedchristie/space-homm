@@ -194,5 +194,10 @@
         }
       }
     ]
-  }
+  },
+  "delve_drowned_ark": {"name": "The Drowned Ark", "description": "A city-ship frozen into its own ice. Fly a warfleet in to go aboard, and come out while you can.", "color": "#7fd0ff", "listed_only": true, "delve": "drowned_ark"},
+  "delve_hollow_moon": {"name": "The Hollow Moon", "description": "A small moon with a door in it. Fly a warfleet in to go down, and come out while you can.", "color": "#ffc46a", "listed_only": true, "delve": "hollow_moon"},
+  "delve_singing_vault": {"name": "The Singing Vault", "description": "A crystal spire that hums in your hulls. Fly a warfleet in to go inside, and come out while you can.", "color": "#c79aff", "listed_only": true, "delve": "singing_vault"},
+  "delve_quiet_hive": {"name": "The Quiet Hive", "description": "Something vast that was grown, not built. Fly a warfleet in to go inside, and come out while you can.", "color": "#9be05a", "listed_only": true, "delve": "quiet_hive"},
+  "delve_engine_tomb": {"name": "The Tomb of Engines", "description": "A buried war fleet, and a warning on the door. Fly a warfleet in to go inside, and come out while you can.", "color": "#ff7a4a", "listed_only": true, "delve": "engine_tomb"}
 }

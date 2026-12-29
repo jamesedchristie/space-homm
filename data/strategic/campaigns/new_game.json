@@ -11,6 +11,7 @@
   "warbands": true,
   "battle_support": true,
   "salvage": true,
+  "delves": true,
   "hidden_worlds": true,
   "research_cost_mul": 0.6,
   "jump_tech": "hyperdrive",
@@ -631,8 +632,8 @@
       ],
       "discoveries": {
         "count": [
-          2,
-          3
+          3,
+          5
         ],
         "kinds": [
           "derelict_probe",
@@ -645,6 +646,7 @@
           "ancient_satellite"
         ]
       },
+      "delves": {"count": [1, 1], "kinds": ["delve_drowned_ark", "delve_hollow_moon", "delve_singing_vault", "delve_quiet_hive", "delve_engine_tomb"]},
       "anomalies": [
         {
           "id": "depot",
@@ -699,6 +701,7 @@
           "ghost_ship"
         ]
       },
+      "delves": {"count": [1, 1], "kinds": ["delve_drowned_ark", "delve_hollow_moon", "delve_singing_vault", "delve_quiet_hive", "delve_engine_tomb"]},
       "anomalies": [
         {
           "id": "derelict",

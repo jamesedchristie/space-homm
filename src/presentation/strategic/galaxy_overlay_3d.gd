@@ -42,7 +42,7 @@ func _draw() -> void:
 			_add_text_item(items, boxes, av, av.label_height, av.display_name, 11, Anomaly3D.COLOR.lightened(0.35))
 	for dv: Discovery3D in board.discovery_views.values():
 		if dv.visible:
-			_add_text_item(items, boxes, dv, dv.label_height, dv.display_name, 10, dv.color.lightened(0.2))
+			_add_text_item(items, boxes, dv, dv.label_height, dv.display_name, 13 if dv.label_height > 1.0 else 10, dv.color.lightened(0.2))
 	for wv: Wonder3D in board.wonder_views.values():
 		if wv.visible:
 			_add_text_item(items, boxes, wv, wv.label_height, wv.display_name, 13, wv.color.lightened(0.45))

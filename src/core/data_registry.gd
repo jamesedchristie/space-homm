@@ -65,6 +65,8 @@ var megaprojects: Dictionary = {}
 var modules: Dictionary = {}
 ## Warbands: raiders on their way (data/strategic/warbands.json, WarbandRules).
 var warbands: Dictionary = {}
+## Delves: old places to go into (data/strategic/delves.json, DelveRules).
+var delves: Dictionary = {}
 ## Renown: deeds, levels and legacy cards (data/empire/renown.json, RenownRules).
 var renown: Dictionary = {}
 ## Galactic events (data/strategic/events.json).
@@ -129,6 +131,8 @@ func load_from(root: String) -> bool:
 	_load_keyed_file(root.path_join("strategic/events.json"), events)
 	var bands: Variant = JsonUtil.load_file(root.path_join("strategic/warbands.json"))
 	warbands = bands if bands is Dictionary else {}
+	var depths: Variant = JsonUtil.load_file(root.path_join("strategic/delves.json"))
+	delves = depths if depths is Dictionary else {}
 	var fame: Variant = JsonUtil.load_file(root.path_join("empire/renown.json"))
 	renown = fame if fame is Dictionary else {}
 	var eco: Variant = JsonUtil.load_file(root.path_join("empire/economy.json"))
@@ -201,6 +205,9 @@ func validate() -> PackedStringArray:
 				_err("discovery '%s': unknown item '%s'" % [id, r["item"]])
 			if r.has("event") and not events.has(r["event"]):
 				_err("discovery '%s': unknown event '%s'" % [id, r["event"]])
+		if discoveries[id].has("delve") and not delves.get("sites", {}).has(discoveries[id]["delve"]):
+			_err("discovery '%s': unknown delve '%s'" % [id, discoveries[id]["delve"]])
+	_validate_delves()
 	for tier: Dictionary in warbands.get("tiers", []) + ([warbands["privateers"]] if warbands.has("privateers") else []):
 		for unit_id: String in tier["ships"]:
 			if not units.has(unit_id):
@@ -638,3 +645,27 @@ func _load_keyed_file(path: String, target: Dictionary) -> void:
 func _err(message: String) -> void:
 	if message not in errors:
 		errors.append(message)
+
+
+func _validate_delves() -> void:
+	if delves.is_empty():
+		return
+	var n := int(delves["chambers"])
+	if delves["worth"].size() != n or delves["risk"]["safe"].size() != n or delves["risk"]["bold"].size() != n:
+		_err("delves: worth and risk need one entry per chamber (%d)" % n)
+	for id: String in delves["sites"]:
+		var place: Dictionary = delves["sites"][id]
+		if place["chambers"].size() != n + 1 or place["enter"].size() != n + 1:
+			_err("delve '%s': needs %d chambers with a line each, the last one the heart" % [id, n + 1])
+		if place["found"].is_empty() or place["lost"].is_empty():
+			_err("delve '%s': needs found and lost lines" % id)
+	for id: String in delves["themes"]:
+		var theme: Dictionary = delves["themes"][id]
+		if theme["gives"] not in ["ship", "item", "intel"] and not resources.has(theme["gives"]):
+			_err("delve theme '%s': gives unknown '%s'" % [id, theme["gives"]])
+		for unit_id: String in theme.get("ships", []):
+			if not units.has(unit_id):
+				_err("delve theme '%s': unknown ship '%s'" % [id, unit_id])
+	for id: String in delves["relics"]:
+		if (delves["relics"][id].get("effects", []) as Array).is_empty() or str(delves["relics"][id].get("text", "")).is_empty():
+			_err("relic '%s': needs effects and a text" % id)

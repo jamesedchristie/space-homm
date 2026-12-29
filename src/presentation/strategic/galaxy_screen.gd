@@ -156,6 +156,7 @@ func _ready() -> void:
 	hud.renown_pressed.connect(_open_legacy)
 	hud.legacy.chosen.connect(func(id: String) -> void: _submit(ChooseLegacyCommand.new(player_faction, id)))
 	hud.legacy.closed.connect(_refresh)
+	hud.delve.sound = fx.play_sound
 	hud.horizon.entry_pressed.connect(_go_to)
 	hud.incoming.order_pressed.connect(func(id: String, action: String) -> void: _submit(WarbandCommand.new(player_faction, id, action)))
 	hud.incoming.show_pressed.connect(func(cell: Vector2i) -> void:
@@ -242,6 +243,7 @@ func _begin(new_engine: GalaxyEngine) -> int:
 	_legacy_shown = 0
 	_horizon_key = ""
 	hud.legacy.visible = false
+	hud.delve.visible = false
 	hud.toasts.clear()
 	_queued_contacts.clear()
 	_queued_yields.clear()
@@ -322,6 +324,9 @@ func _continue(token: int) -> void:
 			continue
 		if engine.has_pending_mission():
 			await _resolve_mission(token)
+			continue
+		if engine.has_pending_delve() and _is_human_turn():
+			await _resolve_delve(token)
 			continue
 		if engine.has_pending_event() and _is_human_turn():
 			await _resolve_event(token)
@@ -746,6 +751,40 @@ func _resolve_event(token: int) -> void:
 			await hud.dialog_choice
 
 
+## The player's fleet inside a delve: chamber by chamber until it leaves or is thrown out.
+func _resolve_delve(token: int) -> void:
+	board.focus_cell(engine.state.pending_delve["cell"])
+	_sync_views()
+	while engine.has_pending_delve():
+		hud.delve.show_state(engine)
+		var before := engine.state.pending_delve.duplicate(true)
+		var door: int = await hud.delve.answered
+		if token != _token:
+			return
+		var result := engine.submit(DelveCommand.new(player_faction, door))
+		if not result.ok:
+			hud.set_hint(result.error)
+			break
+		var rest: Array[Dictionary] = []
+		for e: Dictionary in result.events:
+			match e["type"]:
+				GalaxyEvents.DELVE_STEP:
+					await hud.delve.play_step(engine, before, e)
+				GalaxyEvents.DELVE_ENDED:
+					rest.append(e)
+					if e["outcome"] != "passed":
+						await hud.delve.show_end(engine, e)
+				_:
+					rest.append(e)
+			if token != _token:
+				return
+		if not engine.has_pending_delve():
+			await hud.delve.close()
+		await _play(rest, token)
+		if token != _token:
+			return
+
+
 ## Fills in the open battle/mission dialog with auto-resolve odds as the
 ## simulations finish (in the background; the player can answer any time).
 func _show_odds(scenario: Dictionary, team: int, body: String) -> void:
@@ -801,7 +840,7 @@ func _on_system_command(cmd: GalaxyCommand) -> void:
 		await _play(result.events, token)
 		if token != _token:
 			return
-		if engine.has_pending_battle() or engine.has_pending_mission() or engine.has_pending_event():
+		if engine.has_pending_battle() or engine.has_pending_mission() or engine.has_pending_event() or engine.has_pending_delve():
 			await _continue(token)
 			if token != _token:
 				return
@@ -2793,6 +2832,17 @@ func _describe(e: Dictionary) -> String:
 			return "The privateers take their pay and go" if e["faction"] == player_faction else ""
 		GalaxyEvents.SALVAGED:
 			return "Salvage: %s" % ", ".join(_amounts(e["salvage"])) if e["faction"] == player_faction else ""
+		GalaxyEvents.DELVE_ENDED:
+			var place: String = data.delves["sites"][e["site"]]["name"]
+			if e["faction"] != player_faction:
+				return UiKit.color_tag("%s bring up %s from %s" % [s.faction(e["faction"])["name"], data.delves["relics"][e["relic"]]["name"], place], Palette.ACTIVE) \
+						if not str(e["relic"]).is_empty() and s.has_met(player_faction, e["faction"]) else ""
+			match e["outcome"]:
+				"passed":
+					return "%s is left alone, for now" % place
+				"lost":
+					return UiKit.color_tag("%s keeps what we found" % place, Palette.BAD)
+			return UiKit.color_tag("Out of %s with %s" % [place, data.delves["relics"][e["relic"]]["name"] if not str(e["relic"]).is_empty() else "the haul"], Palette.GOOD)
 		GalaxyEvents.RENOWN_LEVEL:
 			return UiKit.color_tag("★ Renown %d: choose a legacy" % int(e["level"]), Palette.ACTIVE) if e["faction"] == player_faction else ""
 		GalaxyEvents.LEGACY_CHOSEN:
@@ -3162,6 +3212,10 @@ func _describe(e: Dictionary) -> String:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if engine == null or hud.is_dialog_open() or hud.is_settings_open() or hud.is_diplomacy_open():
+		return
+	if hud.delve.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			hud.delve.key(event)
 		return
 	if hud.legacy.visible:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_L]:

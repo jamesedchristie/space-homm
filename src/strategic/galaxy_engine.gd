@@ -311,6 +311,8 @@ func submit(cmd: GalaxyCommand) -> CommandResult:
 		RenownRules.choose(self, cmd.faction_id, cmd.legacy_id)
 	elif cmd is WarbandCommand:
 		WarbandRules.order(self, cmd)
+	elif cmd is DelveCommand:
+		DelveRules.order(self, cmd)
 	elif cmd is EndFactionTurnCommand:
 		_end_faction_turn()
 	elif cmd is AssignHeroCommand:
@@ -362,6 +364,8 @@ func validate(cmd: GalaxyCommand) -> String:
 		return "Decide on the mission first"
 	if cmd == null or cmd.faction_id != current_faction_id():
 		return "It is not that faction's turn"
+	if not state.pending_delve.is_empty():
+		return DelveRules.order_error(self, cmd) if cmd is DelveCommand else "A fleet of yours is inside a delve: go on or leave first"
 	if not state.pending_event.is_empty():
 		if not cmd is ResolveEventCommand:
 			return "Answer the event first"
@@ -423,6 +427,8 @@ func validate(cmd: GalaxyCommand) -> String:
 		return SystemRules.order_error(self, cmd)
 	elif cmd is WarbandCommand:
 		return WarbandRules.order_error(self, cmd)
+	elif cmd is DelveCommand:
+		return DelveRules.order_error(self, cmd)
 	elif cmd is ChooseLegacyCommand:
 		return RenownRules.choose_error(self, cmd.faction_id, cmd.legacy_id)
 	elif cmd is FoundStationCommand:
@@ -804,6 +810,10 @@ func attack_targets(fleet_id: String, reach: Dictionary = {}) -> Array[Vector2i]
 
 func has_pending_battle() -> bool:
 	return not state.pending_battle.is_empty()
+
+
+func has_pending_delve() -> bool:
+	return not state.pending_delve.is_empty()
 
 
 func has_pending_event() -> bool:
@@ -1464,7 +1474,7 @@ func _do_move(cmd: MoveFleetCommand) -> void:
 			emit({"type": GalaxyEvents.FLEET_MOVED, "fleet": fleet.id, "path": walked.duplicate(), "moves_left": fleet.moves_left})
 			walked = [next]
 			_claim_discovery(fleet, find)
-		if wiped:
+		if wiped or not state.pending_delve.is_empty():
 			break
 	while walked.size() > 1 and _shares_cell(fleet):
 		walked.pop_back()  # stopped while flying past one of our own fleets: hold short of it
@@ -1610,6 +1620,10 @@ func _grant(faction: String, rewards: Dictionary, fleet: Fleet, cell: Vector2i) 
 ## The first fleet into a discovery rolls on its outcome table and gets the rewards (_grant), plus
 ## "ambush" (hostiles beside the fleet) and "event" (a find that asks for a decision).
 func _claim_discovery(fleet: Fleet, find: Dictionary) -> void:
+	if DelveRules.is_delve(self, find):
+		if DelveRules.can_enter(self, fleet):
+			DelveRules.start(self, fleet, find)
+		return  # nobody else dares: it stays where it is
 	state.discoveries.erase(find["id"])
 	var def: Dictionary = data.discoveries.get(find["kind"], {})
 	var outcomes: Array = def.get("outcomes", [])

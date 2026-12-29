@@ -38,7 +38,7 @@ func show_renown(engine: GalaxyEngine, faction_id: String, interactive: bool) ->
 	var r := RenownRules.of(engine, faction_id)
 	var three := RenownRules.offer(engine, faction_id)
 	if three.is_empty() or not interactive:
-		_show_held(engine, r)
+		_show_held(engine, faction_id, r)
 	else:
 		_show_offer(engine, r, three)
 	modulate.a = 0.0
@@ -99,7 +99,7 @@ func _pick(id: String, card: LegacyCard, row: HBoxContainer) -> void:
 	chosen.emit(id)
 
 
-func _show_held(engine: GalaxyEngine, r: Dictionary) -> void:
+func _show_held(engine: GalaxyEngine, faction_id: String, r: Dictionary) -> void:
 	var needed := RenownRules.needed(engine, int(r["level"]))
 	_title("RENOWN %d" % int(r["level"]), "%d of %d to the next legacy" % [int(r["points"]), needed])
 	var held := {}
@@ -112,7 +112,11 @@ func _show_held(engine: GalaxyEngine, r: Dictionary) -> void:
 	grid.add_theme_constant_override("v_separation", 12)
 	for id: String in held:
 		grid.add_child(_small(engine, id, int(held[id])))
-	if held.is_empty():
+	var relics: Array = engine.state.relics.get(faction_id, [])
+	for id: String in relics:
+		grid.add_child(DelveView.relic_card(engine, id, 92.0))
+	grid.custom_minimum_size.x = mini(maxi(held.size() + relics.size(), 1), 6) * 178
+	if held.is_empty() and relics.is_empty():
 		var none := UiKit.label("No legacies yet. Find, build, win: people will talk.", 14, Palette.TEXT_DIM)
 		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		none.custom_minimum_size.x = 420

@@ -314,6 +314,21 @@ worlds, sighted six turns before they arrive.
 
 The other powers have warbands coming for them too.
 
+### Delves
+
+Every star system hides one **old place to go into**: the Drowned Ark, the Hollow Moon, the Singing Vault, the
+Quiet Hive or the Tomb of Engines, marked by a shaft of light. Fly a warfleet onto it and go down.
+
+- **Two doors.** Every chamber has a careful one and a bold one. You see what lies behind each, and the risk.
+- **It isn't yours yet.** What you find is carried, not banked. **Take it and leave** makes it yours and closes
+  the place for good. One bad door and you lose all of it, with your ships hurt, and sometimes followed.
+- **The last door** holds a **relic**. There are ten, each one of a kind and lasting for the whole game: if another
+  power brings one up first, it is theirs. **L** shows yours beside your legacies.
+- **Better odds.** An experienced commander makes every door safer (2% a level, up to 10%); so do the Deep Divers
+  legacy and the Old Key.
+- The outcome behind each door is fixed by the game's seed, so loading a save doesn't change it. Keys: **1** and
+  **2** for the doors, **3** to leave.
+
 ### Your home system
 
 Every system of the sector is a full star system map, generated from the seed. Yours is where the game
@@ -689,6 +704,13 @@ CI runs the tests and both smoke tests on every push (`.github/workflows/tests.y
   `planet_traits.json`. Strategic resources: `kind: "strategic"` in `data/empire/resources.json`; any `cost` may
   name them, buildings `extracts` them (`needs_deposit`, `replaces`), techs may have `cost_resources`, campaign
   bodies may list `deposits` and a campaign `strategic_cost_mul`.
+- **Warbands:** campaign flags `"warbands"`, `"battle_support"` and `"salvage"`; `data/strategic/warbands.json` holds the
+  timing, strength, ship tables by turn, prices, bounty and the warlords' names. The share salvaged is in
+  `economy.json` "salvage".
+- **Delves:** a campaign with `"delves": true`; `data/strategic/delves.json` holds the odds, what a door can hide
+  (`themes`: `gives` a resource, `ship`, `item` or `intel`), the sites (five chamber names and lines each, the last one
+  the heart) and the relics (`effects`: lasting, the same kinds techs have). A site is placed through a discovery kind
+  with `"delve": "<site>"` and a system's `"delves"` entry.
 - **Renown:** a campaign with `"renown": true`; `data/empire/renown.json` holds the points per deed (event
   type), the level curve, the rarities and the legacy cards (`effects`: lasting, the same kinds techs have;
   `now`: at once, the kinds galactic events have plus `research_done`, `chart_home`, `hero_xp`, `random_item`;

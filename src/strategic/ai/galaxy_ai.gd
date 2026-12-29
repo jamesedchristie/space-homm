@@ -164,6 +164,8 @@ func decide(engine: GalaxyEngine) -> GalaxyCommand:
 		_planned.clear()
 		_diplomacy_done = false
 		_needs.clear()
+	if not engine.state.pending_delve.is_empty() and engine.state.pending_delve["faction"] == faction_id:
+		return DelveCommand.new(faction_id, DelveRules.ai_choice(engine))
 	if not engine.state.pending_event.is_empty() and engine.state.pending_event["faction"] == faction_id:
 		return ResolveEventCommand.new(faction_id, choose_event_choice(engine))
 	var legacy := RenownRules.ai_pick(engine, faction_id) if RenownRules.enabled(engine) else ""
@@ -381,6 +383,10 @@ func choose_destination(engine: GalaxyEngine, fleet: Fleet) -> Vector2i:
 		var explored_cells := engine.explored_cells(fleet.owner)
 		for d: Dictionary in s.discoveries.values():
 			var dist := s.grid.distance(fleet.cell, d["cell"])
+			if DelveRules.is_delve(engine, d):
+				if not DelveRules.can_enter(engine, fleet) or fleet.hull_ratio(data) < 0.7:
+					continue
+				dist = maxi(dist - 4, 0)  # worth a longer trip
 			if dist < best_find and explored_cells.has(d["cell"]) and s.fleet_at(d["cell"]) == null \
 					and not _dangerous(engine, fleet, d["cell"], vis, my_strength, attack_ratio):
 				best_find = dist

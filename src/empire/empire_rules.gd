@@ -36,6 +36,9 @@ static func tech_effects(engine: GalaxyEngine, faction_id: String, effect_type: 
 		for e: Dictionary in engine.data.wonders.get(kind, {}).get("effects", []):
 			if e.get("type", "") == effect_type:
 				out.append(e)
+	for e: Dictionary in DelveRules.effects(engine, faction_id):
+		if e.get("type", "") == effect_type:
+			out.append(e)
 	for e: Dictionary in RenownRules.effects(engine, faction_id):
 		if e.get("type", "") == effect_type:
 			out.append(e)

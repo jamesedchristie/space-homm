@@ -19,6 +19,7 @@ extends RefCounted
 ##   "jump_points": [min, max] dormant gates at the map edge,
 ##   "dens": [{"faction", "where": "moon" | "outermost" | "belt", "description", "buildings": [ids]}],
 ##   "discoveries": {"count": [min, max], "kinds": [ids]},
+##   "delves": {"count": [min, max], "kinds": [discovery ids], "min_radius"}: old places to go into (DelveRules),
 ##   "fleets": [fleet defs with "at": "home" | "near_home" | "den" (the owner's den)],
 ##   "civilians": [{"unit", "name", "owner", "at": "home" | "home_moon"}],
 ##   "heroes": [hero defs], "anomalies": [anomaly defs with "where": "outer_moon" | "outer_space", "chance"?],
@@ -451,6 +452,19 @@ static func _assemble(data: DataRegistry, gen: Dictionary, out: Dictionary, grid
 			find_cells[at] = true
 			finds.append({"kind": kinds[i % kinds.size()] if i < kinds.size() else kinds[rng.randi() % kinds.size()],
 					"at": [at.x, at.y]})
+	# Delves: old places to go into (DelveRules), out in the open. They roll on their own dice, so that
+	# adding one changes nothing else about the system.
+	var deep: Dictionary = gen.get("delves", {})
+	if not deep.is_empty():
+		var dice := RandomNumberGenerator.new()
+		dice.seed = hash([rng.seed, "delves"])
+		var places: Array = (deep["kinds"] as Array).duplicate()
+		for i in dice.randi_range(int(deep["count"][0]), int(deep["count"][1])):
+			var at := _free_cell(grid, center, occupied, find_cells, float(deep.get("min_radius", 6.0)), 3, dice)
+			if at.x < 0 or places.is_empty():
+				break
+			find_cells[at] = true
+			finds.append({"kind": places.pop_at(dice.randi() % places.size()), "at": [at.x, at.y]})
 	out["discoveries"] = finds
 
 	var orbit_radii: Array = []

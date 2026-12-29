@@ -99,6 +99,7 @@ static func to_dict(engine: GalaxyEngine, campaign_id: String) -> Dictionary:
 			"modifiers": s.modifiers.duplicate(true),
 			"event_log": s.event_log.duplicate(true),
 			"pending_event": s.pending_event.duplicate(true),
+			"pending_delve": s.pending_delve.duplicate(true), "relics": s.relics.duplicate(true),
 			"victory_reason": s.victory_reason,
 			"surveyed": s.surveyed.duplicate(true),
 			"story": s.story.duplicate(true),
@@ -240,6 +241,8 @@ static func from_dict(data: DataRegistry, save: Dictionary) -> Dictionary:
 	s.modifiers = d.get("modifiers", {})
 	s.event_log = d.get("event_log", {})
 	s.pending_event = d.get("pending_event", {})
+	s.pending_delve = d.get("pending_delve", {})
+	s.relics = d.get("relics", {})
 	s.victory_reason = d.get("victory_reason", "")
 	s.surveyed = d.get("surveyed", {})
 	s.story = d.get("story", {})
