@@ -197,6 +197,8 @@ func test_stations_and_modules_survive_a_save() -> void:
 	assert_eq(q.name, p.name)
 	assert_eq(ModuleRules.modules_of(q).size(), 1)
 	assert_eq(str(EmpireRules.planet_yields(back, q)), str(EmpireRules.planet_yields(e, p)))
+	assert_eq(var_to_str(GalaxySave.to_dict(back, "new_game")["state"]), var_to_str(GalaxySave.to_dict(e, "new_game")["state"]),
+			"a loaded game is the same down to the types")
 
 
 func test_a_bastion_defends_its_station() -> void:

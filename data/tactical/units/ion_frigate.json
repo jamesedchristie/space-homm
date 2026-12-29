@@ -24,8 +24,8 @@
     "speed": 3,
     "sensor": 2,
     "cost": {
-      "alloys": 55,
-      "credits": 55
+      "alloys": 80,
+      "credits": 45
     },
     "build_turns": 3,
     "requires_tech": "ion_weapons",

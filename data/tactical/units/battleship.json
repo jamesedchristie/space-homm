@@ -23,8 +23,8 @@
     "speed": 2,
     "sensor": 3,
     "cost": {
-      "alloys": 210,
-      "credits": 180,
+      "alloys": 320,
+      "credits": 150,
       "rare_elements": 28
     },
     "build_turns": 7,

@@ -44,7 +44,7 @@
     "_doc": "Living space (campaigns with \"living_space\": true, HexRules): every colony works as many of the hexes within `reach` as it has population, the best first by `weights` (value of one unit of each yield). A person in a colony produces only `pop_mul` of the usual flat per-population yields there: the hexes bring the rest.",
     "reach": 2,
     "pop_mul": 0.5,
-    "weights": {"credits": 1.0, "alloys": 1.1, "research": 1.5, "volatiles": 1.8, "rare_elements": 2.0, "exotic_matter": 6.0, "growth": 5.0}
+    "weights": {"credits": 1.25, "alloys": 1.0, "research": 1.5, "volatiles": 1.8, "rare_elements": 2.0, "exotic_matter": 6.0, "growth": 5.0}
   },
   "station_names": ["Lodestar", "Far Haven", "Waypoint", "Candlewick", "Port Ember", "Highwater", "Longwatch", "Anchorage", "Quietus", "Second Dawn", "Millrace", "Farlight", "Crossing", "Windlass", "Threshold", "Kestrel's Rest", "Hollowlight", "Tern Harbour", "Stillpoint", "Overlook", "Marrowgate", "Saltmere", "Brightwater", "Lantern Rock", "Foundling", "Merrow", "Ninth Bell", "Outer Light", "Pale Harbour", "Ravel", "Sundown", "Tidewater", "Umber", "Vantage", "Westering", "Yonder"],
   "rush": {

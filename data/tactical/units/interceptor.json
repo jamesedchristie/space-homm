@@ -24,8 +24,8 @@
     "speed": 5,
     "sensor": 3,
     "cost": {
-      "alloys": 20,
-      "credits": 25
+      "alloys": 25,
+      "credits": 20
     },
     "build_turns": 2,
     "upkeep": 1

@@ -106,7 +106,7 @@ static func found(engine: GalaxyEngine, faction_id: String, cell: Vector2i) -> P
 		if sys["id"] == p.system_id:
 			p.star = sys.get("star", p.star)
 	p.name = _name(engine, cell)
-	p.bodies = [{"id": p.id + "_hub", "name": p.name, "type": TYPE, "traits": [], "buildings": [], "deposits": {}}]
+	p.bodies = [{"id": p.id + "_hub", "name": p.name, "type": TYPE, "traits": [] as Array[String], "buildings": [] as Array[String], "deposits": {}}]
 	p.add_building(p.id + "_hub", "colony")
 	s.planets[p.id] = p
 	(s.surveyed.get_or_add(faction_id, {}) as Dictionary)[p.id] = true
