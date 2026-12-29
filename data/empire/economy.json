@@ -16,6 +16,12 @@
     "free_base": 4,
     "free_per_colony": 3
   },
+  "administration": {
+    "_doc": "Living-space campaigns: colonies beyond `free` cost credits a turn to run, `per` x (how many more) ^ `power`.",
+    "free": 5,
+    "per": 2.5,
+    "power": 1.4
+  },
   "garrison": {
     "_doc": "Every claimed system fields `base` orbital batteries, plus one more per `pop_per_extra` population in its colonies (at most `max`).",
     "unit": "orbital_battery",

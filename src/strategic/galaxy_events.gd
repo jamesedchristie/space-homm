@@ -113,6 +113,8 @@ const MODULE_COMPLETED := "module_completed"
 ## A Colony Ship founded a space station in open space: {planet, faction, cell, fleet}.
 const STATION_FOUNDED := "station_founded"
 const WONDER_FOUND := "wonder_found"            # {faction, wonder: kind, cell, first: bool, rewards, fleet: id or ""}
+const RENOWN_LEVEL := "renown_level"            # {faction, level, cards: [three legacy ids]}
+const LEGACY_CHOSEN := "legacy_chosen"          # {faction, legacy, level, lines: [what it brought at once]}
 const BODY_SURVEYED := "body_surveyed"          # {faction, planet, traits: [ids]}: a ship of the faction came close
 
 # Story arcs (campaign "story", see StoryRules)

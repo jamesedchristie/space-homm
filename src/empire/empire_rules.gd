@@ -36,6 +36,9 @@ static func tech_effects(engine: GalaxyEngine, faction_id: String, effect_type: 
 		for e: Dictionary in engine.data.wonders.get(kind, {}).get("effects", []):
 			if e.get("type", "") == effect_type:
 				out.append(e)
+	for e: Dictionary in RenownRules.effects(engine, faction_id):
+		if e.get("type", "") == effect_type:
+			out.append(e)
 	return out
 
 
@@ -178,7 +181,11 @@ static func income(engine: GalaxyEngine, faction_id: String) -> Dictionary:
 		out[k] = 0
 	for p in engine.state.planets_of(faction_id):
 		_add(out, planet_yields(engine, p))
-	var cost := upkeep(engine, faction_id)
+	for e in tech_effects(engine, faction_id, "wonder_income"):
+		for k: String in e:
+			if engine.data.resources.has(k):
+				out[k] = int(out.get(k, 0)) + int(e[k]) * HexRules.wonders_held(engine, faction_id).size()
+	var cost := upkeep(engine, faction_id) + administration(engine, faction_id)
 	out["gross_credits"] = out["credits"]
 	out["upkeep"] = cost
 	out["credits"] = int(out["credits"]) - cost
@@ -448,6 +455,8 @@ static func pop_cap(engine: GalaxyEngine, b: Dictionary, faction_id: String = ""
 		for e in tech_effects(engine, faction_id, "body_bonus"):
 			if body_bonus_applies(engine, b, e):
 				n += int(e.get("pop_cap", 0))
+		if "colony" in b["buildings"]:
+			n += int(modifier(engine, faction_id, "pop_cap"))
 	return maxi(n + ModuleRules.pop_cap(engine, b), 1)
 
 
@@ -550,6 +559,15 @@ static func free_upkeep(engine: GalaxyEngine, faction_id: String) -> int:
 ## the free allowance and upkeep-reducing techs.
 static func upkeep(engine: GalaxyEngine, faction_id: String) -> int:
 	return upkeep_for(engine, faction_id, fleet_upkeep(engine, faction_id))
+
+
+## What running many colonies costs (living space; economy.json "administration").
+static func administration(engine: GalaxyEngine, faction_id: String) -> int:
+	var cfg: Dictionary = engine.data.economy.get("administration", {})
+	if cfg.is_empty() or not HexRules.enabled(engine) or engine.state.faction(faction_id).get("role", "major") != "major":
+		return 0
+	var more := maxi(colony_count(engine, faction_id) - int(cfg["free"]), 0)
+	return roundi(float(cfg["per"]) * pow(more, float(cfg["power"])))
 
 
 ## Upkeep the faction would pay if its ships added up to `gross` credits.

@@ -1,0 +1,13 @@
+{
+  "id": "legacy_layered_fields",
+  "name": "Layered Fields",
+  "description": "+12% shields.",
+  "permanent": true,
+  "hidden": true,
+  "modifiers": {
+    "max_shields": {
+      "mul": 1.12
+    }
+  },
+  "ai_value": 3
+}

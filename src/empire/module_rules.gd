@@ -46,7 +46,9 @@ static func all(engine: GalaxyEngine) -> Dictionary:
 
 
 static func room(engine: GalaxyEngine, planet: Planet) -> int:
-	return 1 + planet.population() / POP_PER_MODULE if HexRules.enabled(engine) and planet.has_colony() else 0
+	if not HexRules.enabled(engine) or not planet.has_colony():
+		return 0
+	return 1 + planet.population() / POP_PER_MODULE + int(EmpireRules.modifier(engine, planet.owner, "module_room"))
 
 
 static func unlocked(engine: GalaxyEngine, faction_id: String, module_id: String) -> bool:

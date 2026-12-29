@@ -466,6 +466,20 @@ event in `HEX_EVENTS` happens (tests that change the state by hand clear it them
   `Module3D`, and `SiteLens`, which turns the rules into `GalaxyBoard.set_lens` colours and yield pips.
 - AI: settlers weigh worlds against `best_site`; an idle colony builds the module with the best value for its cost.
 
+### Renown, legacies and the horizon
+
+`GalaxyEngine.emit()` hands every event to `RenownRules.witness` (campaigns with `"renown": true`): the event's
+type is looked up in `renown.json` "deeds", the points go to whoever did it, and each level draws three cards
+from an RNG seeded by game seed + faction + level (never the game's own RNG, so a reload or a different order
+of battles changes nothing). `GalaxyState.renown[faction]` keeps points, level, cards held, offers waiting and
+a count per deed. `ChooseLegacyCommand` takes a card: lasting `effects` are read by `EmpireRules.tech_effects`
+like a tech's, `now` effects run through `EventRules.apply_effect`. The AI answers its offers first
+(`RenownRules.ai_pick`). On screen: `RenownBadge` (top bar), `LegacyView`/`LegacyCard` (the art is one shader,
+`legacy_art.gdshader`, with a motif per family).
+
+`HorizonRules.upcoming` lists what finishes, grows or arrives within a few turns, soonest first; it only reads
+state. `HorizonStrip` draws it and `ToastStack` announces what is done; both use `HorizonStrip.picture`.
+
 ### Strategic resources and deposits
 
 Civ-style strategic resources make places matter: different bodies (and later, systems) have different

@@ -279,6 +279,19 @@ Space is a coloured map worth reading, not a backdrop.
   Observatory a wonder next door, a Trade Spindle other modules. One of each kind per colony, and one
   more module for every 2 people.
 
+### Renown and legacies
+
+Everything people will talk about earns **renown**: wonders found, homes founded, battles won, breakthroughs,
+dens cleared. The star beside the turn number fills up, and at every level you pick **one of three legacy
+cards** to keep: common, rare or epic, some for good (more credits, faster fleets, room for another module in
+every colony), some at once (a free ship, a finished technology, a golden decade). The three are fixed by the
+game's seed, so loading a save doesn't change them. **L** opens your legacies and what you are famous for;
+"Decide later" keeps the choice in the list at the top left. The other powers earn and pick legacies too.
+
+**Coming up**, along the bottom of the map, shows a picture of everything that finishes, grows or arrives in
+the next few turns, soonest first; click one to go there. What finishes slides in as a card at the lower right.
+Beyond five colonies, running the empire costs some credits a turn.
+
 ### Your home system
 
 Every system of the sector is a full star system map, generated from the seed. Yours is where the game
@@ -654,6 +667,10 @@ CI runs the tests and both smoke tests on every push (`.github/workflows/tests.y
   `planet_traits.json`. Strategic resources: `kind: "strategic"` in `data/empire/resources.json`; any `cost` may
   name them, buildings `extracts` them (`needs_deposit`, `replaces`), techs may have `cost_resources`, campaign
   bodies may list `deposits` and a campaign `strategic_cost_mul`.
+- **Renown:** a campaign with `"renown": true`; `data/empire/renown.json` holds the points per deed (event
+  type), the level curve, the rarities and the legacy cards (`effects`: lasting, the same kinds techs have;
+  `now`: at once, the kinds galactic events have plus `research_done`, `chart_home`, `hero_xp`, `random_item`;
+  `times`: how often one can be taken; `scale`: growth of its numbers per level).
 - **Living space:** a campaign with `"living_space": true`. Regions are terrain with `yields`, a `style` and
   colours in `terrain.json`; bodies have `hex_yields`; wonders are `data/strategic/wonders.json` (yields on
   its hex, `near` for the hexes beside it, `first` prize, `effects` for its holder) with a 3D builder in

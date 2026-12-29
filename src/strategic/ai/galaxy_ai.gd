@@ -164,6 +164,9 @@ func decide(engine: GalaxyEngine) -> GalaxyCommand:
 		_needs.clear()
 	if not engine.state.pending_event.is_empty() and engine.state.pending_event["faction"] == faction_id:
 		return ResolveEventCommand.new(faction_id, choose_event_choice(engine))
+	var legacy := RenownRules.ai_pick(engine, faction_id) if RenownRules.enabled(engine) else ""
+	if not legacy.is_empty():
+		return ChooseLegacyCommand.new(faction_id, legacy)
 	var offer := TraderRules.pending_offer(engine, faction_id)
 	if not offer.is_empty():
 		return DiplomacyCommand.new(faction_id, offer["trader"], "accept_route")  # (when autoplaying a player)

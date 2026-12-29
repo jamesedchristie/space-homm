@@ -16,9 +16,12 @@ const SOUNDS := {
 	"self": "sfx/sfx_shieldUp.ogg",
 	"explosion": "sfx/sfx_shieldDown.ogg",
 	"melee": "sfx/sfx_shieldDown.ogg",
+	"good": "sfx/sfx_shieldUp.ogg",
+	"fanfare": "sfx/sfx_twoTone.ogg",
+	"alarm": "sfx/sfx_twoTone.ogg",
 }
 ## Per-key playback pitch (default 1): a higher shieldDown reads as a sharp thud.
-const SOUND_PITCH := {"melee": 1.6}
+const SOUND_PITCH := {"melee": 1.6, "good": 1.35, "fanfare": 1.25, "alarm": 0.55}
 const SOUND_VOLUME_DB := -12.0
 
 var _additive := CanvasItemMaterial.new()

@@ -63,6 +63,8 @@ var eras: Dictionary = {}
 var megaprojects: Dictionary = {}
 ## What colonies and stations build on the hexes round them (data/empire/modules.json, ModuleRules).
 var modules: Dictionary = {}
+## Renown: deeds, levels and legacy cards (data/empire/renown.json, RenownRules).
+var renown: Dictionary = {}
 ## Galactic events (data/strategic/events.json).
 var events: Dictionary = {}
 
@@ -123,6 +125,8 @@ func load_from(root: String) -> bool:
 	_load_keyed_file(root.path_join("empire/megaprojects.json"), megaprojects)
 	_load_keyed_file(root.path_join("empire/modules.json"), modules)
 	_load_keyed_file(root.path_join("strategic/events.json"), events)
+	var fame: Variant = JsonUtil.load_file(root.path_join("empire/renown.json"))
+	renown = fame if fame is Dictionary else {}
 	var eco: Variant = JsonUtil.load_file(root.path_join("empire/economy.json"))
 	economy = eco if eco is Dictionary else {}
 	_load_keyed_file(root.path_join("models/models.json"), models)
@@ -193,6 +197,17 @@ func validate() -> PackedStringArray:
 				_err("discovery '%s': unknown item '%s'" % [id, r["item"]])
 			if r.has("event") and not events.has(r["event"]):
 				_err("discovery '%s': unknown event '%s'" % [id, r["event"]])
+	for id: String in renown.get("legacies", {}):
+		var card: Dictionary = renown["legacies"][id]
+		if not renown["rarity"].has(card.get("rarity", "")) or not renown["families"].has(card.get("family", "")):
+			_err("legacy '%s': unknown rarity or family" % id)
+		for fx: Dictionary in card.get("effects", []) + card.get("now", []):
+			if fx.has("status") and not statuses.has(fx["status"]):
+				_err("legacy '%s': unknown status '%s'" % [id, fx["status"]])
+			if fx.has("unit") and not units.has(fx["unit"]):
+				_err("legacy '%s': unknown ship '%s'" % [id, fx["unit"]])
+			if fx.has("resource") and not resources.has(fx["resource"]):
+				_err("legacy '%s': unknown resource '%s'" % [id, fx["resource"]])
 	for id: String in wonders:
 		var w_first: Dictionary = wonders[id].get("first", {})
 		if w_first.has("ship") and not units.has(w_first["ship"]):

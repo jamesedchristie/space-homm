@@ -28,7 +28,8 @@ static func price(engine: GalaxyEngine, planet: Planet) -> int:
 		return 0
 	var tuning: Dictionary = engine.data.economy.get("rush", {})
 	var share := float(saved) / float(planet.queue["turns"])
-	var full := value(engine, planet.queue["kind"], planet.queue["item"]) * float(tuning.get("rate", 2.0)) * share
+	var full := value(engine, planet.queue["kind"], planet.queue["item"]) * float(tuning.get("rate", 2.0)) * share \
+			* maxf(1.0 + EmpireRules.modifier(engine, planet.owner, "rush_cost"), 0.2)
 	return maxi(ceili(full / 5.0) * 5, saved * int(tuning.get("min_per_turn", 10)))
 
 

@@ -19,6 +19,7 @@ signal card_action(id: String)
 signal galaxy_pressed
 ## A star system's tab over the map was clicked.
 signal system_tab_pressed(system_id: String)
+signal renown_pressed
 
 const TOP_H := 44.0
 const BOTTOM_H := 36.0
@@ -61,6 +62,12 @@ var minimap: GalaxyMinimap
 ## Full-screen conversation with another faction's leader.
 var diplomacy: DiplomacyScreen
 var sector_map: SectorMapView
+## The renown overlay: legacy cards to choose, or the ones held.
+var legacy: LegacyView
+## What finishes in the next few turns, along the bottom of the map.
+var horizon: HorizonStrip
+var toasts: ToastStack
+var _renown: RenownBadge
 var _galaxy_button: Button
 
 
@@ -73,8 +80,10 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# The attention list steps aside for any overlay or dialog.
 	var covered := empire.visible or roster.visible or system_view.visible or tech_tree.visible or sector_map.visible \
-			or diplomacy.visible or is_dialog_open() or is_settings_open()
+			or diplomacy.visible or is_dialog_open() or is_settings_open() or legacy.visible
 	_attention.visible = _attention.get_child_count() > 0 and not covered
+	horizon.visible = not covered
+	toasts.visible = not covered
 	_system_tabs.visible = _system_tabs.get_child_count() > 0 and not covered
 
 
@@ -122,12 +131,41 @@ func set_resource_chip(id: String, color: Color, value: int, delta: int, tooltip
 		_chip_row.add_child(chip)
 		_chips[id] = {"value": value_label, "delta": delta_label, "panel": chip}
 	var c: Dictionary = _chips[id]
-	(c["value"] as Label).text = str(value)
+	_roll(c, value)
 	var dl: Label = c["delta"]
 	dl.text = "%+d" % delta
 	dl.add_theme_color_override("font_color", Palette.BAD if delta < 0 else (Palette.GOOD.darkened(0.15) if delta > 0 else Palette.TEXT_DIM))
 	(c["panel"] as Control).tooltip_text = tooltip
 	(c["panel"] as Control).visible = shown
+
+
+## Counts a chip's number up (or down) to its new value, lighting it up on the way.
+func _roll(c: Dictionary, value: int) -> void:
+	var label: Label = c["value"]
+	var from := int(c.get("shown", value))
+	if from == value and c.has("shown"):
+		return
+	c["shown"] = value
+	if c.has("tween"):
+		(c["tween"] as Tween).kill()
+	label.modulate = Color.WHITE
+	if from == value or not is_inside_tree():
+		label.text = str(value)
+		return
+	label.custom_minimum_size.x = maxf(label.size.x, 0.0)  # no jitter while the digits run
+	label.modulate = Color(0.6, 1.9, 0.8) if value > from else Color(2.0, 0.8, 0.6)
+	var tw := create_tween().set_parallel()
+	tw.tween_method(func(v: float) -> void: label.text = str(roundi(v)), float(from), float(value), 0.55).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(label, "modulate", Color.WHITE, 0.9)
+	tw.chain().tween_callback(func() -> void: label.custom_minimum_size.x = 0.0)
+	c["tween"] = tw
+
+
+## The renown meter beside the turn number: its level, how far to the next, and whether a legacy waits.
+func set_renown(level: int, points: int, needed: int, waiting: bool, shown := true) -> void:
+	_renown.visible = shown
+	_renown.set_state(level, float(points) / maxf(needed, 1.0), waiting)
+	_renown.tooltip_text = "A legacy is waiting to be chosen (L)" if waiting else "Renown %d: %d of %d to the next legacy (L)" % [level, points, needed]
 
 
 ## Civ-style "needs your attention" list at the top left of the map: each
@@ -399,6 +437,10 @@ func _build() -> void:
 	_faction_label.clip_text = true
 	_faction_label.custom_minimum_size = Vector2(110, 0)
 	turn_box.add_child(_faction_label)
+	_renown = RenownBadge.new()
+	_renown.visible = false
+	_renown.pressed.connect(func() -> void: renown_pressed.emit())
+	row.add_child(_renown)
 	_chip_row = HBoxContainer.new()
 	_chip_row.add_theme_constant_override("separation", 6)
 	row.add_child(_chip_row)
@@ -489,6 +531,13 @@ func _build() -> void:
 	_keys.add_theme_constant_override("separation", 10)
 	bottom_row.add_child(_keys)
 
+	horizon = HorizonStrip.new()
+	UiKit.anchor(horizon, 0, 1, 0, 1, 10, -BOTTOM_H - 66, 10, -BOTTOM_H - 8)
+	add_child(horizon)
+	toasts = ToastStack.new()
+	UiKit.anchor(toasts, 1, 0, 1, 1, -RIGHT_W - ToastStack.WIDTH - 12, TOP_H + 50, -RIGHT_W - 12, -BOTTOM_H - 74)
+	add_child(toasts)
+
 	roster = HeroRoster.new()
 	UiKit.anchor(roster, 0, 0, 1, 1, 40, TOP_H + 16, -RIGHT_W - 40, -BOTTOM_H - 16)
 	add_child(roster)
@@ -505,6 +554,9 @@ func _build() -> void:
 	UiKit.anchor(sector_map, 0, 0, 1, 1, 16, TOP_H + 8, -RIGHT_W - 8, -BOTTOM_H - 8)
 	add_child(sector_map)
 
+	legacy = LegacyView.new()
+	add_child(legacy)
+	legacy.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dialog = DialogPanel.new()
 	_dialog.place(520, 330)
 	_dialog.choice_made.connect(func(id: String) -> void: dialog_choice.emit(id))

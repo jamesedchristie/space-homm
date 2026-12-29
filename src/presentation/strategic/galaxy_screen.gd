@@ -51,6 +51,9 @@ var player_species := ""
 var permadeath_override: Variant = null
 
 var _busy := false
+## Renown levels whose legacy cards have been put before the player (RenownRules).
+var _legacy_shown := 0
+var _horizon_key := ""
 ## First contacts made during an AI turn, shown when the player's turn starts.
 var _queued_contacts: Array[String] = []
 ## Rivals that gave up a system the player fought them for during their own turn: shown at the next one.
@@ -150,6 +153,10 @@ func _ready() -> void:
 		if on and not _busy and _is_human_turn():
 			_continue(_token))  # an idle colony picks something right away
 	hud.research_pressed.connect(_toggle_tech_tree)
+	hud.renown_pressed.connect(_open_legacy)
+	hud.legacy.chosen.connect(func(id: String) -> void: _submit(ChooseLegacyCommand.new(player_faction, id)))
+	hud.legacy.closed.connect(_refresh)
+	hud.horizon.entry_pressed.connect(_go_to)
 	hud.minimap.jump_requested.connect(func(pixel: Vector2) -> void:
 		if board != null:
 			board.center_on_pixel(pixel))
@@ -228,6 +235,10 @@ func _begin(new_engine: GalaxyEngine) -> int:
 	hud.roster.visible = false
 	hud.empire.visible = false
 	hud.diplomacy.visible = false
+	_legacy_shown = 0
+	_horizon_key = ""
+	hud.legacy.visible = false
+	hud.toasts.clear()
 	_queued_contacts.clear()
 	_queued_yields.clear()
 	_offers_shown.clear()
@@ -342,6 +353,131 @@ func _continue(token: int) -> void:
 	if _is_human_turn():
 		_auto_next_fleet()
 	_refresh()
+	if _is_human_turn() and not engine.state.is_over and RenownRules.enabled(engine):
+		var level: int = RenownRules.of(engine, player_faction)["level"]
+		if level > _legacy_shown and not RenownRules.offer(engine, player_faction).is_empty() and not hud.system_view.visible:
+			_legacy_shown = level
+			_open_legacy()
+
+
+## The renown overlay: cards to choose, or what the empire is known for.
+func _open_legacy() -> void:
+	if RenownRules.enabled(engine) and not hud.is_dialog_open():
+		if not RenownRules.offer(engine, player_faction).is_empty():
+			fx.play_sound("fanfare")
+		hud.legacy.show_renown(engine, player_faction, not _busy and _is_human_turn())
+
+
+## Jumps to what a horizon tile or a toast is about.
+func _go_to(e: Dictionary) -> void:
+	if e.get("kind", "") == "tech":
+		_toggle_tech_tree()
+	elif e.get("kind", "") == "renown":
+		_open_legacy()
+	elif engine.state.planets.has(e.get("planet", "")):
+		var planet: Planet = engine.state.planets[e["planet"]]
+		if planet.owner == player_faction and not _busy:
+			_open_system(planet.id)
+		else:
+			board.focus_cell(planet.cell)
+	elif engine.state.fleets.has(e.get("fleet", "")):
+		var fleet: Fleet = engine.state.fleets[e["fleet"]]
+		if fleet.in_transit():
+			_open_sector_map("")
+		else:
+			board.focus_cell(fleet.cell)
+			if fleet.owner == player_faction:
+				selected_fleet = fleet.id
+				selected_planet = ""
+			_refresh()
+	elif e.has("cell"):
+		board.focus_cell(e["cell"])
+
+
+## Good news with a picture (ToastStack) for what one of the player's events brought.
+func _toast(e: Dictionary) -> void:
+	if autoplay or _opening:
+		return
+	var s := engine.state
+	var entry := {}
+	var kicker := ""
+	var text := ""
+	var big := false
+	var planet: Planet = s.planets.get(e.get("planet", ""))
+	var here := planet.name if planet != null else ""
+	var ours: bool = e.get("faction", planet.owner if planet != null else "") == player_faction
+	if not ours and e["type"] not in [GalaxyEvents.FLEET_ARRIVED, GalaxyEvents.HERO_LEVELED]:
+		return
+	match e["type"]:
+		GalaxyEvents.TECH_RESEARCHED:
+			entry = {"kind": "tech", "item": e["tech"], "title": data.techs[e["tech"]]["name"]}
+			kicker = "Breakthrough"
+			text = str(data.techs[e["tech"]].get("description", ""))
+			big = true
+		GalaxyEvents.BUILDING_COMPLETED:
+			entry = {"kind": "building", "item": e["building"], "title": data.buildings[e["building"]]["name"]}
+			kicker = "Built"
+			text = here
+		GalaxyEvents.MODULE_COMPLETED:
+			entry = {"kind": "module", "item": e["module"], "title": data.modules[e["module"]]["name"]}
+			kicker = "Module running"
+			text = here
+		GalaxyEvents.SHIP_COMPLETED:
+			entry = {"kind": "unit", "item": e["unit"], "title": data.units[e["unit"]]["name"]}
+			kicker = "Launched"
+			text = "from %s" % here
+		GalaxyEvents.JOB_COMPLETED:
+			entry = {"kind": "job", "item": e["building"], "title": data.buildings[e["building"]]["name"]}
+			kicker = "Claimed" if e.get("claimed", false) else "Built"
+			text = here
+		GalaxyEvents.COLONY_FOUNDED, GalaxyEvents.STATION_FOUNDED:
+			if e["type"] == GalaxyEvents.COLONY_FOUNDED and planet != null and planet.bodies[0]["type"] == SiteRules.TYPE:
+				return
+			entry = {"kind": "building", "item": "colony", "title": here}
+			kicker = "New station" if e["type"] == GalaxyEvents.STATION_FOUNDED else "New colony"
+			text = "The lights are on."
+			big = true
+		GalaxyEvents.POP_GREW:
+			if not e.get("new_slot", false):
+				return
+			entry = {"kind": "pop", "title": "%s: %d people" % [here, int(e["pop"])]}
+			kicker = "Growing"
+			text = "Room for another building"
+		GalaxyEvents.SYSTEM_CHARTED:
+			entry = {"kind": "arrival", "title": engine.system_def(e["system"]).get("name", "?")}
+			kicker = "Star system charted"
+		GalaxyEvents.HERO_LEVELED:
+			var hero: Hero = s.heroes[e["hero"]]
+			if hero.owner != player_faction:
+				return
+			entry = {"kind": "renown", "title": "%s, level %d" % [hero.name, int(e["level"])], "fleet": hero.fleet_id}
+			kicker = "Hero"
+			text = "New skill" if not (e.get("skills", []) as Array).is_empty() else "Stronger"
+		GalaxyEvents.FLEET_ARRIVED:
+			var fleet: Fleet = s.fleets.get(e["fleet"])
+			if fleet == null or fleet.owner != player_faction:
+				return
+			entry = {"kind": "arrival", "title": fleet.name, "fleet": fleet.id}
+			kicker = "Arrived"
+			text = engine.system_def(e["system"]).get("name", "?")
+		GalaxyEvents.CONVOY_DELIVERED:
+			entry = {"kind": "pop", "title": "+%d credits" % int(e["credits"])}
+			kicker = "Convoy delivered"
+			text = here
+		GalaxyEvents.LEGACY_CHOSEN:
+			var card: Dictionary = data.renown["legacies"][e["legacy"]]
+			entry = {"kind": "renown", "title": card["name"]}
+			kicker = "Your legacy"
+			text = ", ".join(PackedStringArray(e["lines"])) if not (e["lines"] as Array).is_empty() else RenownRules.text(engine, e["legacy"], int(e["level"]))
+			big = true
+		_:
+			return
+	if planet != null:
+		entry["planet"] = planet.id
+	hud.toasts.push(HorizonStrip.picture(engine, player_faction, entry, Vector2(88, 60) if big else Vector2(64, 44)), kicker, entry["title"], text,
+			HorizonStrip.color_of(engine, entry), _go_to.bind(entry), big)
+	if big:
+		fx.play_sound("good")
 
 
 ## Like Civ: once the selected fleet is done for the turn (out of moves, sent somewhere, or told to
@@ -721,6 +857,7 @@ func _play(events: Array[Dictionary], token: int) -> void:
 		var line := _describe(e)
 		if not line.is_empty():
 			hud.log_line(line)
+		_toast(e)
 		match e["type"]:
 			GalaxyEvents.TURN_STARTED:
 				_sync_views()
@@ -1088,6 +1225,7 @@ func _refresh() -> void:
 	var waiting := _attention_targets()
 	var waiting_fleets := waiting.filter(func(t: Variant) -> bool: return t is Fleet).size()
 	hud.set_turn_state(waiting_fleets, waiting.size() - waiting_fleets, human)
+	_refresh_progress()
 	_refresh_system_tabs()
 
 	var move_cells: Array[Vector2i] = []
@@ -1134,6 +1272,22 @@ func _refresh() -> void:
 	_refresh_attention(human)
 
 
+## The renown meter and the strip of what is coming up (only when something changed: refresh runs on every hover).
+func _refresh_progress() -> void:
+	var key := "%d:%d:%s" % [_state_version, engine.state.turn_number, engine.current_faction_id()]
+	if key == _horizon_key:
+		return
+	_horizon_key = key
+	var on := RenownRules.enabled(engine)
+	if on:
+		var r := RenownRules.of(engine, player_faction)
+		hud.set_renown(int(r["level"]), int(r["points"]), RenownRules.needed(engine, int(r["level"])), not (r["offers"] as Array).is_empty())
+	else:
+		hud.set_renown(0, 0, 1, false, false)
+	if _is_human_turn():
+		hud.horizon.set_entries(engine, player_faction, HorizonRules.upcoming(engine, player_faction))
+
+
 ## What needs the player this turn, Civ-style: research to choose, systems
 ## building nothing, heroes waiting for a ride, debt. Each item jumps there.
 func _refresh_attention(human: bool) -> void:
@@ -1148,6 +1302,8 @@ func _refresh_attention(human: bool) -> void:
 		items.append({"text": "◆ " + StoryRules.objective_text(engine, f, step), "color": Palette.ACTIVE,
 				"action": func() -> void: _show_story({"faction": f, "step": step.get("id", ""),
 						"index": StoryRules.step_index(engine, step.get("id", "")), "recall": true})})
+	if RenownRules.enabled(engine) and not RenownRules.offer(engine, f).is_empty():
+		items.append({"text": "★ Choose your legacy", "color": Palette.ACTIVE, "action": _open_legacy})
 	if int(engine.state.resources[f]["credits"]) < 0:
 		items.append({"text": "In debt: no growth, no repairs, hull loss", "color": Palette.BAD, "action": _toggle_empire})
 	for c in BorderRules.claims_on(engine.state, f):
@@ -2489,6 +2645,13 @@ func _battle_report(events: Array[Dictionary]) -> String:
 func _describe(e: Dictionary) -> String:
 	var s := engine.state
 	match e["type"]:
+		GalaxyEvents.RENOWN_LEVEL:
+			return UiKit.color_tag("★ Renown %d: choose a legacy" % int(e["level"]), Palette.ACTIVE) if e["faction"] == player_faction else ""
+		GalaxyEvents.LEGACY_CHOSEN:
+			var who := s.faction(e["faction"])
+			if e["faction"] != player_faction and not s.has_met(player_faction, e["faction"]):
+				return ""
+			return "%s: [b]%s[/b]" % [UiKit.color_tag("★ " + who["name"], Palette.team_color(who["team"])), data.renown["legacies"][e["legacy"]]["name"]]
 		GalaxyEvents.TURN_STARTED:
 			var f := s.faction(e["faction"])
 			return "\n[b]Turn %d[/b]  %s" % [e["turn"], UiKit.color_tag(f["name"], Palette.team_color(f["team"]))]
@@ -2852,8 +3015,15 @@ func _describe(e: Dictionary) -> String:
 func _unhandled_input(event: InputEvent) -> void:
 	if engine == null or hud.is_dialog_open() or hud.is_settings_open() or hud.is_diplomacy_open():
 		return
+	if hud.legacy.visible:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_L]:
+			hud.legacy.close()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_L:
+				_open_legacy()
+				return
 			KEY_F5:
 				_quick_save()
 				return

@@ -7,6 +7,7 @@
   "events": true,
   "survey": true,
   "living_space": true,
+  "renown": true,
   "hidden_worlds": true,
   "research_cost_mul": 0.6,
   "jump_tech": "hyperdrive",

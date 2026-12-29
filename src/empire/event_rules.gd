@@ -326,6 +326,11 @@ static func apply(engine: GalaxyEngine, faction_id: String, pending: Dictionary,
 	return {"success": success, "text": fill(engine, text, pending.get("planet", "")), "lines": lines}
 
 
+## One effect on its own, for other rules that hand out the same things (RenownRules).
+static func apply_effect(engine: GalaxyEngine, faction_id: String, fx: Dictionary) -> String:
+	return _apply_effect(engine, faction_id, fx, "")
+
+
 static func _apply_effect(engine: GalaxyEngine, faction_id: String, fx: Dictionary, planet_id: String) -> String:
 	var s := engine.state
 	var rng := s.rng

@@ -1,0 +1,13 @@
+{
+  "id": "legacy_gunnery",
+  "name": "Gunnery Prize",
+  "description": "+8% weapon damage.",
+  "permanent": true,
+  "hidden": true,
+  "modifiers": {
+    "damage_dealt": {
+      "mul": 1.08
+    }
+  },
+  "ai_value": 3
+}

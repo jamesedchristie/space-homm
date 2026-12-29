@@ -307,6 +307,8 @@ func submit(cmd: GalaxyCommand) -> CommandResult:
 		_do_order(cmd)
 	elif cmd is FoundStationCommand:
 		_do_found_station(cmd)
+	elif cmd is ChooseLegacyCommand:
+		RenownRules.choose(self, cmd.faction_id, cmd.legacy_id)
 	elif cmd is EndFactionTurnCommand:
 		_end_faction_turn()
 	elif cmd is AssignHeroCommand:
@@ -417,6 +419,8 @@ func validate(cmd: GalaxyCommand) -> String:
 		return SystemRules.command_error(self, cmd)
 	elif cmd is OrderShipCommand:
 		return SystemRules.order_error(self, cmd)
+	elif cmd is ChooseLegacyCommand:
+		return RenownRules.choose_error(self, cmd.faction_id, cmd.legacy_id)
 	elif cmd is FoundStationCommand:
 		if cmd.fleet_id.is_empty() and cmd.cell != FoundStationCommand.HERE:
 			# A ship deployed at one of our worlds takes off for it.
@@ -1249,6 +1253,11 @@ func resolve_pending_mission(battle: BattleEngine) -> Array[Dictionary]:
 # Mutation helpers
 # =============================================================================
 
+## Experience from outside a battle or mission (RenownRules).
+func grant_xp(hero: Hero, amount: int) -> void:
+	_grant_xp(hero, amount)
+
+
 func _grant_xp(hero: Hero, amount: int) -> void:
 	for level in HeroProgression.add_xp(hero, amount, data):
 		emit({"type": GalaxyEvents.HERO_LEVELED, "hero": hero.id, "level": level,
@@ -1319,6 +1328,8 @@ func emit(event: Dictionary) -> void:
 	if StoryRules.enabled(self):
 		StoryRules.note(self, event)
 	_events.append(event)
+	if RenownRules.enabled(self):
+		RenownRules.witness(self, event)
 
 
 func _do_move(cmd: MoveFleetCommand) -> void:
@@ -1545,6 +1556,11 @@ func _claim_discovery(fleet: Fleet, find: Dictionary) -> void:
 			break
 	var rewards: Dictionary = outcome.get("rewards", {}).duplicate()
 	var faction := fleet.owner
+	var luck := EmpireRules.modifier(self, faction, "find_value")
+	if luck > 0.0:
+		for k: String in rewards:
+			if (data.resources.has(k) or k in ["research", "xp"]) and float(rewards[k]) > 0.0:
+				rewards[k] = roundi(float(rewards[k]) * (1.0 + luck))
 	_grant(faction, rewards, fleet, find["cell"])
 	if rewards.has("ambush"):
 		# Uh oh: it was bait, or something was sleeping in there. Hostiles appear right beside the fleet.
@@ -3150,6 +3166,11 @@ func _reveal_around(fleet: Fleet) -> void:
 	_record_intel(fleet.owner, seen)
 	_find_wonders(fleet.owner, seen, fleet)
 	_update_survey(fleet.owner)
+
+
+## After something charted hexes all at once (a legacy card).
+func find_wonders_seen(faction_id: String) -> void:
+	_find_wonders(faction_id, state.explored[faction_id])
 
 
 ## Wonders of space (data/strategic/wonders.json) a faction sets eyes on: every power that finds one is

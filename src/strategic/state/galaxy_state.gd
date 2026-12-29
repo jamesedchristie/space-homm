@@ -48,6 +48,8 @@ var discoveries: Dictionary = {}
 ## Wonders of space: kind (data/strategic/wonders.json) -> {"kind", "cell", "found": {faction id: turn},
 ## "first": the faction that found it first ("" while unfound)}. One of each at most.
 var wonders: Dictionary = {}
+## Renown (RenownRules): faction id -> {"points", "level", "cards", "offers", "deeds"}.
+var renown: Dictionary = {}
 ## Heroes downed on missions die instead of being injured or captured.
 var permadeath := false
 
