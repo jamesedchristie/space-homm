@@ -44,7 +44,7 @@ static func to_dict(engine: GalaxyEngine, campaign_id: String) -> Dictionary:
 	for f: Fleet in s.fleets.values():
 		fleets.append({"id": f.id, "name": f.name, "owner": f.owner, "cell": f.cell,
 				"ships": f.ships.duplicate(true), "moves_left": f.moves_left, "hero_id": f.hero_id,
-				"order": f.order.duplicate(true), "auto": f.auto, "transit": f.transit.duplicate(), "contract": f.contract.duplicate()})
+				"borrowed": f.borrowed, "order": f.order.duplicate(true), "auto": f.auto, "transit": f.transit.duplicate(), "contract": f.contract.duplicate()})
 	var heroes := []
 	for h: Hero in s.heroes.values():
 		heroes.append({"id": h.id, "name": h.name, "class_id": h.class_id, "owner": h.owner, "level": h.level,
@@ -170,6 +170,7 @@ static func from_dict(data: DataRegistry, save: Dictionary) -> Dictionary:
 		f.auto = f_d.get("auto", "")
 		f.transit = f_d.get("transit", {})
 		f.contract = f_d.get("contract", {})
+		f.borrowed = f_d["borrowed"] if f_d.has("borrowed") else FleetNames.looks_borrowed(engine.data, f)
 		s.fleets[f.id] = f
 	for h_d: Dictionary in d["heroes"]:
 		var h := Hero.new()
@@ -253,6 +254,8 @@ static func from_dict(data: DataRegistry, save: Dictionary) -> Dictionary:
 		var known: Array[String] = []
 		known.assign(s.research[faction_id]["known"])
 		s.research[faction_id]["known"] = known
+	if (d["fleets"] as Array).any(func(f: Dictionary) -> bool: return not f.has("borrowed")):
+		FleetNames.settle_all(engine)  # an older save: its warfleets may still fly under a constructor's name
 	return {"engine": engine}
 
 

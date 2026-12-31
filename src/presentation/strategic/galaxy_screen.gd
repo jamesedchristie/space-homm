@@ -433,9 +433,17 @@ func _toast(e: Dictionary) -> void:
 			kicker = "Module running"
 			text = here
 		GalaxyEvents.SHIP_COMPLETED:
-			entry = {"kind": "unit", "item": e["unit"], "title": data.units[e["unit"]]["name"]}
+			entry = {"kind": "unit", "item": e["unit"], "title": e["ship"] if Fleet.is_civilian_unit(data, e["unit"]) else data.units[e["unit"]]["name"]}
 			kicker = "Launched"
 			text = "from %s" % here
+			if e.get("deployed", false):
+				kicker = "Waits in dock"
+				text = "Raiders near %s" % here if not engine._safe_to_launch(planet, player_faction) else "No room beside %s" % here
+			elif Fleet.is_civilian_unit(data, e["unit"]):
+				kicker = "Ready for orders"
+				text = "beside %s" % here
+			if s.fleets.has(e["fleet"]):
+				entry["fleet"] = e["fleet"]
 		GalaxyEvents.JOB_COMPLETED:
 			entry = {"kind": "job", "item": e["building"], "title": data.buildings[e["building"]]["name"]}
 			kicker = "Claimed" if e.get("claimed", false) else "Built"
@@ -490,7 +498,7 @@ func _toast(e: Dictionary) -> void:
 			big = true
 		_:
 			return
-	if planet != null:
+	if planet != null and not entry.has("fleet"):
 		entry["planet"] = planet.id
 	hud.toasts.push(HorizonStrip.picture(engine, player_faction, entry, Vector2(88, 60) if big else Vector2(64, 44)), kicker, entry["title"], text,
 			HorizonStrip.color_of(engine, entry), _go_to.bind(entry), big)
@@ -1032,6 +1040,13 @@ func _play(events: Array[Dictionary], token: int) -> void:
 					var hit := "Wrecked!" if e.get("razed", false) or not str(e.get("building", "")).is_empty() \
 							else ("Offline %d turns" % int(e["offline"]) if int(e.get("offline", 0)) > 0 else "Plundered!")
 					board.float_text_at_planet(e["planet"], hit, Palette.BAD)
+			GalaxyEvents.SHIP_COMPLETED:
+				# Out on the map from the start: show where the new ship is.
+				var launched: Fleet = engine.state.fleets.get(e["fleet"])
+				if launched != null and launched.owner == player_faction and not autoplay:
+					_sync_views()
+					board.pulse(launched.cell, Palette.ACTIVE)
+					board.float_text_at_fleet(launched.id, "New: %s" % data.units[e["unit"]]["name"], Palette.GOOD)
 			GalaxyEvents.STATION_FOUNDED:
 				if e["faction"] == player_faction or _visible.has(e["cell"]):
 					_sync_views()
@@ -1382,7 +1397,6 @@ func _refresh() -> void:
 	_refresh_system_tabs()
 
 	var move_cells: Array[Vector2i] = []
-	var path: Array[Vector2i] = []
 	_reach = {}
 	_attack_cells = []
 	_gate_cells = []
@@ -1402,15 +1416,11 @@ func _refresh() -> void:
 		for c: Vector2i in _gate_cells:
 			if c not in move_cells:
 				move_cells.append(c)
-		if _hover != null and _reach.has(_hover) and _hover != fleet.cell:
-			path = Pathfinding.path_to(_reach, _hover)
 
 	_update_lens()
 	if not _placing.is_empty():
 		move_cells.clear()
-	board.set_highlights(move_cells, _attack_cells, path)
-	board.set_active_cell(fleet.cell if fleet != null and board.is_fleet_shown(fleet.id) else null)
-	board.set_hover(_hover)
+	board.set_marks(move_cells, _attack_cells, _hover_path(), fleet.cell if fleet != null and board.is_fleet_shown(fleet.id) else null, _hover)
 	board.set_selected_fleet(selected_fleet)
 
 	if fleet != null:
@@ -1425,7 +1435,37 @@ func _refresh() -> void:
 	_refresh_attention(human)
 
 
-## The renown meter and the strip of what is coming up (only when something changed: refresh runs on every hover).
+## Whether another of our fleets is close enough, and has room, for this one to join.
+func _joinable(fleet: Fleet) -> bool:
+	for f in engine.state.fleets_of(player_faction):
+		if f != fleet and _reach.has(f.cell) and engine.can_merge(fleet, f):
+			return true
+	return false
+
+
+## The way to the hovered hex, if the selected fleet can get there this turn.
+func _hover_path() -> Array[Vector2i]:
+	var fleet: Fleet = engine.state.fleets.get(selected_fleet)
+	if _hover == null or fleet == null or not _split_ships.is_empty() or not _reach.has(_hover) or _hover == fleet.cell:
+		return [] as Array[Vector2i]
+	return Pathfinding.path_to(_reach, _hover)
+
+
+## The mouse is over another hex. Only what depends on it: the path, the outline, the lens and the hint
+## (a full _refresh() for every hex the mouse crosses made the map stutter).
+func _refresh_hover() -> void:
+	if not is_instance_valid(board) or engine == null:
+		return
+	var human := not _busy and _is_human_turn()
+	var fleet: Fleet = engine.state.fleets.get(selected_fleet)
+	if fleet != null and fleet.owner != player_faction:
+		fleet = null
+	_update_lens()
+	board.set_hover_path(_hover, _hover_path() if human else [] as Array[Vector2i])
+	hud.set_hint(_hint_text(human, fleet), _hint_keys(human, fleet))
+
+
+## The renown meter and the strip of what is coming up (only when something changed since the last refresh).
 func _refresh_progress() -> void:
 	var key := "%d:%d:%s:%s" % [_state_version, engine.state.turn_number, engine.current_faction_id(), _busy]
 	if key == _horizon_key:
@@ -1615,7 +1655,7 @@ func _hint_keys(human: bool, fleet: Fleet) -> Array:
 		return []
 	if fleet == null:
 		return [["Space", "next"], ["Shift+Space", "end turn"], ["C", "colonies"], ["G", "galaxy"], ["Q/R", "rotate"]]
-	var keys: Array = [["Space", "next"], ["Z", "skip"], ["D", "detach"], ["B", "build"], ["F", "found"], ["Shift+Click", "merge"]]
+	var keys: Array = [["Space", "next"], ["Z", "skip"], ["D", "detach"], ["B", "build"], ["F", "found"], ["Shift+Click", "join"]]
 	if _own_system_under_fleet() != null:
 		keys.append(["S", "open"])
 	return keys
@@ -1639,7 +1679,10 @@ func _hint_text(human: bool, fleet: Fleet) -> String:
 		text = "Click a highlighted neighbouring system for the detached ships. Esc or right-click cancels."
 	elif _hover != null and _reach.has(_hover) and engine.state.fleet_at(_hover) != null \
 			and engine.state.fleet_at(_hover).owner == player_faction and _hover != fleet.cell:
-		text = "Click: select %s.  Shift-click: merge into it (%d moves)" % [engine.state.fleet_at(_hover).name, _reach[_hover]["cost"]]
+		text = ("Click: join %s (%d moves)" if _joining else "Click: select %s.  Shift-click: join it (%d moves)") \
+				% [engine.state.fleet_at(_hover).name, _reach[_hover]["cost"]]
+	elif _joining:
+		text = "Click one of your fleets in reach for %s to join. Esc cancels." % fleet.name
 	elif _hover != null and _hover in _attack_cells:
 		var target_fleet := engine.state.fleet_at(_hover)
 		var target_system := _planet_seen_at(_hover)
@@ -1837,11 +1880,25 @@ func _lens_text() -> String:
 ## A ship picked with "Send to..." (or an idle-worker attention item): the next click on a world
 ## sends it there. "" when not targeting.
 var _send_uid := ""
+## "Join..." on a fleet's card: the next click on another of your fleets sends the selected one into it.
+var _join_from := ""
+var _joining: bool:
+	get:
+		return not _join_from.is_empty() and _join_from == selected_fleet  # selecting anything else drops it
+	set(on):
+		_join_from = selected_fleet if on else ""
 
 
 func _start_send(uid: String) -> void:
 	_send_uid = uid
 	_placing = {}
+	# Show the ship the order is for.
+	var where := SystemRules.locate_ship(engine, player_faction, uid)
+	if where.has("fleet") and selected_fleet != where["fleet"].id:
+		selected_fleet = where["fleet"].id
+		selected_planet = ""
+		selected_anomaly = ""
+		board.focus_cell(where["fleet"].cell)
 	if _sending_settler():
 		hud.log_line(UiKit.color_tag("Pick a world, or a bright hex for a space station (Esc cancels).", Palette.TEXT_DIM))
 		_refresh()
@@ -2021,7 +2078,9 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 			row["tag"] = {"strike": "strike", "escort": "escort", "capital": "capital", "station": "station"}.get(cls, def.get("name", ""))
 			row["tag_color"] = {"strike": Color("ff9a5a"), "escort": Color("6ad0ff"), "capital": Color("d8a8ff")}.get(cls, Palette.TEXT_DIM)
 		var role := Fleet.role_of(data, ship["unit"])
-		if role in ["colony", "constructor", "transport", "trade"]:
+		if role in ["colony", "constructor", "transport", "trade"] and str(ship["name"]).begins_with(str(def.get("name", role))):
+			row.erase("tag")  # its name says what it is
+		elif role in ["colony", "constructor", "transport", "trade"]:
 			row["tag"] = def.get("name", role)
 			row["tag_color"] = Palette.GOOD
 		card["rows"].append(row)
@@ -2048,6 +2107,8 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 			card["actions"].append({"id": "open", "label": "Open %s (S)" % _own_system_under_fleet().name})
 		if fleet.ships.size() > 1:
 			card["actions"].append({"id": "detach", "label": "Detach (D)", "tooltip": "Split ships off into a new fleet."})
+		if _joinable(fleet):
+			card["actions"].append({"id": "join", "label": "Join...", "tooltip": "Then click another of your fleets in reach: they fly on as one.\nWarships can escort civilian ships that way. (Shift-click does the same.)"})
 		var civilians := fleet.ships.filter(func(x: Dictionary) -> bool: return Fleet.role_of(data, x["unit"]) in ["colony", "constructor"])
 		if not civilians.is_empty():
 			var all_auto := civilians.all(func(x: Dictionary) -> bool: return Automation.is_automated_ship(x))
@@ -2090,15 +2151,30 @@ func _fleet_card(fleet: Fleet) -> Dictionary:
 ## bodies of the system) it stands at, and "Send to..." for a standing order elsewhere.
 func _civilian_actions(fleet: Fleet) -> Array:
 	var out: Array = []
-	var planet := engine.state.planet_at(fleet.cell)
+	var here := engine.state.planet_at(fleet.cell)
+	# In open space: the worlds next door (a new ship starts beside the one that built it).
+	var worlds: Array[Planet] = []
+	if here != null:
+		worlds.append(here)
+	else:
+		for c in engine.state.grid.neighbors(fleet.cell):
+			var next_door := _planet_seen_at(c)
+			if next_door != null and next_door.owner in ["", player_faction]:
+				worlds.append(next_door)
 	for ship in fleet.ships:
 		var role := Fleet.role_of(data, ship["unit"])
 		if role not in ["colony", "constructor"]:
 			continue
-		if planet != null:
+		if role == "colony" and here == null and HexRules.enabled(engine) and SiteRules.found_error(engine, player_faction, fleet.cell).is_empty():
+			var worth := SiteRules.survey(engine, player_faction, fleet.cell)
+			out.append({"id": "found:station:%s" % ship["uid"], "label": "Found station here (F)",
+					"tooltip": "%s becomes a space station on this hex.\n%s" % [ship["name"], SiteLens.site_text(engine, player_faction, fleet.cell)],
+					"color": SiteLens.GRADE_COLORS[SiteRules.grade(worth["score"])["text"]]})
+		for planet in worlds:
+			var at := "" if here != null else " at %s" % planet.name
 			if role == "colony":
 				for b in SystemRules.colony_targets(engine, planet, player_faction):
-					out.append({"id": "found:%s:%s:%s" % [ship["uid"], planet.id, b["id"]], "label": "Found colony" if planet.bodies.size() == 1 else "Found colony on %s" % b["name"],
+					out.append({"id": "found:%s:%s:%s" % [ship["uid"], planet.id, b["id"]], "label": "Found colony" + at if planet.bodies.size() == 1 else "Found colony on %s" % b["name"],
 							"tooltip": "%s settles %s: the ship becomes the colony. (F)" % [ship["name"], b["name"]]})
 			else:
 				for t: Dictionary in SystemRules.development_targets(engine, planet, player_faction):
@@ -2109,14 +2185,9 @@ func _civilian_actions(fleet: Fleet) -> Array:
 						opts = opts.filter(func(o: Dictionary) -> bool: return o["id"] == best)
 					for o: Dictionary in opts:
 						out.append({"id": "job:%s:%s:%s:%s" % [ship["uid"], planet.id, b["id"], o["id"]],
-								"label": ("Build %s" % o["name"]) + ("" if planet.bodies.size() == 1 else " on %s" % b["name"]),
+								"label": ("Build %s" % o["name"]) + (at if planet.bodies.size() == 1 else " on %s" % b["name"]),
 								"disabled": not o["ok"], "tooltip": "%s, %d turns%s. (B builds the first)" % [EmpireRules.cost_text(engine, o["cost"]),
 									o["turns"], "" if o["ok"] else "\n" + str(o["reason"])]})
-		if role == "colony" and planet == null and HexRules.enabled(engine) and SiteRules.found_error(engine, player_faction, fleet.cell).is_empty():
-			var worth := SiteRules.survey(engine, player_faction, fleet.cell)
-			out.append({"id": "found:station:%s" % ship["uid"], "label": "Found station here (F)",
-					"tooltip": "%s becomes a space station on this hex.\n%s" % [ship["name"], SiteLens.site_text(engine, player_faction, fleet.cell)],
-					"color": SiteLens.GRADE_COLORS[SiteRules.grade(worth["score"])["text"]]})
 		out.append({"id": "send:%s" % ship["uid"], "label": "Send %s to..." % ship["name"] if fleet.ships.size() > 1 else "Send to...",
 				"tooltip": "Pick a world anywhere: the ship flies there and gets to work on its own."})
 	return out
@@ -2237,6 +2308,9 @@ func _on_card_action(id: String) -> void:
 				_open_system(under.id)
 		"detach":
 			_start_split()
+		"join":
+			_joining = true
+			_refresh()
 		"raid":
 			_submit(RaidCommand.new(player_faction, selected_fleet))
 		"sell":
@@ -3057,7 +3131,9 @@ func _describe(e: Dictionary) -> String:
 			if s.planets[e["planet"]].owner != player_faction:
 				return ""
 			if e.get("deployed", false):
-				return "   New %s ready at %s" % [data.units[e["unit"]]["name"], s.planets[e["planet"]].name]
+				return "   %s waits in dock at %s" % [e["ship"], s.planets[e["planet"]].name]
+			if Fleet.is_civilian_unit(data, e["unit"]):
+				return "   %s is ready beside %s" % [e["ship"], s.planets[e["planet"]].name]
 			return "   New %s launched at %s" % [data.units[e["unit"]]["name"], s.planets[e["planet"]].name]
 		GalaxyEvents.MEGAPROJECT_STARTED:
 			var mp: Dictionary = data.megaprojects[e["megaproject"]]
@@ -3315,7 +3391,7 @@ func _update_hover() -> void:
 	var cell: Variant = board.cell_at_mouse()
 	if cell != _hover:
 		_hover = cell
-		_refresh()
+		_refresh_hover()
 
 
 func _on_left_click() -> void:
@@ -3333,6 +3409,8 @@ func _on_left_click() -> void:
 		else:
 			hud.set_hint(wrong)
 		return
+	if _joining and (engine.state.fleet_at(cell) == null or engine.state.fleet_at(cell).owner != player_faction):
+		_joining = false  # clicked something else: drop it
 	if not _busy and _is_human_turn():
 		var order := _order_at(cell) if not _send_uid.is_empty() else {}
 		if not order.is_empty():
@@ -3353,8 +3431,12 @@ func _on_left_click() -> void:
 			return
 		var own := engine.state.fleet_at(cell)
 		if own != null and own != fleet and own.owner == player_faction:
-			if _reach.has(cell) and Input.is_key_pressed(KEY_SHIFT):
-				_submit(MoveFleetCommand.new(player_faction, fleet.id, own.cell))  # Shift-click: merge
+			if _joining or Input.is_key_pressed(KEY_SHIFT):
+				_joining = false
+				if _reach.has(cell):
+					_submit(MoveFleetCommand.new(player_faction, fleet.id, own.cell))  # Join... or Shift-click: merge
+				else:
+					hud.set_hint("%s can't join %s this turn (too far, or no room in it)" % [fleet.name, own.name])
 				return
 			# Clicking another of your fleets just selects it.
 			selected_fleet = own.id
@@ -3450,6 +3532,10 @@ func _start_split() -> void:
 
 
 func _deselect() -> void:
+	if _joining:
+		_joining = false
+		_refresh()
+		return
 	if not _send_uid.is_empty():
 		_send_uid = ""
 		_refresh()

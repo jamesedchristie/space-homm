@@ -15,6 +15,7 @@ var battle: Node
 
 func _ready() -> void:
 	GameSettings.apply()
+	get_tree().root.size_changed.connect(func() -> void: GameSettings.apply_detail(get_tree().root))
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--showcase="):
 			_show_showcase.call_deferred(arg.trim_prefix("--showcase="))
@@ -30,8 +31,13 @@ var _fps: Label
 
 func _process(_delta: float) -> void:
 	if _fps != null and _fps.visible:
-		_fps.text = "%d fps  ·  %s  ·  %d draw calls" % [Engine.get_frames_per_second(), RenderingServer.get_current_rendering_method(),
-				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)]
+		var root := get_tree().root
+		var gpu := RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid())
+		_fps.text = "%d fps  ·  scripts %.1f ms  ·  drawing %.1f ms  ·  3D at %d x %d (%s)  ·  %d draw calls  ·  %s%s" % [
+				Engine.get_frames_per_second(), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, gpu,
+				int(root.size.x * root.scaling_3d_scale), int(root.size.y * root.scaling_3d_scale), GameSettings.detail,
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_current_rendering_method(), "  ·  debug" if OS.is_debug_build() else ""]
 
 
 ## F3: a frame-rate readout (for judging the graphics settings on your machine).
@@ -45,6 +51,7 @@ func _toggle_fps() -> void:
 		layer.add_child(_fps)
 		_fps.visible = false
 	_fps.visible = not _fps.visible
+	RenderingServer.viewport_set_measure_render_time(get_tree().root.get_viewport_rid(), _fps.visible)
 
 
 func _input(event: InputEvent) -> void:

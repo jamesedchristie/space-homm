@@ -10,6 +10,8 @@ const DEFAULT_SENSOR := 2
 
 var id: String
 var name: String
+## The name is that of a ship in it (civilian fleets), not one of the fleet's own (FleetNames).
+var borrowed := false
 var owner: String
 var cell: Vector2i
 var ships: Array[Dictionary] = []

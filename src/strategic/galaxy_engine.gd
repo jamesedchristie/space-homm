@@ -128,6 +128,7 @@ static func from_campaign(p_data: DataRegistry, campaign_ref: Variant, p_seed: i
 			if ship_def.get("auto", false):
 				fleet.ships[fleet.ships.size() - 1]["auto"] = true  # automation carried over
 		s.fleets[fleet.id] = fleet
+		fleet.borrowed = fleet.is_civilian_only(p_data)
 		fleet_by_name[fleet.name] = fleet.id
 
 	for h_def: Dictionary in def.get("heroes", []):
@@ -691,6 +692,12 @@ func can_merge(fleet: Fleet, other: Fleet) -> bool:
 	return fleet != other and fleet.owner == other.owner and fleet.contract.is_empty() and other.contract.is_empty() \
 			and other.merged_size(data, fleet) <= EmpireRules.MAX_FLEET_SIZE \
 			and (fleet.hero_id.is_empty() or other.hero_id.is_empty())
+
+
+## Whether two of our fleets that meet become one without being asked: warfleets do, civilian ships
+## keep to themselves until the player (or the AI) sends one into the other.
+func joins_unasked(fleet: Fleet, other: Fleet) -> bool:
+	return can_merge(fleet, other) and not fleet.is_civilian_only(data) and not other.is_civilian_only(data)
 
 
 ## Free systems next to the fleet that detached ships could move to now.
@@ -1430,7 +1437,8 @@ func _do_move(cmd: MoveFleetCommand) -> void:
 	for i in range(1, planned.size()):
 		var next := planned[i]
 		var occupant := state.fleet_at(next)
-		if occupant != null and occupant.owner == fleet.owner and next == cmd.to and can_merge(fleet, occupant):
+		if occupant != null and occupant.owner == fleet.owner and next == cmd.to \
+				and (can_merge(fleet, occupant) if cmd.join else joins_unasked(fleet, occupant)):
 			fleet.moves_left -= state.grid.move_cost(next)
 			walked.append(next)
 			emit({"type": GalaxyEvents.FLEET_MOVED, "fleet": fleet.id, "path": walked, "moves_left": fleet.moves_left})
@@ -1460,7 +1468,7 @@ func _do_move(cmd: MoveFleetCommand) -> void:
 			else:
 				break  # a fleet we're at peace with blocks the way
 		if occupant != null and occupant != fleet and next == cmd.to:
-			break  # own fleet that can no longer be joined (e.g. a find filled the fleet): stop short
+			break  # own fleet it can't join, or wasn't asked to: stop short
 		if is_defended_against(state.planet_at(next), fleet.owner):
 			defended = state.planet_at(next)
 			break
@@ -1552,7 +1560,10 @@ func _merge(fleet: Fleet, into: Fleet) -> void:
 		into.hero_id = fleet.hero_id
 		state.heroes[fleet.hero_id].fleet_id = into.id
 	state.fleets.erase(fleet.id)
-	emit({"type": GalaxyEvents.FLEETS_MERGED, "fleet": fleet.id, "into": into.id, "name": fleet.name,
+	var joined := fleet.name
+	fleet.ships = []
+	FleetNames.hand_on(self, fleet, into)
+	emit({"type": GalaxyEvents.FLEETS_MERGED, "fleet": fleet.id, "into": into.id, "name": joined,
 			"into_name": into.name})
 
 
@@ -1674,7 +1685,6 @@ func _do_split(cmd: SplitFleetCommand) -> void:
 	detached.id = state.make_uid("fleet")
 	detached.owner = fleet.owner
 	detached.cell = cmd.to
-	detached.name = "Detachment %d" % state.next_uid
 	detached.moves_left = fleet.moves_left - state.grid.move_cost(cmd.to)
 	var names: Array[String] = []
 	for ship in fleet.ships.duplicate():
@@ -1691,6 +1701,7 @@ func _do_split(cmd: SplitFleetCommand) -> void:
 				detached.ships.append(ship)
 				names.append(ship["name"])
 	state.fleets[detached.id] = detached
+	FleetNames.hand_on(self, fleet, detached)
 	emit({"type": GalaxyEvents.FLEET_SPLIT, "fleet": fleet.id, "new_fleet": detached.id, "ships": names})
 	emit({"type": GalaxyEvents.FLEET_MOVED, "fleet": detached.id, "path": [fleet.cell, cmd.to] as Array[Vector2i],
 			"moves_left": detached.moves_left})
@@ -1830,6 +1841,7 @@ func _begin_faction_turn() -> void:
 	_update_blockades()
 	BorderRules.update(self, faction_id)
 	_run_economy(faction_id)
+	_launch_waiting(faction_id)
 	_barbarian_spawns(faction_id)
 	var in_debt := int(state.resources[faction_id].get("credits", 0)) < 0
 	var academy_xp := EmpireRules.hero_xp_per_turn(self, faction_id)
@@ -2147,20 +2159,24 @@ func _barbarian_spawns(faction_id: String) -> void:
 		emit({"type": GalaxyEvents.FLEET_CREATED, "fleet": fleet.id, "planet": den.id})
 
 
-## A finished ship joins the faction's fleet in orbit, or forms a new fleet.
+## A finished ship goes out on the map. A civilian ship is a unit of its own on a free hex beside the
+## world (it waits in dock while raiders are near); a warship joins the warfleet in orbit, or forms one.
 func _launch_ship(planet: Planet, unit_id: String) -> bool:
-	var role := Fleet.role_of(data, unit_id)
-	if role == "colony" or role == "constructor":
-		# Workers and settlers start out in the system, ready for orders (CivilianCommand).
-		var unit_def: Dictionary = data.units[unit_id]
-		var ship_label: String = unit_def.get("name", unit_id)
-		var ship := {"uid": state.make_uid("ship"), "unit": unit_id, "name": "%s %d" % [ship_label, state.next_uid],
-				"hull": int(unit_def["stats"]["max_hull"]), "owner": planet.owner, "loc": "", "job": {}}
+	if Fleet.is_civilian_unit(data, unit_id):
+		var ship := {"uid": state.make_uid("ship"), "unit": unit_id, "name": FleetNames.ship(self, planet.owner, unit_id),
+				"hull": int(data.units[unit_id]["stats"]["max_hull"]), "owner": planet.owner, "loc": "", "job": {}}
 		planet.civilians.append(ship)
-		emit({"type": GalaxyEvents.SHIP_COMPLETED, "planet": planet.id, "unit": unit_id, "fleet": "", "ship": ship["name"],
-				"uid": ship["uid"], "deployed": true})
+		var out: Fleet = _launch_civilian(planet, ship, true) if _safe_to_launch(planet, planet.owner) else null
+		emit({"type": GalaxyEvents.SHIP_COMPLETED, "planet": planet.id, "unit": unit_id, "fleet": out.id if out != null else "",
+				"ship": ship["name"], "uid": ship["uid"], "deployed": out == null})
 		return true
 	var fleet := state.fleet_at(planet.cell)
+	var berth: Variant = planet.cell
+	if fleet != null and fleet.owner == planet.owner and fleet.is_civilian_only(data):
+		fleet = null  # it doesn't join a freighter that happens to be parked there
+		berth = _berth_beside(planet, planet.owner)
+		if berth == null:
+			return false
 	if fleet != null and (fleet.owner != planet.owner or not fleet.can_take(data, unit_id)):
 		return false
 	var unit_def: Dictionary = data.units[unit_id]
@@ -2168,8 +2184,8 @@ func _launch_ship(planet: Planet, unit_id: String) -> bool:
 		fleet = Fleet.new()
 		fleet.id = state.make_uid("fleet")
 		fleet.owner = planet.owner
-		fleet.cell = planet.cell
-		fleet.name = "%s Squadron %d" % [planet.name, state.next_uid]
+		fleet.cell = berth
+		fleet.name = FleetNames.fresh(self, fleet)
 		state.fleets[fleet.id] = fleet
 		emit({"type": GalaxyEvents.FLEET_CREATED, "fleet": fleet.id, "planet": planet.id})
 	var ship_names: Array = data.species.get(state.faction(planet.owner).get("species", ""), {}).get("names", {}).get("ship_names", [])
@@ -2361,7 +2377,7 @@ func _do_civilian(cmd: CivilianCommand) -> void:
 				_remove_ship(entry["fleet"], ship)
 			_found_colony(planet, planet.body(cmd.body_id), cmd.faction_id)
 		CivilianCommand.DEPART:
-			_depart(planet, ship)
+			_launch_civilian(planet, ship)
 		CivilianCommand.CANCEL:
 			var job: Dictionary = ship["job"]
 			var refund := _refund(cmd.faction_id, EmpireRules.cost_of(self, data.buildings[job["building"]].get("cost", {})))
@@ -2397,7 +2413,6 @@ func _remove_ship(fleet: Fleet, ship: Dictionary) -> void:
 	emit({"type": GalaxyEvents.FLEET_DISBANDED, "fleet": fleet.id, "owner": fleet.owner})
 
 
-## A deployed ship leaves for the galaxy map: joins the fleet in orbit, or forms a new one.
 # --- Standing orders (OrderShipCommand) -------------------------------------------
 
 func _do_order(cmd: OrderShipCommand) -> void:
@@ -2426,15 +2441,14 @@ func _do_order(cmd: OrderShipCommand) -> void:
 	_advance_order(fleet)
 
 
-## A deployed ship takes off in a fleet of its own: on the system's cell if it's free, else on
-## a free neighbouring cell. null if there's no room.
-func _launch_civilian(planet: Planet, ship: Dictionary) -> Fleet:
-	var cell := planet.cell
-	if state.fleet_at(cell) != null:
-		var free: Variant = _free_neighbor(cell, ship["owner"])
-		if free == null:
-			return null
-		cell = free
+## A deployed ship takes off in a fleet of its own: on the world's hex if it's free, else on a free one
+## next to it; the other way round with `beside` (a ship nobody has sent anywhere yet leaves the orbit
+## to warfleets, and is easier to see there). null if there's no room.
+func _launch_civilian(planet: Planet, ship: Dictionary, beside: bool = false) -> Fleet:
+	var near: Variant = _berth_beside(planet, ship["owner"]) if beside or state.fleet_at(planet.cell) != null else null
+	if near == null and state.fleet_at(planet.cell) != null:
+		return null
+	var cell: Vector2i = near if near != null else planet.cell
 	planet.civilians.erase(ship)
 	var fleet := Fleet.new()
 	fleet.id = state.make_uid("fleet")
@@ -2474,6 +2488,53 @@ func _detach_ship(fleet: Fleet, uid: String) -> Fleet:
 	return solo
 
 
+## Where a ship from this world parks: the free hex next to it (or one further out, if those are taken)
+## that is easiest to fly from, off other worlds and unclaimed finds, and away from anyone hostile.
+## null if there is none.
+func _berth_beside(planet: Planet, faction_id: String) -> Variant:
+	var best: Variant = null
+	var best_cost := INF
+	for c in state.grid.cells_within(planet.cell, 2):
+		if c == planet.cell or not state.grid.is_passable(c) or state.fleet_at(c) != null:
+			continue
+		var there := state.planet_at(c)
+		if there != null and not there.owner in ["", faction_id]:
+			continue
+		var cost := float(state.grid.move_cost(c)) + 20.0 * state.grid.distance(c, planet.cell)
+		cost += 4.0 if there != null else 0.0
+		cost += 3.0 if not state.discovery_at(c).is_empty() else 0.0
+		cost += 1.0 if not state.anomaly_at(c).is_empty() else 0.0
+		for f: Fleet in state.fleets.values():
+			if state.at_war(faction_id, f.owner) and state.grid.distance(f.cell, c) <= 2:
+				cost += 5.0
+		if cost < best_cost:
+			best_cost = cost
+			best = c
+	return best
+
+
+## Whether an unarmed ship may be put out beside this world: not under a blockade or raiders' guns.
+func _safe_to_launch(planet: Planet, faction_id: String) -> bool:
+	if planet.is_blockaded():
+		return false
+	var vis := visible_cells(faction_id)
+	for f: Fleet in state.fleets.values():
+		if state.at_war(faction_id, f.owner) and vis.has(f.cell) and state.grid.distance(f.cell, planet.cell) <= DOCK_DANGER \
+				and not f.is_civilian_only(data):
+			return false
+	return true
+
+
+## Idle ships left in dock (raiders were near, no room, home from a lost world) go out on the map.
+func _launch_waiting(faction_id: String) -> void:
+	for planet in state.planets_of(faction_id):
+		if planet.civilians.is_empty() or not _safe_to_launch(planet, faction_id):
+			continue
+		for c in planet.civilians.duplicate():
+			if c["owner"] == faction_id and c.get("job", {}).is_empty() and (str(c.get("loc", "")).is_empty() or is_system_scale()):
+				_launch_civilian(planet, c, true)
+
+
 func _free_neighbor(cell: Vector2i, faction_id: String) -> Variant:
 	for c in state.grid.neighbors(cell):
 		if state.grid.is_passable(c) and state.fleet_at(c) == null:
@@ -2503,27 +2564,43 @@ func _advance_order(fleet: Fleet) -> void:
 		var best := fleet.cell
 		var best_d: int = int(field.get(fleet.cell, 1 << 20))
 		for c: Vector2i in reach:
+			var there := state.fleet_at(c)
+			if there != null and there != fleet:
+				continue  # past our own fleets, not into them
 			var d: int = int(field.get(c, 1 << 20))
 			if d < best_d or (d == best_d and c == target.cell):
 				best = c
 				best_d = d
 		if best != fleet.cell:
-			var uid: String = order["ship"]
-			var owner := fleet.owner
-			_do_move(MoveFleetCommand.new(owner, fleet.id, best))
+			_do_move(MoveFleetCommand.new(fleet.owner, fleet.id, best, false))
 			if not state.fleets.has(fleet.id):
-				# Merged into a fleet waiting there, or lost: the order follows the ship if it survives.
-				var carrier: Fleet = null
-				for f in state.fleets_of(owner):
-					for s in f.ships:
-						if s["uid"] == uid:
-							carrier = f
-				if carrier == null:
-					return
-				fleet = carrier
-				fleet.order = order
+				return  # lost on the way
+			fleet.order = order
 	if fleet.cell == target.cell:
 		_execute_order(fleet, order)
+		return
+	# A fleet of ours lies in orbit there: the ship docks past it and goes to work.
+	var host := state.fleet_at(target.cell)
+	if host != null and host.owner == fleet.owner and state.grid.distance(fleet.cell, target.cell) == 1 and fleet.moves_left > 0:
+		_dock_and_work(fleet, target, order)
+
+
+## Carries out an order at a world whose hex one of our own fleets holds.
+func _dock_and_work(fleet: Fleet, target: Planet, order: Dictionary) -> void:
+	var body := target.body(order["body"])
+	var error := SystemRules.job_error(self, target, body, fleet.owner, order.get("item", "")) if order["action"] == OrderShipCommand.JOB \
+			else SystemRules.found_error(self, target, body, fleet.owner)
+	if EmpireRules.lacks_resources(error):
+		return  # waits beside it until the treasury allows
+	if not error.is_empty():
+		_fail_order(fleet, error.to_lower())
+		return
+	for ship in fleet.ships:
+		if ship["uid"] == order["ship"]:
+			fleet.order = {}
+			_deploy(target, fleet, ship)
+			_execute_order(null, order)
+			return
 
 
 ## Carries the order out at the target (the ship is in a fleet there, or deployed there already).
@@ -2574,7 +2651,7 @@ func _advance_goto(fleet: Fleet) -> void:
 	var order := fleet.order
 	if reach.has(to):
 		fleet.order = {}
-		_do_move(MoveFleetCommand.new(fleet.owner, fleet.id, to))
+		_do_move(MoveFleetCommand.new(fleet.owner, fleet.id, to, false))
 		return
 	var field := Pathfinding.distance_field(state.grid, [to] as Array[Vector2i])
 	var best := fleet.cell
@@ -2591,7 +2668,7 @@ func _advance_goto(fleet: Fleet) -> void:
 		fleet.order = {}
 		return
 	fleet.order = {}
-	_do_move(MoveFleetCommand.new(fleet.owner, fleet.id, best))
+	_do_move(MoveFleetCommand.new(fleet.owner, fleet.id, best, false))
 	if state.fleets.has(fleet.id) and state.pending_battle.is_empty():
 		fleet.order = order  # still on its way
 
@@ -2610,8 +2687,9 @@ func _advance_settler(fleet: Fleet) -> void:
 		_advance_goto(fleet)
 		if not state.fleets.has(id) or not state.pending_battle.is_empty():
 			return
-		if fleet.cell != to and fleet.order.is_empty() and fleet.moves_left <= 0:
-			fleet.order = order
+		var host := state.fleet_at(to)
+		if fleet.cell != to and fleet.order.is_empty() and (fleet.moves_left <= 0 or (host != null and host.owner == owner)):
+			fleet.order = order  # still flying, or waiting for our own fleet to clear the site
 	if fleet.cell == to:
 		fleet.order = {}
 		_do_found_station(FoundStationCommand.new(owner, id, order["ship"]))
@@ -2623,27 +2701,6 @@ func _fail_order(fleet: Fleet, reason: String) -> void:
 	emit({"type": GalaxyEvents.ORDER_FAILED, "fleet": fleet.id, "ship": fleet.order.get("ship", ""),
 			"planet": fleet.order.get("planet", ""), "reason": reason})
 	fleet.order = {}
-
-
-func _depart(planet: Planet, ship: Dictionary) -> void:
-	var fleet := state.fleet_at(planet.cell)
-	if fleet != null and not fleet.can_take(data, ship["unit"]):
-		_launch_civilian(planet, ship)  # our fleet in orbit is full: take off beside it
-		return
-	planet.civilians.erase(ship)
-	if fleet == null:
-		fleet = Fleet.new()
-		fleet.id = state.make_uid("fleet")
-		fleet.owner = ship["owner"]
-		fleet.cell = planet.cell
-		fleet.name = ship["name"]
-		state.fleets[fleet.id] = fleet
-		emit({"type": GalaxyEvents.FLEET_CREATED, "fleet": fleet.id, "planet": planet.id})
-	var plain := {"uid": ship["uid"], "unit": ship["unit"], "name": ship["name"], "hull": ship["hull"]}
-	fleet.ships.append(plain)
-	if fleet.ships.size() == 1:
-		fleet.moves_left = fleet_speed(fleet)
-	emit({"type": GalaxyEvents.CIVILIAN_DEPARTED, "planet": planet.id, "ship": ship["uid"], "fleet": fleet.id})
 
 
 func _refund(faction_id: String, cost: Dictionary) -> Dictionary:
@@ -2756,8 +2813,8 @@ func _finish_job(planet: Planet, c: Dictionary) -> void:
 	_update_explored()
 	# Its work done, the ship takes off again: back on the map as a unit awaiting orders (if there's
 	# room; otherwise it waits in the system).
-	if c in planet.civilians:
-		_launch_civilian(planet, c)
+	if c in planet.civilians and _safe_to_launch(planet, faction_id):
+		_launch_civilian(planet, c, true)
 
 
 # --- Phase 6: raids and the market ---------------------------------------------
@@ -3015,6 +3072,8 @@ func _call_allies(victim: String, aggressor: String) -> void:
 ## Fleets in transit are hidden (sees_transit): research "transit_intel" 1 shows those heading for
 ## your systems, 2 shows every one; you always see your trade partners' (allies') transits.
 const TRANSIT_CELL := Vector2i(-9999, -9999)
+## New civilian ships stay in dock while an enemy warfleet we can see is this near.
+const DOCK_DANGER := 2
 ## Galaxy units a jump covers per turn (plus the "jump_range" modifier).
 const JUMP_RANGE := 6.0
 ## A faction knows of the systems within this many galaxy units of a system it holds or has visited.
@@ -3438,6 +3497,7 @@ func _finish(winner: String, reason: String) -> void:
 func _flush() -> Array[Dictionary]:
 	if StoryRules.enabled(self):
 		StoryRules.update(self)
+	FleetNames.settle_all(self)
 	var out := _events
 	_events = []
 	return out

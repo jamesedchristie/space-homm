@@ -24,6 +24,21 @@ static func ships_here(engine: GalaxyEngine, planet: Planet, faction_id: String)
 	return out
 
 
+## Constructors and colony ships of the faction waiting for orders within 2 hexes of the world (new ones start
+## there): same entries as ships_here(), plus "near". They take an OrderShipCommand.
+static func ships_near(engine: GalaxyEngine, planet: Planet, faction_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for cell in engine.state.grid.cells_within(planet.cell, 2):
+		var fleet := engine.state.fleet_at(cell)
+		if cell == planet.cell or fleet == null or fleet.owner != faction_id or not fleet.order.is_empty():
+			continue
+		for ship in fleet.ships:
+			var role := Fleet.role_of(engine.data, ship["unit"])
+			if role == "colony" or role == "constructor":
+				out.append({"ship": ship, "fleet": fleet, "deployed": false, "role": role, "near": true})
+	return out
+
+
 static func find_ship(engine: GalaxyEngine, planet: Planet, faction_id: String, uid: String) -> Dictionary:
 	for entry in ships_here(engine, planet, faction_id):
 		if entry["ship"]["uid"] == uid:
@@ -116,12 +131,8 @@ static func command_error(engine: GalaxyEngine, cmd: CivilianCommand) -> String:
 				return "That ship is already in orbit"
 			if not entry["ship"]["job"].is_empty():
 				return "That ship is working"
-			# Our own fleet in orbit takes the ship, or, if it's full, the ship takes off beside it.
-			var fleet := engine.state.fleet_at(planet.cell)
-			if fleet != null and fleet.owner != cmd.faction_id:
-				return "No room in orbit"
-			if fleet != null and not fleet.can_take(engine.data, entry["ship"]["unit"]) \
-					and engine._free_neighbor(planet.cell, cmd.faction_id) == null:
+			# It takes off on the world's own hex, or beside it when a fleet is there.
+			if engine.state.fleet_at(planet.cell) != null and engine._berth_beside(planet, cmd.faction_id) == null:
 				return "No room in orbit"
 		CivilianCommand.CANCEL:
 			if not entry["deployed"] or entry["ship"]["job"].is_empty():

@@ -24,8 +24,7 @@ static func supports_high_quality() -> bool:
 
 ## WorldEnvironment (nebula canvas behind the 3D scene) plus key and rim lights.
 ## hq: the high-quality look (see high_quality()); only honoured on Forward+.
-## kind: "battle" or "galaxy" (no global dust, a long fog range for the zoomed-out map:
-## only FogVolumes such as nebulae add fog there).
+## kind: "battle", "deck", "system" (a star system up close), "solar" (the map of one) or "galaxy".
 ## mood: the station deck's look for kind "deck" on the high-quality path (DeckMood).
 static func build_environment(parent: Node3D, hq: bool = false, kind: String = "battle", mood: DeckMood = null) -> Environment:
 	if hq and high_quality():
@@ -115,14 +114,16 @@ static func _build_hq_environment(parent: Node3D, kind: String = "battle") -> En
 		env.ssao_radius = 0.25
 		env.glow_intensity = 0.8
 		env.glow_hdr_threshold = 1.2
+	if GameSettings.detail == "fast":
+		env.ssao_enabled = false
+		env.volumetric_fog_enabled = false
 	if kind == "galaxy" or kind == "solar":
-		env.volumetric_fog_density = 0.0
-		env.volumetric_fog_length = 160.0
-		env.volumetric_fog_detail_spread = 1.5
-		env.volumetric_fog_ambient_inject = 0.4
-		env.ssao_radius = 0.35
-		env.glow_intensity = 0.9
-		env.glow_bloom = 0.1
+		# The map is on screen all the time and mostly open space: no dust, no contact shadows, and only
+		# what really shines glows.
+		env.volumetric_fog_enabled = false
+		env.ssao_enabled = false
+		env.glow_intensity = 0.6
+		env.glow_bloom = 0.02
 	env_node.environment = env
 	parent.add_child(env_node)
 	var sun := DirectionalLight3D.new()
@@ -139,8 +140,8 @@ static func _build_hq_environment(parent: Node3D, kind: String = "battle") -> En
 		sun.shadow_enabled = false
 	if kind == "solar":
 		# A system-scale map: the sun in the middle of the board lights it (SolarSystem3D).
-		env.ambient_light_energy = 0.9
-		sun.light_energy = 0.35
+		env.ambient_light_energy = 1.5
+		sun.light_energy = 0.5
 		sun.shadow_enabled = false
 	parent.add_child(sun)
 	var rim := DirectionalLight3D.new()

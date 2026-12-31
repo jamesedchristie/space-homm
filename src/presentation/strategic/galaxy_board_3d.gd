@@ -19,6 +19,7 @@ const FOG_SHADER := preload("res://src/presentation/shaders/fog_3d.gdshader")
 const LANE_SHADER := preload("res://src/presentation/shaders/lane.gdshader")
 const CLOUD_SHADER := preload("res://src/presentation/shaders/galaxy_cloud_cover.gdshader")
 const NEBULA_SHADER := preload("res://src/presentation/shaders/galaxy_nebula_layer.gdshader")
+const NOISE := preload("res://assets/noise/space_noise.png")
 ## Mask resolution (pixels per world unit) for the high-quality cloud cover and nebulae.
 const MASK_PPU := 5.0
 ## System-scale maps (one star system, every body its own Planet): bodies sit near the middle of
@@ -46,6 +47,9 @@ var _canvas: CanvasLayer
 var _fx: Fx3D
 var _fx2d: FxLayer
 var _overlay_mesh: MeshInstance3D
+## The path and the outlines of the active and hovered hexes: redrawn as the mouse moves.
+var _hover_mesh: MeshInstance3D
+var _lens_source := {}
 var _fog_mesh: MeshInstance3D
 var _fog_edge_mesh: MeshInstance3D
 var _territory_mesh: MeshInstance3D
@@ -57,7 +61,7 @@ var _explored_tex: ImageTexture
 var _before_tex: ImageTexture
 var _explored_image: Image
 var _cloud_mat: ShaderMaterial
-var _layer_mats: Array[ShaderMaterial] = []
+var _nebula_mat: ShaderMaterial
 var _reveal_tween: Tween
 var _mask_drawn := false
 var _territory_key := ""
@@ -79,10 +83,14 @@ var _hover: Variant = null
 var _active: Variant = null
 var _fog_key := ""
 var _explored: Dictionary = {}
-## cell -> [Node3D] terrain decorations (rocks, nebula puffs), hidden while unexplored.
+## cell -> Node3D: nebula puffs (the classic look), hidden while unexplored.
 var _decor: Dictionary = {}
+## Rocks, ice, crystals: the small scenery of every hex.
+var _field: DecorField
 
 
+## Counts up whenever the map is brought up to date: what is worked out from the state is stale then.
+var changes := 0
 ## Where raiders and relief come in (GalaxyOverlay3D draws them).
 var threats: Array = []
 
@@ -114,11 +122,14 @@ func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: Strin
 	_lo = lo
 	_hi = hi
 	_rig.pivot_limits = Rect2(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z)
-	BoardGeometry.space_scenery(_world, (lo + hi) / 2.0, Vector2(hi.x - lo.x, hi.z - lo.z) / 2.0,
-			engine.state.seed_value if shown_system.is_empty() else hash("%d:%s" % [engine.state.seed_value, shown_system]))
-	if _hq:
+	if not _hq:  # (the high-quality sky has stars of its own)
+		BoardGeometry.space_scenery(_world, (lo + hi) / 2.0, Vector2(hi.x - lo.x, hi.z - lo.z) / 2.0,
+				engine.state.seed_value if shown_system.is_empty() else hash("%d:%s" % [engine.state.seed_value, shown_system]))
+	else:
 		_build_hq_layers(lo, hi)
 	_overlay_mesh = BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material())
+	_hover_mesh = BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material())
+	_lens_source = {}
 	var fog_mat := ShaderMaterial.new()
 	fog_mat.shader = FOG_SHADER
 	_fog_mesh = BoardGeometry.mesh_node(_world, fog_mat)
@@ -176,7 +187,8 @@ func _paint_sky(env: Environment) -> void:
 	var mat := env.sky.sky_material as ShaderMaterial
 	mat.set_shader_parameter("nebula_a", Color(0.10, 0.16, 0.42).lerp(second * 0.6, 0.45))
 	mat.set_shader_parameter("nebula_b", Color(0.30, 0.10, 0.34).lerp(first * 0.55, 0.6))
-	mat.set_shader_parameter("nebula_strength", 1.15)
+	mat.set_shader_parameter("nebula_strength", 0.32)  # a backdrop, not a sight of its own
+	mat.set_shader_parameter("star_light", 0.3)
 	mat.set_shader_parameter("seed", float(absi(hash("%d:%s" % [engine.state.seed_value, shown_system])) % 970) * 0.013)
 
 
@@ -187,7 +199,7 @@ func teardown() -> void:
 	_lanes = null
 	_lanes_key = ""
 	lens = {}
-	_layer_mats.clear()
+	_nebula_mat = null
 	_explored_tex = null
 	_explored_image = null
 	_mask_drawn = false
@@ -200,6 +212,7 @@ func teardown() -> void:
 	_territory_key = ""
 	_explored = {}
 	_decor.clear()
+	_field = null
 	if _world != null:
 		_world.queue_free()
 		_world = null
@@ -247,6 +260,8 @@ func _build_board() -> void:
 	glass.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var polys: Array = []
 	var rift := BoardGeometry.buffer()
+	_field = DecorField.new()
+	_world.add_child(_field)
 	for c in _cells:
 		var terrain := grid.terrain_def(c)
 		if grid.terrain_at(c) in ["star", "jump_point", "void", "landmark"]:
@@ -263,31 +278,15 @@ func _build_board() -> void:
 			fill.a = 0.16
 			BoardGeometry.prism(glass, _cell_poly(c, 0.95), -0.02, 0.0, fill.darkened(0.3), fill)
 		polys.append(_cell_poly(c, 0.95))
-		var decor := Node3D.new()
-		if terrain.has("style"):
-			var props := RegionProps.build(terrain, hash(c) & 0x7fffffff, _hq)
-			if props != null:
-				props.position = world(c)
-				decor.add_child(props)
-		if terrain.get("decoration", "") == "rocks":
-			if _hq:
-				# A real field: clusters of small tumbling rocks (the dust is in the fog volume).
-				var rng := RandomNumberGenerator.new()
-				rng.seed = hash(c)
-				for k in 4:
-					var off := Vector3(rng.randf_range(-0.55, 0.55), rng.randf_range(-0.1, 0.25), rng.randf_range(-0.5, 0.5))
-					BoardGeometry.rocks(decor, world(c) + off, hash(c) + k * 31, 0.28, true)
-			else:
-				BoardGeometry.rocks(decor, world(c), hash(c), 0.6)
-		elif terrain.has("color") and terrain.get("move_cost", 1) > 1 and not _hq and grid.terrain_at(c) != "corona":
-			BoardGeometry.nebula_puffs(decor, world(c), Color(terrain["color"]).lightened(0.1), hash(c) + 7)
-		if decor.get_child_count() > 0:
-			_world.add_child(decor)
-			_decor[c] = decor
-		else:
-			decor.free()
+		RegionProps.fill(_field, terrain, c, world(c), hash(c) & 0x7fffffff, _hq)
+		if terrain.has("color") and terrain.get("move_cost", 1) > 1 and terrain.get("decoration", "") != "rocks" \
+				and not _hq and grid.terrain_at(c) != "corona":
+			var puffs := Node3D.new()
+			BoardGeometry.nebula_puffs(puffs, world(c), Color(terrain["color"]).lightened(0.1), hash(c) + 7)
+			_world.add_child(puffs)
+			_decor[c] = puffs
 	BoardGeometry.mesh_node(_world, BoardGeometry.tile_material(true)).mesh = glass.commit()
-	BoardGeometry.mesh_node(_world, BoardGeometry.line_material(0.025 if _hq else 0.05)).mesh = BoardGeometry.grid_lines(polys, 0.005)
+	BoardGeometry.mesh_node(_world, BoardGeometry.line_material(0.055 if _hq else 0.05)).mesh = BoardGeometry.grid_lines(polys, 0.005)
 	BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material()).mesh = BoardGeometry.commit(rift)
 	_territory_mesh = BoardGeometry.mesh_node(_world, BoardGeometry.overlay_material())
 
@@ -353,37 +352,37 @@ func _draw_territory(visible_now: Dictionary = {}) -> void:
 
 # --- High-quality layers (Forward+) -------------------------------------------
 
-## A cloud-cover quad over the whole map (unexplored space) and one FogVolume
-## for nebulae and ion storms, both driven by world-space masks.
+## A cloud-cover quad over the whole map (unexplored space) and one quiet wash of colour under the hexes
+## for what fills space, both driven by world-space masks.
 func _build_hq_layers(lo: Vector3, hi: Vector3) -> void:
 	_mask_rect = Rect2(Vector2(lo.x, lo.z), Vector2(hi.x - lo.x, hi.z - lo.z)).grow(2.0)
 	# What fills space, as three textures (see galaxy_nebula_layer.gdshader): main colour and density,
 	# second colour, and features. Colours are premultiplied so neighbours melt into each other.
 	var grid := engine.state.grid
-	var region_tex := ImageTexture.create_from_image(_paint_mask(func(c: Vector2i) -> Color:
+	var region := _paint_mask(func(c: Vector2i) -> Color:
 		var t := grid.terrain_def(c)
-		if not t.has("style") and grid.terrain_at(c) != "asteroid_belt":
+		if (not t.has("style") and grid.terrain_at(c) != "asteroid_belt") or t.get("style", "") == "light":
 			return Color(0, 0, 0, 0)
 		var d := float(t.get("density", 0.35))
 		var col := Color(str(t["color"])) if t.has("style") else Color("8a5f3a")
-		return Color(col.r * d, col.g * d, col.b * d, d), Color(0, 0, 0, 0)))
-	var accent_tex := ImageTexture.create_from_image(_paint_mask(func(c: Vector2i) -> Color:
+		return Color(col.r * d, col.g * d, col.b * d, d), Color(0, 0, 0, 0))
+	_soften(region)
+	var region_tex := ImageTexture.create_from_image(region)
+	var accent := _paint_mask(func(c: Vector2i) -> Color:
 		var t := grid.terrain_def(c)
-		if not t.has("style") and grid.terrain_at(c) != "asteroid_belt":
+		if (not t.has("style") and grid.terrain_at(c) != "asteroid_belt") or t.get("style", "") == "light":
 			return Color(0, 0, 0, 0)
 		var d := float(t.get("density", 0.35))
 		var col := Color(str(t.get("accent", "#c08a55")))
-		return Color(col.r * d, col.g * d, col.b * d, d), Color(0, 0, 0, 0)))
+		return Color(col.r * d, col.g * d, col.b * d, d), Color(0, 0, 0, 0))
+	_soften(accent)
+	var accent_tex := ImageTexture.create_from_image(accent)
 	var feature_tex := ImageTexture.create_from_image(_paint_mask(func(c: Vector2i) -> Color:
 		match str(grid.terrain_def(c).get("style", "")):
 			"storm":
 				return Color(1, 0, 0, 0)
 			"ember":
 				return Color(0, 1, 0, 0)
-			"ice", "crystal":
-				return Color(0, 0, 1, 0)
-			"light":
-				return Color(0, 0, 0, 1)
 		return Color(0, 0, 0, 0), Color(0, 0, 0, 0)))
 	_explored_image = _paint_mask(func(_c: Vector2i) -> Color: return Color(0, 0, 0, 1))
 	_explored_tex = ImageTexture.create_from_image(_explored_image)
@@ -399,35 +398,42 @@ func _build_hq_layers(lo: Vector3, hi: Vector3) -> void:
 	_cloud_mat.shader = CLOUD_SHADER
 	_cloud_mat.set_shader_parameter("mask", _explored_tex)
 	_cloud_mat.set_shader_parameter("mask_before", _before_tex)
-	_cloud_mat.set_shader_parameter("region_tex", region_tex)
+	_cloud_mat.set_shader_parameter("noise_tex", NOISE)
+	# Blurred, so what shines through the cover is a hint and not a map.
+	region.resize(maxi(2, region.get_width() / 14), maxi(2, region.get_height() / 14), Image.INTERPOLATE_LANCZOS)
+	region.resize(region.get_width() * 4, region.get_height() * 4, Image.INTERPOLATE_CUBIC)
+	_cloud_mat.set_shader_parameter("rumour_tex", ImageTexture.create_from_image(region))
 	_cloud_mat.set_shader_parameter("rumour", 1.0)
 	_cloud_mat.set_shader_parameter("bounds", bounds)
 	quad.material_override = _cloud_mat
 	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world.add_child(quad)
 
-	# The regions themselves: three stacked slices (depth, parallax).
+	# The regions themselves: one wash of colour under the hexes, on a dark plate.
 	var star := world(_star_cell())
-	for k in 3:
-		var slice := MeshInstance3D.new()
-		var sp := PlaneMesh.new()
-		sp.size = _mask_rect.size
-		slice.mesh = sp
-		slice.position = Vector3(_mask_rect.get_center().x, 0.08 + k * 0.32, _mask_rect.get_center().y)
-		var mat := ShaderMaterial.new()
-		mat.shader = NEBULA_SHADER
-		mat.set_shader_parameter("region_tex", region_tex)
-		mat.set_shader_parameter("accent_tex", accent_tex)
-		mat.set_shader_parameter("feature_tex", feature_tex)
-		mat.set_shader_parameter("explored_mask", _explored_tex)
-		mat.set_shader_parameter("explored_before", _before_tex)
-		mat.set_shader_parameter("sun", Vector2(star.x, star.z))
-		mat.set_shader_parameter("bounds", bounds)
-		mat.set_shader_parameter("layer", k / 2.0)
-		slice.material_override = mat
-		_layer_mats.append(mat)
-		slice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_world.add_child(slice)
+	var reach := 0.0
+	for c in _cells:
+		if grid.terrain_def(c).get("style", "") == "light":
+			reach = maxf(reach, world(c).distance_to(star))
+	var wash := MeshInstance3D.new()
+	var sheet := PlaneMesh.new()
+	sheet.size = _mask_rect.size
+	wash.mesh = sheet
+	wash.position = Vector3(_mask_rect.get_center().x, -0.12, _mask_rect.get_center().y)
+	_nebula_mat = ShaderMaterial.new()
+	_nebula_mat.shader = NEBULA_SHADER
+	_nebula_mat.render_priority = -10  # under everything else on the board
+	_nebula_mat.set_shader_parameter("noise_tex", NOISE)
+	_nebula_mat.set_shader_parameter("region_tex", region_tex)
+	_nebula_mat.set_shader_parameter("accent_tex", accent_tex)
+	_nebula_mat.set_shader_parameter("feature_tex", feature_tex)
+	_nebula_mat.set_shader_parameter("explored_mask", _explored_tex)
+	_nebula_mat.set_shader_parameter("explored_before", _before_tex)
+	_nebula_mat.set_shader_parameter("sun", Vector3(star.x, star.z, maxf(reach, 3.0) * 1.35))
+	_nebula_mat.set_shader_parameter("bounds", bounds)
+	wash.material_override = _nebula_mat
+	wash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_world.add_child(wash)
 
 
 func _star_cell() -> Vector2i:
@@ -435,6 +441,13 @@ func _star_cell() -> Vector2i:
 		if engine.state.grid.terrain_at(c) == "star":
 			return c
 	return Vector2i.ZERO
+
+
+## Smears a painted mask by about a third of a hex, so regions fade out instead of ending.
+func _soften(img: Image) -> void:
+	var size := img.get_size()
+	img.resize(maxi(2, size.x / 4), maxi(2, size.y / 4), Image.INTERPOLATE_BILINEAR)
+	img.resize(size.x, size.y, Image.INTERPOLATE_CUBIC)
 
 
 ## An image over _mask_rect: each pixel gets fn(cell under it), or `off` off the map.
@@ -481,14 +494,15 @@ func _update_explored_mask(explored: Dictionary, visible_now: Dictionary) -> voi
 func _set_reveal(t: float) -> void:
 	if _cloud_mat != null:
 		_cloud_mat.set_shader_parameter("reveal", t)
-	for m in _layer_mats:
-		m.set_shader_parameter("reveal", t)
+	if _nebula_mat != null:
+		_nebula_mat.set_shader_parameter("reveal", t)
 
 
 # --- Sync ---------------------------------------------------------------------
 
 func sync(visible_now: Dictionary, explored: Dictionary, selected_fleet: String) -> void:
 	super.sync(visible_now, explored, selected_fleet)
+	changes += 1
 	_set_fog(explored, visible_now)
 	_draw_territory(visible_now)
 	if engine.is_sector():
@@ -607,11 +621,11 @@ func _sync_modules(explored: Dictionary, visible_now: Dictionary) -> void:
 			module_views[c] = view
 			if _synced:
 				view.pop_in()
-	# What floated there makes way for what was built.
+	# What floats in a hex makes way for the world, or the module, that is there.
+	var clear := func(c: Vector2i) -> bool: return explored.has(c) and not want.has(c) and engine.state.planet_at(c) == null
+	_field.show_where(clear)
 	for c: Vector2i in _decor:
-		var p := engine.state.planet_at(c)
-		_decor[c].visible = explored.has(c) and not want.has(c) \
-				and (p == null or p.bodies.is_empty() or p.bodies[0]["type"] != SiteRules.TYPE)
+		_decor[c].visible = clear.call(c)
 	_draw_lanes(explored)
 
 
@@ -689,8 +703,6 @@ func _set_fog(explored: Dictionary, visible_now: Dictionary) -> void:
 		return
 	_fog_key = key
 	_explored = explored
-	for c: Vector2i in _decor:
-		_decor[c].visible = explored.has(c)
 	if _hq:
 		_update_explored_mask(explored, visible_now)
 		return
@@ -758,6 +770,7 @@ func destroy_fleet(fleet_id: String) -> void:
 func refresh_planet(planet_id: String) -> void:
 	if not planet_views.has(planet_id):
 		return  # in another system
+	changes += 1
 	var planet: Planet = engine.state.planets[planet_id]
 	planet_views[planet_id].refresh(planet, engine.state, engine.known_owner(player_faction, planet),
 			engine.intel_level(player_faction, planet) != "charted")
@@ -794,6 +807,19 @@ func set_highlights(move: Array[Vector2i], attack: Array[Vector2i], path: Array[
 	_attack = _only_shown(attack)
 	_path = _only_shown(path)
 	_redraw_overlays()
+	_redraw_hover()
+
+
+func set_marks(move: Array[Vector2i], attack: Array[Vector2i], path: Array[Vector2i], active: Variant, hover: Variant) -> void:
+	_active = active
+	_hover = hover
+	set_highlights(move, attack, path)
+
+
+func set_hover_path(cell: Variant, path: Array[Vector2i]) -> void:
+	_hover = cell
+	_path = _only_shown(path)
+	_redraw_hover()
 
 
 func cell_of_view(view: Node3D) -> Vector2i:
@@ -801,8 +827,9 @@ func cell_of_view(view: Node3D) -> Vector2i:
 
 
 func set_lens(p_lens: Dictionary) -> void:
-	if p_lens.is_empty() and lens.is_empty():
+	if (p_lens.is_empty() and lens.is_empty()) or is_same(p_lens, _lens_source):
 		return
+	_lens_source = p_lens
 	lens = {}
 	for c: Vector2i in p_lens:
 		if shows_cell(c):
@@ -816,7 +843,7 @@ func set_threats(p_threats: Array) -> void:
 
 func set_hover(cell: Variant) -> void:
 	_hover = cell
-	_redraw_overlays()
+	_redraw_hover()
 
 
 ## The hovered cell (null if none): the overlay shows full names there.
@@ -832,6 +859,7 @@ func zoom_distance() -> float:
 func set_active_cell(cell: Variant) -> void:
 	_active = cell
 	_redraw_overlays()
+	_redraw_hover()
 
 
 func set_selected_fleet(fleet_id: String) -> void:
@@ -871,6 +899,14 @@ func _redraw_overlays() -> void:
 				BoardGeometry.ribbon(buf, Vector3(a.x, y + 0.003, a.z), Vector3(b.x, y + 0.003, b.z), 0.03, Color(Palette.REACHABLE, 0.55))
 	for c in _attack:
 		BoardGeometry.fill_poly(buf, _cell_poly(c, 0.9), Color(Palette.TARGET, 0.32), y + 0.002)
+	_overlay_mesh.mesh = BoardGeometry.commit(buf)
+
+
+func _redraw_hover() -> void:
+	if _hover_mesh == null:
+		return
+	var buf := BoardGeometry.buffer()
+	var y := 0.02
 	for i in range(1, _path.size()):
 		BoardGeometry.ribbon(buf, world(_path[i - 1], y + 0.01), world(_path[i], y + 0.01), 0.07, Palette.PATH)
 	if not _path.is_empty():
@@ -879,7 +915,7 @@ func _redraw_overlays() -> void:
 		BoardGeometry.outline(buf, _cell_poly(_active, 0.95), y + 0.015, 0.07, Palette.ACTIVE)
 	if _hover != null:
 		BoardGeometry.outline(buf, _cell_poly(_hover, 0.95), y + 0.016, 0.05, Palette.HOVER)
-	_overlay_mesh.mesh = BoardGeometry.commit(buf)
+	_hover_mesh.mesh = BoardGeometry.commit(buf)
 
 
 # --- Camera and input ---------------------------------------------------------

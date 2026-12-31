@@ -12,7 +12,7 @@ const CORONA_SHADER := preload("res://src/presentation/shaders/star_corona.gdsha
 ## The sun's radius and height over the board (world units: a hex is ~1.7 wide).
 const SUN_RADIUS := 0.95
 const SUN_LIFT := 0.55
-const ORBIT_COLOR := Color(0.62, 0.78, 1.0, 0.13)
+const ORBIT_COLOR := Color(0.62, 0.78, 1.0, 0.055)
 const GATE_SIZE := 2.4
 ## Orbits are drawn just over the fog of unexplored space: the system's layout is charted.
 const ORBIT_Y := GalaxyBoard3D.FOG_HEIGHT + 0.015
@@ -90,7 +90,7 @@ func _sun(r: float, hq: bool, seed_value: int) -> void:
 			var cm := ShaderMaterial.new()
 			cm.shader = CORONA_SHADER
 			cm.set_shader_parameter("corona_color", star_color.lightened(0.2) if k == 0 else star_color)
-			cm.set_shader_parameter("intensity", 1.15 if k == 0 else 0.4)
+			cm.set_shader_parameter("intensity", 0.8 if k == 0 else 0.22)
 			cm.set_shader_parameter("core", 1.0 / (2.6 if k == 0 else 5.5))
 			corona.material_override = cm
 			corona.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -98,7 +98,7 @@ func _sun(r: float, hq: bool, seed_value: int) -> void:
 		# The sun lights every world (a real day and night side) and the fleets, with soft shadows.
 		light.light_energy = 5.5
 		light.omni_attenuation = 0.55
-		light.shadow_enabled = true
+		light.shadow_enabled = GameSettings.detail == "sharp"  # all round the sun: draws the map twice over
 		light.shadow_blur = 1.5
 		light.light_size = 0.6
 	else:
@@ -151,7 +151,7 @@ func _orbits(board: GalaxyBoard3D, star_cell: Vector2i, system: Dictionary) -> v
 				var pc := board.body_position(parent)
 				# (Its own mesh: a moon's orbit only shows once both are found.)
 				var ring := BoardGeometry.buffer()
-				_circle(ring, Vector3(pc.x, ORBIT_Y, pc.z), Vector2(at.x - pc.x, at.z - pc.z).length(), 0.018, Color(ORBIT_COLOR, 0.12))
+				_circle(ring, Vector3(pc.x, ORBIT_Y, pc.z), Vector2(at.x - pc.x, at.z - pc.z).length(), 0.018, Color(ORBIT_COLOR, 0.07))
 				var ring_mat := BoardGeometry.overlay_material()
 				ring_mat.render_priority = 1
 				var node := BoardGeometry.mesh_node(self, ring_mat)
@@ -167,7 +167,7 @@ func _orbits(board: GalaxyBoard3D, star_cell: Vector2i, system: Dictionary) -> v
 		radii.append(r)
 		_circle(buf, Vector3(center.x, ORBIT_Y, center.z), r, 0.022, ORBIT_COLOR)
 	var belt: Dictionary = system.get("belt", {})
-	if belt.has("radius"):
+	if belt.has("radius") and not BoardGeometry.high_quality():  # (there the board paints the belt itself)
 		var r := float(belt["radius"]) * Hex.SQRT3
 		var from := float(belt["from"])
 		var to := float(belt["to"])

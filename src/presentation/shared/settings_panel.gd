@@ -10,7 +10,7 @@ signal closed
 ## after it closes.
 static func open_overlay(parent: Control, on_closed: Callable = Callable()) -> void:
 	var frame := UiKit.panel(Palette.PANEL_BG, Palette.ACTIVE, 2)
-	UiKit.anchor(frame, 0.5, 0.5, 0.5, 0.5, -220, -170, 220, 170)
+	UiKit.anchor(frame, 0.5, 0.5, 0.5, 0.5, -220, -190, 220, 190)
 	var settings := SettingsPanel.new()
 	settings.closed.connect(func() -> void:
 		frame.queue_free()
@@ -83,6 +83,22 @@ func _ready() -> void:
 		GameSettings.save())
 	look_row.add_child(look)
 	add_child(look_row)
+	var detail_row := HBoxContainer.new()
+	detail_row.add_theme_constant_override("separation", 10)
+	var detail_label := UiKit.label("3D detail", 14, Palette.TEXT)
+	detail_label.custom_minimum_size = Vector2(110, 0)
+	detail_row.add_child(detail_label)
+	var detail_pick := OptionButton.new()
+	for text: String in ["Sharpest (strong graphics card)", "Balanced", "Fastest"]:
+		detail_pick.add_item(text)
+	detail_pick.selected = GameSettings.DETAILS.find(GameSettings.detail)
+	detail_pick.tooltip_text = "Map and battles stutter? Go one down. Menus and text stay sharp either way. F3 shows the frame rate."
+	detail_pick.item_selected.connect(func(i: int) -> void:
+		GameSettings.detail = GameSettings.DETAILS[i]
+		GameSettings.apply()
+		GameSettings.save())
+	detail_row.add_child(detail_pick)
+	add_child(detail_row)
 	var size_row := HBoxContainer.new()
 	size_row.add_theme_constant_override("separation", 10)
 	var size_label := UiKit.label("Interface size", 14, Palette.TEXT)

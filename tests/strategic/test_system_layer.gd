@@ -35,12 +35,15 @@ func _world(fleets: Array, civilians: Dictionary = {}, extra: Dictionary = {}) -
 			"bodies": [{"type": "desert", "buildings": ["colony"]}, {"type": "asteroid_belt"}]},
 		{"id": "middle", "at": [5, 3], "star": "white", "bodies": [{"type": "ice_moon"}, {"type": "arctic"}]},
 	]
-	for p: Dictionary in planets:
-		if civilians.has(p["id"]):
-			p["civilians"] = civilians[p["id"]]
 	var def := {"planets": planets, "resources": {"a": {"credits": 500, "alloys": 500, "volatiles": 50}, "b": {"credits": 500, "alloys": 500, "volatiles": 50}}}
 	def.merge(extra, true)
-	return Fixtures.galaxy(fleets, def)
+	var e := Fixtures.galaxy(fleets, def)
+	# Put in after the first turn has begun: idle ships of ours take off at the start of a turn.
+	for id: String in civilians:
+		for c: Dictionary in civilians[id]:
+			(e.state.planets[id] as Planet).civilians.append({"uid": e.state.make_uid("ship"), "unit": c["unit"], "name": c["name"],
+					"hull": int(e.data.units[c["unit"]]["stats"]["max_hull"]), "owner": c["owner"], "loc": "", "job": {}})
+	return e
 
 
 func _fleet_of(e: GalaxyEngine, owner: String) -> Fleet:
@@ -201,19 +204,45 @@ func test_colony_builds_settlers_for_a_pop_and_workers_for_free() -> void:
 	assert_true(e.submit(QueueBuildCommand.new("a", "home_a", "unit", "constructor")).ok, "workers need only a colony")
 	for i in 3:
 		_end_round(e)
-	assert_eq(home.civilians.size(), 1, "the constructor waits in the system")
-	assert_eq(home.civilians[0]["unit"], "constructor")
-	assert_eq(e.state.fleets_of("a").size(), 1, "no new fleet: it is deployed")
+	assert_true(home.civilians.is_empty(), "the constructor isn't hidden in orbit")
+	var worker := _with_unit(e, "a", "constructor")
+	assert_true(worker != null, "it is a unit of its own on the map")
+	assert_eq(e.state.grid.distance(worker.cell, home.cell), 1, "beside the world, whose hex stays free for warships")
+	assert_eq(worker.name, "Constructor 1")
 	colony["pop"] = 3
 	assert_true(e.submit(QueueBuildCommand.new("a", "home_a", "unit", "colony_ship")).ok)
 	assert_eq(EmpireRules.pop(colony), 2, "the settlers came out of the colony")
 	for i in 5:
 		_end_round(e)
-	assert_eq(home.civilians.size(), 2)
-	assert_eq(home.civilians[1]["unit"], "colony_ship")
+	var settler := _with_unit(e, "a", "colony_ship")
+	assert_true(settler != null and settler != worker, "the settlers fly on their own too")
+	assert_eq(settler.ships.size(), 1)
 
 
-func test_depart_forms_a_fleet_or_joins_the_one_in_orbit() -> void:
+## The first fleet of the faction with such a ship in it, or null.
+func _with_unit(e: GalaxyEngine, faction: String, unit_id: String) -> Fleet:
+	for f in e.state.fleets_of(faction):
+		for s in f.ships:
+			if s["unit"] == unit_id:
+				return f
+	return null
+
+
+func test_a_new_ship_waits_in_dock_while_raiders_are_near() -> void:
+	var e := _world([["a", "test_dummy", 1, 2], ["b", "test_dummy", 9, 0]])
+	var home: Planet = e.state.planets["home_a"]
+	var raider := _fleet_of(e, "b")
+	var far := raider.cell
+	raider.cell = home.cell + Vector2i(1, 0)
+	assert_true(e._launch_ship(home, "constructor"))
+	assert_eq(home.civilians.size(), 1, "kept in dock")
+	raider.cell = far
+	_end_round(e)
+	assert_true(home.civilians.is_empty(), "out as soon as it is safe")
+	assert_true(_with_unit(e, "a", "constructor") != null)
+
+
+func test_depart_takes_off_on_its_own() -> void:
 	var e := _world([["a", "test_dummy", 1, 2], ["b", "test_dummy", 9, 0]], {"home_a": [_ship("constructor", "a", "Jack")]})
 	var home: Planet = e.state.planets["home_a"]
 	var jack: String = home.civilians[0]["uid"]

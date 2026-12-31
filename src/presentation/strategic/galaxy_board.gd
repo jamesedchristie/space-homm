@@ -146,6 +146,24 @@ func set_active_cell(_cell: Variant) -> void:
 	pass
 
 
+## Everything a refresh marks on the map, in one go.
+func set_marks(move: Array[Vector2i], attack: Array[Vector2i], path: Array[Vector2i], active: Variant, hover: Variant) -> void:
+	set_highlights(move, attack, path)
+	set_active_cell(active)
+	set_hover(hover)
+
+
+## The mouse moved to another hex: only the outline there and the way to it change.
+func set_hover_path(cell: Variant, path: Array[Vector2i]) -> void:
+	set_hover_only(path)
+	set_hover(cell)
+
+
+## (2D map) The path alone.
+func set_hover_only(_path: Array[Vector2i]) -> void:
+	pass
+
+
 func set_selected_fleet(_fleet_id: String) -> void:
 	pass
 

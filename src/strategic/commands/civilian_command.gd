@@ -8,7 +8,7 @@ extends GalaxyCommand
 ##   "move"   go to body `body_id` (instant) so it waits there
 ##   "job"    a constructor starts building `item_id` (a development) on body `body_id`
 ##   "found"  a colony ship founds a colony on body `body_id` (and is used up)
-##   "depart" a deployed ship leaves the system: joins the fleet in orbit or forms a new one
+##   "depart" a deployed ship leaves the system: takes off as a unit of its own
 ##   "cancel" a constructor drops its job (half the cost comes back)
 
 const MOVE := "move"

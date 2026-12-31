@@ -202,13 +202,13 @@ static func rock_meshes() -> Array:
 static func ice_material() -> StandardMaterial3D:
 	if not _cache.has("ice"):
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color("9fdcf2")
+		m.albedo_color = Color("7fb4c8")
 		m.metallic = 0.2
 		m.roughness = 0.12
 		m.metallic_specular = 0.9
 		m.emission_enabled = true
 		m.emission = Color("3fa9d8")
-		m.emission_energy_multiplier = 0.28
+		m.emission_energy_multiplier = 0.12
 		m.rim_enabled = true
 		m.rim = 1.0
 		m.rim_tint = 0.2

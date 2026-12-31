@@ -7,21 +7,43 @@ extends Node2D
 var board: GalaxyBoard3D
 
 
+## What the labels say about a world, by planet id: worked out again only when something on the board
+## changed (GalaxyBoard3D.changes), not every frame.
+var _facts := {}
+var _facts_of := -1
+## The part of the screen labels can be in; what is outside it isn't laid out or drawn.
+var _screen := Rect2()
+
+
 func _process(_delta: float) -> void:
 	queue_redraw()
+
+
+## {"compact", "marks", "shipyard", "defenses"} of a world.
+func _facts_for(pv: Planet3D) -> Dictionary:
+	if _facts_of != board.changes:
+		_facts_of = board.changes
+		_facts.clear()
+	if not _facts.has(pv.planet_id):
+		var planet: Planet = board.engine.state.planets.get(pv.planet_id)
+		var scouted := planet != null and (planet.owner == board.player_faction or board._explored.has(planet.cell))
+		_facts[pv.planet_id] = {"compact": _compact(pv), "marks": _deposit_marks(pv),
+				"shipyard": scouted and pv.owned and EmpireRules.has_shipyard(board.engine, planet),
+				"defenses": EmpireRules.defense_units(board.engine, planet).size() if scouted and pv.owned else 0}
+	return _facts[pv.planet_id]
 
 
 func _draw() -> void:
 	if board == null or board.camera == null:
 		return
-	var font := ThemeDB.fallback_font
+	_screen = get_viewport_rect().grow(90.0)
 	# Collect every label as a box, stagger overlapping ones, then draw.
 	var items: Array[Dictionary] = []
 	var boxes: Array[Rect2] = []
 	for pv: Planet3D in board.planet_views.values():
 		if not pv.visible:
 			continue
-		var compact := _compact(pv)
+		var compact: String = _facts_for(pv)["compact"]
 		if compact != "":
 			var at_c: Variant = _project(pv, pv.label_height)
 			if at_c != null:
@@ -36,7 +58,7 @@ func _draw() -> void:
 				items.append({"banner": pv, "at": at})
 				boxes.append(Rect2(at + Vector2(-w / 2.0, -16), Vector2(w, 22)))
 		else:
-			_add_text_item(items, boxes, pv, pv.label_height, pv.display_name, 12, Palette.TEXT_DIM, _deposit_marks(pv))
+			_add_text_item(items, boxes, pv, pv.label_height, pv.display_name, 12, Palette.TEXT_DIM, _facts_for(pv)["marks"])
 	for av: Anomaly3D in board.anomaly_views.values():
 		if av.visible:
 			_add_text_item(items, boxes, av, av.label_height, av.display_name, 11, Anomaly3D.COLOR.lightened(0.35))
@@ -59,9 +81,9 @@ func _draw() -> void:
 		var p: Variant = _project(fv, fv.label_height)
 		if p == null:
 			continue
-		var w := maxf(44.0, font.get_string_size(fv.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x)
+		var w := _fleet_width(fv)
 		items.append({"fleet": fv, "at": p})
-		boxes.append(Rect2(p + Vector2(-w / 2.0, -16), Vector2(w, 30)))
+		boxes.append(Rect2(p + Vector2(-w / 2.0, -15), Vector2(w, 24)))
 	for mv: Module3D in board.module_views.values():
 		if mv.visible and board.zoom_distance() < MODULE_NAME_ZOOM and not board.lens.has(board.cell_of_view(mv)):
 			_add_text_item(items, boxes, mv, 0.72, mv.display_name, 10, mv.color.lightened(0.35))
@@ -268,7 +290,7 @@ func _tag_name_shown(pv: Planet3D) -> bool:
 
 
 func _tag_width(pv: Planet3D, _kind: String) -> float:
-	var w := 22.0 + _deposit_marks(pv).size() * MARK_STEP
+	var w: float = 22.0 + (_facts_for(pv)["marks"] as Array).size() * MARK_STEP
 	if _tag_name_shown(pv):
 		w += ThemeDB.fallback_font.get_string_size(pv.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 6.0
 	return w
@@ -304,7 +326,7 @@ func _draw_tag(pv: Planet3D, _kind: String, p: Vector2) -> void:
 		draw_colored_polygon(PackedVector2Array([icon + Vector2(-3, -5), icon + Vector2(4, -3), icon + Vector2(-3, -1)]), ic)
 	else:
 		draw_circle(icon, 3.5, ic)
-	var marks := _deposit_marks(pv)
+	var marks: Array = _facts_for(pv)["marks"]
 	_draw_marks(marks, rect.position + Vector2(21.0, 8.0))
 	if _tag_name_shown(pv):
 		draw_string(font, rect.position + Vector2(20 + marks.size() * MARK_STEP, 12), pv.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
@@ -355,16 +377,15 @@ func _draw_banner(pv: Planet3D, p: Vector2) -> void:
 		draw_rect(tr, Palette.BAD, false, 1.0)
 		draw_string(font, tr.position + Vector2(5, 11), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 0.85, 0.8))
 	# Shipyards and defenses only for systems you've scouted (or your own).
-	if planet.owner != board.player_faction and not board._explored.has(planet.cell):
-		return
+	var facts := _facts_for(pv)
 	var mid := rect.position.y + 10.0
-	if EmpireRules.has_shipyard(board.engine, planet):
+	if facts["shipyard"]:
 		# Anchor: a ring over a shank with a bar.
 		draw_arc(Vector2(x + 4, mid - 4), 1.8, 0, TAU, 8, Palette.TEXT, 1.2)
 		draw_line(Vector2(x + 4, mid - 2), Vector2(x + 4, mid + 5), Palette.TEXT, 1.2)
 		draw_arc(Vector2(x + 4, mid + 1), 3.6, 0.3, PI - 0.3, 8, Palette.TEXT, 1.2)
 		x += 11.0
-	var defenses := EmpireRules.defense_units(board.engine, planet).size()
+	var defenses: int = facts["defenses"]
 	if defenses > 0:
 		var shield := PackedVector2Array([Vector2(x, mid - 5), Vector2(x + 8, mid - 5), Vector2(x + 8, mid),
 				Vector2(x + 4, mid + 5), Vector2(x, mid)])
@@ -417,28 +438,50 @@ func _draw_marks(marks: Array, at: Vector2) -> void:
 		x += MARK_STEP
 
 
+func _fleet_width(fv: Fleet3D) -> float:
+	var font := ThemeDB.fallback_font
+	var w := font.get_string_size(fv.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 14.0
+	if fv.ship_count > 1:
+		w += font.get_string_size(str(fv.ship_count), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 7.0
+	return w
+
+
+## A fleet's name on a dark plate edged in its owner's colour, with how many ships it is (if more than
+## one), a hull bar once it is damaged and, for yours, a pip per move left.
 func _draw_fleet(fv: Fleet3D, p: Vector2) -> void:
-	var w := 34.0
-	draw_rect(Rect2(p + Vector2(-w / 2.0 - 1, -1), Vector2(w + 2, 5)), Color(0, 0, 0, 0.75))
-	draw_rect(Rect2(p + Vector2(-w / 2.0, 0), Vector2(w * clampf(fv.hull_ratio, 0, 1), 3)), Palette.HULL)
-	_text(p + Vector2(w / 2.0 + 4, 6), str(fv.ship_count), 20, 11, Palette.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	var name_color := Palette.ACTIVE if fv.selected else fv.color.lightened(0.3)
-	if fv.show_moves and fv.moves_left <= 0 and not fv.selected:
-		name_color = Palette.TEXT_DIM
-	_text(p + Vector2(-70, -5), fv.display_name, 140, 11, name_color)
+	var font := ThemeDB.fallback_font
+	var w := _fleet_width(fv)
+	var rect := Rect2(p + Vector2(-w / 2.0, -14), Vector2(w, 15))
+	var spent := fv.show_moves and fv.moves_left <= 0 and not fv.selected
+	draw_rect(rect, Color(0.02, 0.03, 0.05, 0.82))
+	draw_rect(Rect2(rect.position, Vector2(3, rect.size.y)), fv.color)
+	if fv.selected:
+		draw_rect(rect, Palette.ACTIVE, false, 1.0)
+	draw_string(font, rect.position + Vector2(8, 11.5), fv.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
+			Palette.ACTIVE if fv.selected else (Palette.TEXT_DIM if spent else fv.color.lightened(0.55)))
+	if fv.ship_count > 1:
+		var n := str(fv.ship_count)
+		var nw := font.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		draw_rect(Rect2(Vector2(rect.end.x - nw - 7.0, rect.position.y), Vector2(nw + 7.0, rect.size.y)), Color(fv.color, 0.3))
+		draw_string(font, Vector2(rect.end.x - nw - 3.5, rect.position.y + 11.5), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Palette.TEXT)
+	if fv.hull_ratio < 0.995:
+		draw_rect(Rect2(Vector2(rect.position.x, rect.end.y), Vector2(w, 3)), Color(0, 0, 0, 0.8))
+		draw_rect(Rect2(Vector2(rect.position.x, rect.end.y), Vector2(w * clampf(fv.hull_ratio, 0, 1), 3)),
+				Palette.HULL if fv.hull_ratio > 0.5 else Palette.BAD)
 	if fv.is_ready() and not fv.selected:
-		FleetMarkers.draw_ready_chevron(self, p + Vector2(0, -22))
-	if fv.show_moves:
+		FleetMarkers.draw_ready_chevron(self, p + Vector2(0, -21))
+	if fv.show_moves and not spent:
 		for i in fv.max_moves:
-			var c := Palette.ACTIVE if i < fv.moves_left else Color(1, 1, 1, 0.2)
-			draw_circle(p + Vector2(-((fv.max_moves - 1) * 3.5) + i * 7.0, 10), 2.2, c)
+			draw_circle(p + Vector2(-((fv.max_moves - 1) * 3.5) + i * 7.0, 8.0 if fv.hull_ratio >= 0.995 else 10.0), 2.0,
+					Palette.ACTIVE if i < fv.moves_left else Color(1, 1, 1, 0.2))
 
 
 func _project(node: Node3D, height: float) -> Variant:
 	var at := node.global_position + Vector3(0, height, 0)
 	if board.camera.is_position_behind(at):
 		return null
-	return board.camera.unproject_position(at)
+	var p := board.camera.unproject_position(at)
+	return p if _screen.has_point(p) else null
 
 
 func _text(pos: Vector2, text: String, width: float, size: int, color: Color,

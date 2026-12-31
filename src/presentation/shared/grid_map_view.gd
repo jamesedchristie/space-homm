@@ -25,6 +25,8 @@ var _active: Variant = null
 var _fog_enabled := false
 var _explored: Dictionary = {}
 var _visible: Dictionary = {}
+## How far terrain colours fade into the plain cell colour (0 = as they are). The galaxy map mutes them, so ships stand out.
+var mute := 0.0
 ## cell -> {"color": Color, "label": String} (objectives, triggers, ...)
 var _markers: Dictionary = {}
 var _floor := ""
@@ -96,6 +98,11 @@ func set_highlights(reachable: Array[Vector2i], targets: Array[Vector2i], area: 
 	queue_redraw()
 
 
+func set_path(path: Array[Vector2i]) -> void:
+	_path = path
+	queue_redraw()
+
+
 func set_hover(cell: Variant) -> void:
 	_hover = cell
 	queue_redraw()
@@ -136,7 +143,7 @@ func _draw() -> void:
 			if _floor == "deck" and terrain.get("decoration", "") != "bulkhead":
 				_draw_deck_plate(c)
 			if terrain.has("color") and not (_floor == "deck" and terrain.get("decoration", "") == "crates"):
-				draw_colored_polygon(poly, Color(terrain["color"]))
+				draw_colored_polygon(poly, Color(terrain["color"]).lerp(Palette.CELL_FILL, mute))
 			elif not terrain.has("color") and _floor != "deck":
 				draw_colored_polygon(poly, Palette.CELL_FILL)
 			match terrain.get("decoration", ""):

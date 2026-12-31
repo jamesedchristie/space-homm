@@ -124,7 +124,13 @@ the campaign. Both screens share `GridMapView` (with fog support), `FxLayer`, `S
 `Palette` and `UiKit`.
 
 Player preferences (fullscreen, volume, 2D/3D per screen) live in `GameSettings`
-(`user://settings.cfg`), edited through `SettingsPanel` on the title screen and in game.
+(`user://settings.cfg`), edited through `SettingsPanel` on the title screen and in game. `detail` (sharp /
+balanced / fast) sets the 3D scene's resolution (`scaling_3d_scale`, a pixel budget whatever the window's size),
+MSAA, the frame cap and the costlier light effects (`apply_detail`, again whenever the window changes size).
+
+**Hovering is cheap.** `GalaxyScreen._refresh()` works everything out again and belongs after a change;
+`_refresh_hover()`, for every hex the mouse crosses, only updates the path, the outline, the lens and the hint.
+`GalaxyOverlay3D` draws every frame, so what it says about worlds is cached until `GalaxyBoard3D.changes` moves on.
 A campaign's optional `briefing` (BBCode) is shown when a new game starts.
 
 `OddsEstimator` (`src/tactical/odds_estimator.gd`) plays copies of a pending battle or
@@ -324,8 +330,10 @@ Rules live in `GalaxyEngine` and `SystemRules` (`src/empire/system_rules.gd`); t
 `colony` (Colony Ship), `constructor` (Constructor) and `transport` (Troop Transport); they are weak
 in battle and `Fleet.is_civilian_only()` fleets can't fight. A ship is *in a fleet* on the galaxy map or
 *deployed* in a system (`Planet.civilians`: `{uid, unit, name, hull, owner, loc: body id or "", job: {} or
-{body, building, turns_left, turns}}`). Colony ships and constructors built by a colony start out
-deployed (`SHIP_COMPLETED` with `deployed: true`); transports launch like warships. One order type drives
+{body, building, turns_left, turns}}`), which on the current maps means working, or kept in dock. A finished
+civilian ship is launched as a fleet of its own on a hex beside the world (`_launch_ship`, `_berth_beside`);
+with an enemy warfleet in sight within `DOCK_DANGER` or no room it stays in dock (`SHIP_COMPLETED` with
+`deployed: true`) and `_launch_waiting` puts it out at the start of a later turn. One order type drives
 the system map, `CivilianCommand(faction, planet, ship_uid, action, body_id, item_id)`:
 
 | Action | Rule |
@@ -333,7 +341,7 @@ the system map, `CivilianCommand(faction, planet, ship_uid, action, body_id, ite
 | `move` | to a body of the system, instantly (deploys the ship if it was in a fleet in orbit) |
 | `job` | a constructor starts building `item_id` (a development: a building with `"on"`, not `founded`) on `body_id`. Allowed in a system the faction owns or an unclaimed one; the body must fit and be free; cost is paid up front. It ticks at the start of its owner's turn (paused while blockaded); when done the building is added (replacing an `outpost`), and an unclaimed system becomes the owner's (`SYSTEM_CLAIMED`, `how: "outpost"`). The ship stays and can take another job; a job is cancelled (refunded) if the system changes hands |
 | `found` | a colony ship founds a colony on a habitable body without buildings (unclaimed or own system). The ship is consumed; the colony starts at 1 pop and claims the system (`how: "colony"`). In a power's undeveloped home system (`Planet.capital`, set by the generator for `"start": "colony_ship"`), the faction's first colony is the **capital**: it gets the capital's pop and buildings |
-| `depart` | a deployed idle ship leaves: joins the own fleet in orbit (room permitting) or forms a new fleet |
+| `depart` | a deployed idle ship leaves in a fleet of its own, on the world's hex or beside it |
 | `cancel` | drops a job, refunding `economy.jobs.refund` (half) |
 
 The build queue (`QueueBuildCommand`, one item per system) builds colony buildings, megaprojects and
@@ -351,6 +359,17 @@ governors never spend the player's credits this way.
 
 **Claiming.** Entering a system never claims it. A system becomes owned by a colony founded there or a
 constructor job finished there. Discoveries and anomalies work as before.
+
+**Who joins whom.** `can_merge` says whether two fleets fit together, `joins_unasked` whether they do so
+without being told: only warfleets do. `MoveFleetCommand.join` (true for a command given by hand or by the AI
+straight onto an own fleet) merges; standing orders and courses move with `join = false` and stop short of a
+fleet they don't join. A ship on an order whose target hex one of our fleets holds docks past it
+(`_dock_and_work`).
+
+**Names** (`FleetNames`). `Fleet.borrowed` marks a fleet named after a ship in it (civilian fleets); warfleets
+have names from their species' `names.squadrons` (`species.json`), picked by a hash of seed and fleet id (never
+the game's RNG). `hand_on` moves the name with the warships on a merge or split, and `settle_all` runs whenever
+events are flushed, so losses in battle are covered too. Saves without the field are put right on loading.
 
 **Convoys.** A civilian-only fleet treats enemy fleets and hostile systems as walls
 (`reachable_for`), can't attack, and is destroyed without a battle (`FLEET_DESTROYED` with `by`) when an
@@ -462,7 +481,7 @@ event in `HEX_EVENTS` happens (tests that change the state by hand clear it them
   `FoundStationCommand` (which also takes a far hex: a standing order, `fleet.order.action == "station"`).
 - `ModuleRules`: modules are `body["modules"] = [{"id", "at": "q,r", "offline_until"}]` and go through the planet queue
   as kind `module` with the hex in `body` (empty: the best hex). `forecast` explains a yield part by part.
-- Presentation: `RegionProps` (what floats in a region), `Wonder3D`, `StationKit` (stations by stage, modules, scaffolding),
+- Presentation: `RegionProps` (the few small things in a region, drawn by `DecorField` as one swarm per kind), `Wonder3D`, `StationKit` (stations by stage, modules, scaffolding),
   `Module3D`, and `SiteLens`, which turns the rules into `GalaxyBoard.set_lens` colours and yield pips.
 - AI: settlers weigh worlds against `best_site`; an idle colony builds the module with the best value for its cost.
 
@@ -1246,7 +1265,10 @@ a campaign names them, not in random sectors).
   (terrain: R nebula, G ion storm, B asteroid dust; explored: R explored, G visible now, repainted on
   fog changes) at `MASK_PPU` pixels per unit. `galaxy_cloud_cover.gdshader` (one quad at fog height)
   draws uncharted space as cloud banks and a dark veil over charted space out of sensor range;
-  `galaxy_nebula_layer.gdshader` draws three stacked additive slices of nebula / storm / dust. Terrain
+  `galaxy_nebula_layer.gdshader` lies under the hexes: a dark plate over the sky below charted space and one
+  muted wash of the regions' colours on it. Both cover the screen, so their noise comes from a baked texture
+  (`assets/noise/space_noise.png`, made by `tools/bake_noise.py`), and `space_sky.gdshader` works its clouds out
+  in a quarter-size pass. Terrain
   tiles, the old fog slab and nebula puffs are skipped. Stars use `star_surface.gdshader` plus a
   billboard `star_corona.gdshader` (also in system battles); the system view uses
   `build_environment(..., "system")` and a shadowed point light at the star.

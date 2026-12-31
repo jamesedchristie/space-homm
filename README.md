@@ -178,9 +178,20 @@ raiders love freighters) next to a trading port or a colony of a power at peace 
 system, and **Sell cargo** (a button on its card): a one-off payment, bigger the farther it came from home
 and half again at a trading port. The freighter is used up; its escort stays.
 
-**Civilian ships are units on the map.** Constructors and Colony Ships move like any fleet: clicking
+**Civilian ships are units on the map.** A finished Constructor, Colony Ship, transport or freighter
+starts on a free hex beside the world that built it, selected and waiting for orders (it stays in dock only
+while raiders are within 2 hexes). Each is a unit of its own and **never joins a fleet by itself**, nor do
+fleets passing by: to put one under escort, use **Join...** on its card (then click the fleet), or
+Shift-click the fleet. **Detach** takes it out again. Warships do still join the warfleet in orbit where they
+are built, and warfleets that meet become one.
+
+**Fleet names.** A warfleet has a name of its own (each species has its list) and keeps it whatever joins or
+leaves; when a fleet splits, the name goes with the warships and a second warfleet gets a new one. A lone
+civilian ship goes by its own name ("Constructor 2").
+
+Constructors and Colony Ships move like any fleet: clicking
 a world just flies them there. Nothing happens until you say so: the selected ship's card (right) has a
-button per job it can do where it stands (**Build Mining Base**, **Build Outpost**, **Found colony**;
+button per job it can do where it stands or at the world next to it (**Build Mining Base**, **Build Outpost**, **Found colony**;
 hotkeys **B** builds the first, **F** founds). While working, the ship sits in the system; when the job
 is done it takes off again as a unit awaiting orders, so it can't be forgotten. **Send to...** gives a
 standing order instead: click a world anywhere and the ship flies there over as many turns as it takes
@@ -457,8 +468,7 @@ ships arrive through it, wait beside it, and fly out through it when they join a
   its place and takes another job when done. A real development may replace an outpost.
 - **Colony buildings** (shipyard, trade hub, academy, defenses...) and **megaprojects** stay in the
   system's one-at-a-time build queue, along with ships: civilian ships need a colony, warships a
-  shipyard. A new Colony Ship or Constructor waits in the system (**Depart** sends it out on the galaxy
-  map as a fleet of its own, or into the fleet in orbit).
+  shipyard. A new civilian ship appears on the map beside the world.
 - **Civilian fleets are unarmed.** Enemy warships entering a hex with an unescorted civilian fleet destroy
   it without a battle; an enemy fleet is a wall to them. Put them in a warfleet to escort them (they
   fight as weak ships) or keep them behind your lines.
@@ -606,12 +616,18 @@ Squad missions play like XCOM with story beats like a tabletop RPG:
 ### Graphics quality
 
 On desktop the game runs on Godot's **Forward+** renderer (Metal on Apple Silicon) with a high-quality
-look: on the **galaxy map**, a real starfield sky, uncharted space under drifting cloud banks,
-nebulae, ion storms and asteroid dust as layered glowing clouds, and stars with churning surfaces and
-coronas that light their worlds; the **system view** is lit by its star (worlds get a real night side);
+look: on the **galaxy map**, a starfield sky, uncharted space under dark, drifting cloud banks, what fills
+each stretch of space as a quiet wash of colour under the hexes (so ships, worlds and borders stand out), and
+stars with churning surfaces that light their worlds; the **system view** is lit by its star (worlds get a real night side);
 **battles** get the sky, soft shadows and ambient occlusion. **Settings > Graphics** switches to the
-classic look. The web build uses the Compatibility renderer and always has the classic look. **F3**
-shows the frame rate.
+classic look. The web build uses the Compatibility renderer and always has the classic look.
+
+**Running slowly?** **F3** shows the frame rate, how long scripts and drawing take, and the size 3D is drawn
+at. **Settings > 3D detail** decides that size: *Balanced* (the default) draws the 3D scene at about 1920x1200
+at most and scales it up, which matters on Retina screens (menus and text stay sharp), and stops at 60 frames
+a second; *Fastest* goes lower; *Sharpest* uses every pixel and adds the sun's shadows. Playing from the
+Godot editor is a debug build: scripts run roughly 1.5 times slower than in an exported one (see
+[Builds and exports](#builds-and-exports)).
 
 ### Graphics showcase (proof of concept)
 
@@ -787,7 +803,7 @@ headless: `godot --headless --path . --export-release "Linux"` (also `Windows`, 
 create `build/<platform>/` and an empty `build/.gdignore` first).
 
 Notes:
-- Renderer is **GL Compatibility** so the same project runs on all four targets.
+- Desktop builds use the **Forward+** renderer, the web build **GL Compatibility**.
 - The presets include `data/*` as non-resource files so the JSON content ships with the build;
   keep that filter if you add presets.
 - macOS builds are universal and ad-hoc signed (needed on Apple Silicon); that's why ETC2/ASTC

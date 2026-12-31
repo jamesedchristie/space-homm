@@ -124,7 +124,7 @@ func show_system(engine: GalaxyEngine, planet: Planet, viewer: String, interacti
 		_ship = ""
 	elif planet.body(_body).is_empty():
 		_body = _default_body(planet)
-	if not _ship.is_empty() and SystemRules.find_ship(engine, planet, viewer, _ship).is_empty():
+	if not _ship.is_empty() and _entry(_ship).is_empty():
 		_ship = ""
 	_map.show_planet(planet, engine)
 	_refresh()
@@ -137,7 +137,7 @@ func _planet() -> Planet:
 
 ## The first thing worth looking at: a habitable world to settle if a Colony Ship is here, else the colony.
 func _default_body(planet: Planet) -> String:
-	var ships := SystemRules.ships_here(_engine, planet, _viewer)
+	var ships := _ships_around(planet)
 	var has_colony_ship := ships.any(func(e: Dictionary) -> bool: return e["role"] == "colony")
 	if has_colony_ship:
 		var targets := SystemRules.colony_targets(_engine, planet, _viewer)
@@ -160,7 +160,7 @@ func _select_body(body_id: String) -> void:
 func _select_ship(uid: String) -> void:
 	_ship = "" if _ship == uid else uid
 	var planet := _planet()
-	var entry := SystemRules.find_ship(_engine, planet, _viewer, _ship)
+	var entry := _entry(_ship)
 	if not entry.is_empty():
 		var loc: String = entry["ship"].get("loc", "")
 		if not loc.is_empty():
@@ -217,6 +217,7 @@ func _refresh() -> void:
 	_subtitle.append_text("%s  ·  %s" % [UiKit.color_tag(star.get("name", planet.star), Color(star.get("color", "#ffffff"))), owner_text])
 
 	var ships := SystemRules.ships_here(_engine, planet, _viewer)
+	var around := _ships_around(planet)
 	_map.selected_body = _body
 	_map.labels = _body_labels(planet)
 	_map.markers = _ship_markers(planet, ships)
@@ -238,9 +239,9 @@ func _refresh() -> void:
 		_side.add_child(_queue_card(planet))
 		_side.add_child(_build_card(planet))
 	if not body.is_empty():
-		_side.add_child(_body_card(planet, body, ships))
-	if not ships.is_empty():
-		_side.add_child(_ships_card(planet, ships))
+		_side.add_child(_body_card(planet, body, around))
+	if not around.is_empty():
+		_side.add_child(_ships_card(planet, around))
 	if mine and planet.colonies().is_empty() and not EmpireRules.build_options(_engine, planet).is_empty():
 		_side.add_child(_queue_card(planet))
 		_side.add_child(_build_card(planet))
@@ -400,7 +401,7 @@ func _body_actions(box: VBoxContainer, planet: Planet, b: Dictionary, ships: Arr
 			_text(box, UiKit.color_tag("Undeveloped. A Constructor builds here; a colony of 2+ population can build one.", Palette.TEXT_DIM), 12)
 		return
 	var colony := _pick("colony")
-	if not colony.is_empty() and EmpireRules.is_habitable(_engine, b):
+	if not colony.is_empty() and EmpireRules.is_habitable(_engine, b) and not "colony" in b["buildings"]:
 		var error := SystemRules.found_error(_engine, planet, b, _viewer)
 		var btn := UiKit.button("%s: found a colony here  [F]" % colony["ship"]["name"], func() -> void: _found_colony(colony))
 		btn.disabled = not _interactive or not error.is_empty()
@@ -418,7 +419,8 @@ func _body_actions(box: VBoxContainer, planet: Planet, b: Dictionary, ships: Arr
 			for o: Dictionary in options:
 				var label := "%s  ·  %s, %dt" % [o["name"], EmpireRules.cost_text(_engine, o["cost"]), o["turns"]]
 				var btn := UiKit.button(label, func() -> void:
-					command_requested.emit(CivilianCommand.new(_viewer, planet.id, ctor["ship"]["uid"], CivilianCommand.JOB, b["id"], o["id"])))
+					command_requested.emit(OrderShipCommand.new(_viewer, ctor["ship"]["uid"], planet.id, b["id"], OrderShipCommand.JOB, o["id"]) if ctor.has("near")
+							else CivilianCommand.new(_viewer, planet.id, ctor["ship"]["uid"], CivilianCommand.JOB, b["id"], o["id"])))
 				var tip: String = data.buildings[o["id"]].get("description", "")
 				var taps := DepositRules.extraction(data, {"buildings": [o["id"]], "deposits": _engine.known_deposits(_viewer, planet, b)})
 				for k: String in taps:
@@ -439,11 +441,23 @@ func _body_actions(box: VBoxContainer, planet: Planet, b: Dictionary, ships: Arr
 		_text(box, UiKit.color_tag(hint, Palette.TEXT_DIM), 12)
 
 
+## Civilian ships that could work here: those at the world, then those waiting beside it.
+func _ships_around(planet: Planet) -> Array[Dictionary]:
+	return SystemRules.ships_here(_engine, planet, _viewer) + SystemRules.ships_near(_engine, planet, _viewer)
+
+
+func _entry(uid: String) -> Dictionary:
+	for e in _ships_around(_planet()):
+		if e["ship"]["uid"] == uid:
+			return e
+	return {}
+
+
 ## The ship to use for a role: the selected one if it fits, else the first idle one.
 func _pick(role: String) -> Dictionary:
 	var planet := _planet()
 	var first: Dictionary = {}
-	for e in SystemRules.ships_here(_engine, planet, _viewer):
+	for e in _ships_around(planet):
 		if e["role"] != role or not e["ship"].get("job", {}).is_empty():
 			continue
 		if e["ship"]["uid"] == _ship:
@@ -454,6 +468,9 @@ func _pick(role: String) -> Dictionary:
 
 
 func _found_colony(entry: Dictionary) -> void:
+	if entry.has("near"):
+		command_requested.emit(OrderShipCommand.new(_viewer, entry["ship"]["uid"], _planet_id, _body, OrderShipCommand.FOUND))
+		return
 	command_requested.emit(CivilianCommand.new(_viewer, _planet_id, entry["ship"]["uid"], CivilianCommand.FOUND, _body))
 
 
@@ -465,7 +482,7 @@ func _ships_card(planet: Planet, ships: Array[Dictionary]) -> Control:
 	for e in ships:
 		var s: Dictionary = e["ship"]
 		var job: Dictionary = s.get("job", {})
-		var status := "in orbit"
+		var status := "waiting beside it" if e.has("near") else "in orbit"
 		if not job.is_empty():
 			status = "building %s at %s, %d turn%s left" % [data.buildings[job["building"]]["name"], planet.body(job["body"]).get("name", "?"),
 					job["turns_left"], "" if int(job["turns_left"]) == 1 else "s"]
@@ -489,7 +506,7 @@ func _ships_card(planet: Planet, ships: Array[Dictionary]) -> Control:
 		if e["deployed"] and job.is_empty():
 			var depart := UiKit.button("Depart", func() -> void:
 				command_requested.emit(CivilianCommand.new(_viewer, planet.id, s["uid"], CivilianCommand.DEPART)))
-			depart.tooltip_text = "Leave the system: joins the fleet in orbit or forms a new fleet to fly on the galaxy map"
+			depart.tooltip_text = "Out onto the map, as a unit of its own"
 			depart.disabled = not _interactive or SystemRules.command_error(_engine, CivilianCommand.new(_viewer, planet.id, s["uid"], CivilianCommand.DEPART)) != ""
 			row.add_child(depart)
 			if e["role"] in ["colony", "constructor"]:

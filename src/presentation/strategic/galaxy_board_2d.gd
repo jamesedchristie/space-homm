@@ -30,6 +30,7 @@ func setup(p_engine: GalaxyEngine, p_data: DataRegistry, p_player_faction: Strin
 	super.setup(p_engine, p_data, p_player_faction)
 	_clear()
 	map_view.visible = true
+	map_view.mute = 0.65
 	map_view.setup(engine.state.grid, "", _cells)
 	for p: Planet in engine.state.planets.values():
 		_add_planet_view(p)
@@ -186,6 +187,10 @@ func pulse(cell: Vector2i, color: Color) -> void:
 
 func set_highlights(move: Array[Vector2i], attack: Array[Vector2i], path: Array[Vector2i]) -> void:
 	map_view.set_highlights(_only_shown(move), _only_shown(attack), [], _only_shown(path))
+
+
+func set_hover_only(path: Array[Vector2i]) -> void:
+	map_view.set_path(_only_shown(path))
 
 
 func set_hover(cell: Variant) -> void:
