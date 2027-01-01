@@ -1461,7 +1461,10 @@ func _refresh_hover() -> void:
 	if fleet != null and fleet.owner != player_faction:
 		fleet = null
 	_update_lens()
-	board.set_hover_path(_hover, _hover_path() if human else [] as Array[Vector2i])
+	var path: Array[Vector2i] = []
+	if human:  # (not `x if human else []`: the empty list would lose its type)
+		path = _hover_path()
+	board.set_hover_path(_hover, path)
 	hud.set_hint(_hint_text(human, fleet), _hint_keys(human, fleet))
 
 

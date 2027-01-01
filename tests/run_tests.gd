@@ -6,7 +6,20 @@ extends SceneTree
 ## Exit code is non-zero if any test fails, so CI can use it.
 
 
+## Counts script errors: GDScript drops out of the function and carries on, so a test could "pass" over one.
+class ErrorCounter extends Logger:
+	var found: PackedStringArray = []
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
+			error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_SCRIPT:
+			found.append("script error: %s (%s:%d)" % [rationale if not rationale.is_empty() else code, file, line])
+
+
 func _initialize() -> void:
+	var errors := ErrorCounter.new()
+	OS.add_logger(errors)
+	await process_frame  # from here on nodes added to the root get their _ready()
 	# Test-only campaigns: a single home system (solar_age) and a hand-made multi-system map (the_drift).
 	DataRegistry.extra_campaign_dirs = ["res://tests/fixtures/campaigns"]
 	var filter := ""
@@ -37,8 +50,11 @@ func _initialize() -> void:
 			var instance: TestCase = script.new()
 			instance._current = "%s::%s" % [path.get_file(), method_name]
 			var started := Time.get_ticks_msec()
+			errors.found.clear()
 			instance.before_each()
 			instance.call(method_name)
+			for e in errors.found:
+				instance._fail(e)
 			var took := Time.get_ticks_msec() - started
 			if slow_ms >= 0 and took > slow_ms:
 				print("  slow: %s (%d ms)" % [instance._current, took])
