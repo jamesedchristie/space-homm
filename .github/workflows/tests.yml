@@ -37,3 +37,6 @@ jobs:
         run: |
           ./godot --headless --path . -s res://tools/smoke_campaign.gd 2>&1 | tee campaign.log
           ! grep -q "SCRIPT ERROR" campaign.log
+
+      - name: Random player (mouse, keys and buttons on the real screens)
+        run: ./godot --headless --path . -s res://tools/smoke_player.gd -- --seed=${{ github.run_number }} --seconds=90

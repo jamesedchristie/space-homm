@@ -690,10 +690,13 @@ godot --headless --path . -s res://tools/simulate_campaign.gd -- --campaign=sola
 godot --headless --path . -s res://tools/smoke_battle_screen.gd
 godot --headless --path . -s res://tools/smoke_campaign.gd
 godot --headless --path . -s res://tools/smoke_campaign.gd -- --campaign=solar_age
+
+# a clumsy player: random mouse moves, clicks, keys and buttons (overwrites your autosave and quicksave)
+godot --headless --path . -s res://tools/smoke_player.gd -- --seed=1 --seconds=60
 ```
 
 On macOS the binary is `/Applications/Godot.app/Contents/MacOS/Godot`; alias it to `godot`.
-CI runs the tests and both smoke tests on every push (`.github/workflows/tests.yml`).
+CI runs the tests, the smoke tests and the random player on every push (`.github/workflows/tests.yml`).
 
 ## Adding content (no code)
 
